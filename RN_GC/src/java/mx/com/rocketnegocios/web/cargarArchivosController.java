@@ -559,7 +559,7 @@ public class cargarArchivosController implements Serializable {
                 } catch (IllegalArgumentException ex) {
                     System.out.println("<--- IllegalArgumentException --->" + ex.getMessage());
                 }
-                if (CfdiId.getRfcEmisor().equals(usuarioId.getRfc()) || CfdiId.getRfcReceptor().equals(usuarioId.getRfc())) {
+                if (usuarioFirmado.perfilUsuario().contains("ADMINISTRADOR") || CfdiId.getRfcEmisor().equals(usuarioId.getRfc()) || CfdiId.getRfcReceptor().equals(usuarioId.getRfc())) {
                     System.out.println("CfdiId: " + CfdiId.getRfcEmisor() + " | " + CfdiId.getNombreEmisor() + " | " + CfdiId.getRfcReceptor() + " | " + CfdiId.getNombreReceptor() + " | "
                             + CfdiId.getLugarExpedicion() + " | " + CfdiId.getFechaExpedicion() + " | " + CfdiId.getTipoComprobante() + " | " + CfdiId.getClaveRegimenFiscal() + " | "
                             + CfdiId.getUsoCfdi() + " | " + CfdiId.getFormaPago() + " | " + CfdiId.getMetodoPago() + " | " + CfdiId.getCondicionPago() + " | " + CfdiId.getMoneda() + " | "
@@ -577,10 +577,10 @@ public class cargarArchivosController implements Serializable {
                             String message = cause.getMessage();
                             // UUID duplicado
                             if (message != null && message.contains("Duplicate entry") && message.contains("uuid_UNIQUE")) {
-                                JsfUtil.addErrorMessage("Ya existe un registro de la poliza "+ personas.getRfc() +" en el sistema. El archivo no fue cargado.");
-                                System.out.println("Error: UUID duplicado -> " + CfdiId.getUuid());
-                                return; // corta el flujo
+                                System.out.println("CFDI duplicado omitido silenciosamente -> " + CfdiId.getUuid());
+                                return; // corta el flujo, sin alertar al usuario
                             }
+
                             // Error de conexión a BD
                             if (message != null && (message.contains("Communications link failure") || message.contains("Connection refused") || message.toLowerCase().contains("connection"))) {
                                 JsfUtil.addErrorMessage("No se pudo guardar el CFDI por un problema de conexión a la base de datos. Intente más tarde.");
@@ -626,8 +626,7 @@ public class cargarArchivosController implements Serializable {
                                 productoServicioFacade.edit(productoServicio);
                                 productoServicio = null;
                             }
-                        }
-                        
+                        }  
                     }
                     selectedArchivo.setCfdiId(CfdiId);
                     selectedArchivo = rnGcArchivosTblFacade.refreshFromDB(selectedArchivo);
@@ -663,20 +662,14 @@ public class cargarArchivosController implements Serializable {
                             RequestContext.getCurrentInstance().execute("PF('dialogDialog').show();");
                         }
                     }                   
-                    selectedArchivo = null;
+                    String direccion = usuarioId.getRfc().equals(CfdiId.getRfcEmisor()) ? "Emitidos" : "Recibidos";
+                    String tipoLabel = obtenerLabelTipoComprobante(CfdiId.getRfcEmisor());
+                    JsfUtil.addSuccessMessage("Tu XML se agregò a " + direccion + " con el concepto de "+ CfdiId.getTipoComprobante() + " (" + tipoLabel + ").");
+                    System.out.println("Clasificado como "+ direccion + " - tipo " + CfdiId.getTipoComprobante());
+                    selectedArchivo = null; 
                     lineasConceptos.clear();
-                    lineasConceptos = null;
-                    CfdiId = null;
-                    //JsfUtil.addSuccessMessage("Archivo " + event.getFile().getFileName() + " Cargado Correctamente");
-                    String frase = "Se cargaron los siguientes archivos: ";
-                    for(int i = 0; i < 10; i++){
-                        if(!listaTiposDocs[i][0].isEmpty()){
-                            frase += listaTiposDocs[i][1] + " tipo " + listaTiposDocs[i][0] + " ";
-                        }
-                    }
-                    JsfUtil.addSuccessMessage(frase);
-                    System.out.println(frase);
-                    
+                    lineasConceptos = null; 
+
                 } else {
                     JsfUtil.addErrorMessage("El RFC " + CfdiId.getRfcEmisor() + " del documento no coincide con los datos del USUARIO " + usuarioId.getNombreCompleto());
                     System.out.println("El RFC " + CfdiId.getRfcEmisor() + " del documento no coincide con los datos del usuarios " + usuarioId.getNombreCompleto() + " | " + usuarioId.getRfc());
@@ -687,7 +680,25 @@ public class cargarArchivosController implements Serializable {
             System.out.println("No se ha podido leer el archivo XML");
         }//*/
     }
-    
+
+    // obtiene el importe en letra
+    private String obtenerLabelTipoComprobante(String tipo ) {
+        if (tipo == null){
+            return "Desconocido";
+        }
+        switch (tipo) {
+            case "I":
+                return "Ingreso";
+            case "E":
+                return "Egreso";
+            case "T":
+                return "Traslado";
+            case "N":
+                return "Nómina";
+            default:
+                return tipo;
+        }
+    }    
     public String importeLetra(Double numero) {
         NumeroALetra numLetra = new NumeroALetra();
         String importeLetra = String.valueOf(new DecimalFormat("0.00").format(numero));

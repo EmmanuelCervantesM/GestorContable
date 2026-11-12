@@ -263,13 +263,31 @@ public class RnGcCfdisTblFacade extends AbstractFacade<RnGcCfdisTbl> {
         return lista;
     }
     // Este método consulta y devuelve las personas de la tabla RnGcPersonasTbl cuyo campo creadoPor coincide con alguno de los identificadores incluidos en la lista ids 
-    public List<RnGcCfdisTbl> obtenerCreadoPorLista (List<Integer> ids){
+    public List<RnGcCfdisTbl> obtenerCreadoPorLista(List<Integer> ids) {
         List<RnGcCfdisTbl> lista = null; 
         try {
-            lista = em.createQuery("SELECT r FROM RnGcCfdisTbl r WHERE r.creadoPor IN:ids", RnGcCfdisTbl.class).setParameter("ids", ids).getResultList();
+            lista = em.createQuery("SELECT r FROM RnGcCfdsTbl r WHERE r r.creadoPor IN :ids", RnGcCfdisTbl.class).setParameter("ids", ids).getResultList();
         } catch (NoResultException ex) {
-            System.out.println("No hay CFDIs para ese grupo de usuarios");
+            System.out.println("No hay CFDIs para ese grupo de ususarios");
         }
-        return lista; 
+        return lista;
+    }
+    public List<RnGcCfdisTbl> obtenerEmitidosPorRfcs(List<String> rfcs) {
+        List<RnGcCfdisTbl> lista = null; 
+        try {
+            lista = em.createQuery("SELECT r FROM RnGcCfdisTbl r WHERE r.rfcEmisor IN :rfcs AND r.uuid IS NOT NULL", RnGcCfdisTbl.class).setParameter("rfcs", rfcs).getResultList();
+        } catch (NoResultException ex) {
+            System.out.println("No hay CFDIs emitidos para ese grupo de despacho");
+        }
+        return lista;
+    }
+    public List<RnGcCfdisTbl> obtenerRecibidosPorRfcs(List<String> rfcs) {
+        List<RnGcCfdisTbl> lista = null; 
+        try {
+            lista = em.createQuery("SELECT r FROM RnGcCfdisTbl r WHERE r.rfcReceptor IN :rfcs", RnGcCfdisTbl.class).setParameter("rfcs", rfcs).getResultList();
+        } catch (NoResultException ex) {
+            System.out.println("No hay CFDIs recibidos para ese grupo de despacho");
+        }
+        return lista;
     }
 }

@@ -482,7 +482,7 @@ public class RnGcCfdisTblController implements Serializable {
             if (usuarioFirmado.perfilUsuario().contains("ADMINISTRADOR")) {
                 itemsEmitidos = getFacade().findAll();
             } else {
-                itemsEmitidos = getFacade().obtenerEmitidos(usuarioId.getRfc());
+                itemsEmitidos = getFacade().obtenerEmitidosPorRfcs(obtenerRfcsAlcance());
             }
         } catch (Exception ex) {
             ex.printStackTrace();
@@ -527,12 +527,23 @@ public class RnGcCfdisTblController implements Serializable {
             if (usuarioFirmado.perfilUsuario().contains("ADMINISTRADOR")) {
                 itemsRecibidos = getFacade().findAll();
             } else {
-                itemsRecibidos = getFacade().obtenerRecibidos(usuarioId.getRfc());
+                itemsRecibidos = getFacade().obtenerRecibidosPorRfcs(obtenerRfcsAlcance());
             }
         } catch (NoResultException ex) {
             ex.printStackTrace();
         }
         return itemsRecibidos;
+    }
+
+    private List<String> obtenerRfcsAlcance(){
+        List<String> rfcs = new ArrayList<>();
+        for (Integer id : usuarioFirmado.obtenerIdsAlcance()){
+            RnGcUsuariosTbl u= usuarioFacade.obtenerUsuarioPorId(id);
+            if ( u != null && u.getRfc() != null){
+                rfcs.add(u.getRfc());
+            }
+        }
+        return rfcs;
     }
 
     public Double totalRecibidos() {

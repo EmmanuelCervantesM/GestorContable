@@ -684,22 +684,22 @@ public class RnGcUsuariosTblController implements Serializable {
         }
         return bool;
     }
-
     public void usuariosPermitidos() {
         RnGcUsuariosTbl usuarioRegis = new RnGcUsuariosTbl();
         usuarioRegis = obtenerUsuarioParaEditar();
-        if (usuarioRegis.getTipoUsuario().contains("AD")) {
-            if (selected.getTipoUsuario().contains("AD")) {
+        String tipoUsuarioSelected = selected.getTipoUsuario();
+        if (usuarioRegis.getTipoUsuario() != null && usuarioRegis.getTipoUsuario().contains("AD")) {
+            if (tipoUsuarioSelected != null && tipoUsuarioSelected.contains("AD")) {
                 selected.setNoUsuarios(50);
-            } else if (selected.getTipoUsuario().contains("CO")) {
+            } else if (tipoUsuarioSelected != null && tipoUsuarioSelected.contains("CO")) {
                 selected.setNoUsuarios(3);
             } else {
                 selected.setNoUsuarios(0);
             }
-        } else if (usuarioRegis.getTipoUsuario().contains("AG")) {
-            if (selected.getTipoUsuario().contains("AD")) {
+        } else if (usuarioRegis.getTipoUsuario() != null && usuarioRegis.getTipoUsuario().contains("AG")) {
+            if (tipoUsuarioSelected != null && tipoUsuarioSelected.contains("AD")) {
                 selected.setNoUsuarios(50);
-            } else if (selected.getTipoUsuario().contains("CO")) {
+            } else if (tipoUsuarioSelected != null && tipoUsuarioSelected.contains("CO")) {
                 selected.setNoUsuarios(3);
             } else {
                 selected.setNoUsuarios(0);
