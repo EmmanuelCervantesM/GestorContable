@@ -63,10 +63,11 @@ public class AuthorizationFilter implements Filter {
                 resp.sendRedirect(reqt.getContextPath() + "/faces/login.xhtml");
                 return;
             }
-
-            if (esRutaSoloAdmin(reqURI) && !esExcepcion(reqURI) && !esAdministrador(ses)) {
+            // Verifica si la ruta es de solo admin y si el usuario no es admin, redirige a admin.xhtml 
+            boolean esUsuarioTbl = reqURI.contains("/serv/rnGcUsuariosTbl/");
+            if (esRutaSoloAdmin(reqURI) && !esExcepcion(reqURI) && !esAdministrador(ses) && !(esUsuarioTbl && esDespacho(ses))){
                 resp.sendRedirect(reqt.getContextPath() + "/faces/admin.xhtml");
-                return;
+                return; 
             }
 
             chain.doFilter(request, response);
@@ -96,6 +97,12 @@ public class AuthorizationFilter implements Filter {
     private boolean esAdministrador(HttpSession ses) {
         Object listaPerfiles = ses.getAttribute("listaPerfiles");
         return listaPerfiles != null && String.valueOf(listaPerfiles).contains("ADMINISTRADOR");
+    }
+
+    // para despacho pueda ver sus contribuyentes 
+    private boolean esDespacho(HttpSession ses){
+        Object tipoCuenta = ses.getAttribute("tipoCuenta");
+        return tipoCuenta !=null && "DESPACHO".equals(String.valueOf(tipoCuenta));
     }
 
     @Override

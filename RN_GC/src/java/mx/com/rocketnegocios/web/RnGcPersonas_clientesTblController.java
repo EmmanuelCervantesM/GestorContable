@@ -248,18 +248,19 @@ public class RnGcPersonas_clientesTblController implements Serializable {
 
     }
 
-    public List<RnGcPersonasTbl> itemsCreadoPor() {
+       public List<RnGcPersonasTbl> itemsCreadoPor() {
         try {
             if (usuarioFirmado.perfilUsuario().contains("ADMINISTRADOR")) {
-                items = getFacade().findAll();
+                items = getFacade().obtenerPersonasPorTipo("Cliente");
             } else {
-                items = getFacade().obtenerCreadoPorLista(usuarioFirmado.obtenerIdsAlcance());
+                items = getFacade().obtenerCreadoPorListaTipo(usuarioFirmado.obtenerIdsAlcance(), "Cliente");
             }
         } catch (ClassFormatError ex) {
             ex.printStackTrace();
         }
         return items;
     }
+
 
     /*public RnGcPersonasTbl obtenerPersonaDatos(String Rfc, String Nombre, Integer Id){
         System.out.println("obtenerPersonaDatos");

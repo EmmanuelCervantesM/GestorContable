@@ -309,6 +309,7 @@ public class Login implements Serializable {
             idsTexto.append(id);
         }
         session.setAttribute("idsAlcanceUsuario", idsTexto.toString());
+        session.setAttribute("tipoCuenta", usuarioTbl.getTipoCuenta());
     }
     
         public void persist(Object object){
