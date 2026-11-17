@@ -45,8 +45,13 @@ import javax.xml.bind.annotation.XmlTransient;
     @NamedQuery(
         name = "RnGcCatalogoCuentasTbl.findByRfcUser",
         query = "SELECT c FROM RnGcCatalogoCuentasTbl c WHERE c.rfc = :rfc AND c.creadoPor = :creadoPor AND c.adicional1 = :diot"
+    ),
+    @NamedQuery(
+        name = "RnGcCatalogoCuentasTbl.findByRfc",
+        query = "SELECT c FROM RnGcCatalogoCuentasTbl c WHERE c.rfc = :rfc"
     )
 })
+
 public class RnGcCatalogoCuentasTbl implements Serializable {
 
     private static final long serialVersionUID = 1L;

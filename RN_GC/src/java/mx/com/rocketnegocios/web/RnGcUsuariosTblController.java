@@ -274,6 +274,7 @@ public class RnGcUsuariosTblController implements Serializable {
             try {
                 //Codificar la Contraseña. Modif 080923 IMUNOZ
                 selected.setContrasenia(encriptarPwd(selected.getContrasenia()));
+                selected.setTipoUsuario(usuarioId.getTipoUsuario());
                 if (usuarioId.getTipoUsuario().equals("CO")) {
                     if (selected.getRfc().toUpperCase().equals(usuarioId.getRfc())) {
                         usuariosPermitidos();
@@ -344,6 +345,10 @@ public class RnGcUsuariosTblController implements Serializable {
     }
 
     public void crearUsuarioPerfil(RnGcUsuariosTbl usuario) {
+        if ("DE".equals(usuario.getTipoUsuario()) || "CO".equals(usuario.getTipoUsuario())){
+            asignarPerfilesPorTipoCuenta(usuario);
+            return; 
+        }
         listaPerfiles = new ArrayList<>();
         listaPerfiles = perfilesFacade.obtenerXTipoUsuario(usuario.getTipoUsuario());
         for (RnGcPerfilesTbl perfil : listaPerfiles) {
@@ -357,6 +362,39 @@ public class RnGcUsuariosTblController implements Serializable {
             usuarioPerfil.setUltimaFechaActualizacion(new Date());
             usuarioPerfil.setUsuariosId(usuario);
             usuarioPerfilFacade.edit(usuarioPerfil);
+        }
+    }
+    private void asignarPerfilesPorTipoCuenta(RnGcUsuariosTbl usuario){
+        List<Integer> perfilesAAsignar = new ArrayList<>();
+        if ("DE".equals(usuario.getTipoUsuario())){
+            perfilesAAsignar.add(2);
+            perfilesAAsignar.add(17);
+            perfilesAAsignar.add(18);
+            perfilesAAsignar.add(19);
+            perfilesAAsignar.add(21);
+            perfilesAAsignar.add(27);
+            perfilesAAsignar.add(28);
+        } else if ("CO".equals(usuario.getTipoUsuario())){
+            perfilesAAsignar.add(3);
+            perfilesAAsignar.add(30);
+            perfilesAAsignar.add(31);
+            perfilesAAsignar.add(33);
+            perfilesAAsignar.add(35);
+            perfilesAAsignar.add(36);
+        }
+        for (Integer perfilId : perfilesAAsignar){
+            RnGcPerfilesTbl perfil = perfilesFacade.find(perfilId);
+            RnGcUsuariosPerfilesTbl usuarioPerfil = new RnGcUsuariosPerfilesTbl();
+            usuarioPerfil.setCreadoPor(usuarioFirmado.obtenerIdUsuario());
+            usuarioPerfil.setFechaCreacion(new Date());
+            usuarioPerfil.setFechaInicial(usuario.getFechaAlta());
+            usuarioPerfil.setFechaFinal(usuario.getFechaBaja());
+            usuarioPerfil.setPerfilesId(perfil);
+            usuarioPerfil.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
+            usuarioPerfil.setUltimaFechaActualizacion(new Date());
+            usuarioPerfil.setUsuariosId(usuario);
+            usuarioPerfilFacade.edit(usuarioPerfil);
+
         }
     }
 

@@ -329,6 +329,9 @@ public class cargarArchivosController implements Serializable {
                     double tipoCambio = Double.parseDouble(rootNode.getAttributeValue("TipoCambio"));
                     CfdiId.setTipoCambio(tipoCambio);
                     System.out.println(nombreXml + "\n" + formaPago + "\n" + metodoPago + "\n" + tipoComprobante + "\n" + lugarExpedicion + "\n" + fecha + "\n" + version + "\n" + moneda + "\n" + condicionpago + "\n" + foli + "\n" + subtotal + "\n" + total);
+                    boolean tieneImpuestos = false;
+                    String primeraClaveProdServ = null;
+                    String nominaVersion = null;
                     List list = rootNode.getChildren();
                     for (int i = 0; i < list.size(); i++) {
                         Element elementoCFDI = (Element) list.get(i);
@@ -397,6 +400,9 @@ public class cargarArchivosController implements Serializable {
                             System.out.println("conceptos.size: " + conceptos.size());
                             for (int j = 0; j < conceptos.size(); j++) {
                                 Element dato1 = (Element) conceptos.get(j);
+                                if (primeraClaveProdServ == null) {
+                                    primeraClaveProdServ = dato1.getAttributeValue("ClaveProdServ");
+                                }
                                 lineasConcepto = new RnGcCfdisLineasTbl();
                                 productoServicio = new RnGcProductserviciosTbl();
                                 productoServicio.setTipoProdServ("Servicio");
@@ -503,6 +509,7 @@ public class cargarArchivosController implements Serializable {
                         //Impuestos
                         List impues = elementoCFDI.getChildren();
                         if (valor.equals("Impuestos")) {
+                            tieneImpuestos = true;
                             //System.out.println("Total Impuestos Trasladados");
                             //System.out.println("Total impuestos Trasladados: " + elementoCFDI.getAttributeValue("TotalImpuestosTrasladados"));
                             for (int k = 0; k < impues.size(); k++) {
@@ -544,13 +551,46 @@ public class cargarArchivosController implements Serializable {
                             for (int m = 0; m < complemen.size(); m++) {
                                 Element complem = (Element) complemen.get(m);
                                 String comp = complem.getName();
+                                if ("Nomina".equals(comp)){
+                                    nominaVersion = complem.getAttributeValue("Version");
+                                }
                                 //System.out.println("Datos Complemento");
                                 System.out.println("UUID: " + complem.getAttributeValue("UUID"));
                                 CfdiId.setUuid(complem.getAttributeValue("UUID"));
                             }
                         }
                     }
+                    List<String> advertenciasSat = new ArrayList<>();
+                    if ("T".equals(tipoComprobante)) {
+                        if (subtotal != null && Double.parseDouble(subtotal) != 0.0) {
+                            advertenciasSat.add("el SubTotal debe ser 0 en un Traslado");
+                        }
+                        if (total != null && Double.parseDouble(total) != 0.0) {
+                            advertenciasSat.add("el Total debe ser 0 en un Traslado");
+                        }
+                        if (tieneImpuestos) {
+                            advertenciasSat.add("un Traslado no debe incluir el nodo de Impuestos");
+                        }
+                    } else if ("P".equals(tipoComprobante)) {
+                        if (primeraClaveProdServ != null && !primeraClaveProdServ.equals("84111506")) {
+                            advertenciasSat.add("el concepto de un Pago debe usar la clave de producto/servicio 84111506");
+                        }
+                    } else if ("N".equals(tipoComprobante)) {
+                        if (!"PUE".equals(metodoPago)) {
+                            advertenciasSat.add("una Nómina debe tener MetodoPago = PUE");
+                        }
+                        if (primeraClaveProdServ != null && !primeraClaveProdServ.equals("84111505")) {
+                            advertenciasSat.add("el concepto de una Nómina debe usar la clave de producto/servicio 84111505");
+                        }
+                        if (nominaVersion == null || !nominaVersion.equals("1.2")) {
+                            advertenciasSat.add("una Nómina debe incluir el Complemento de Nómina versión 1.2");
+                        }
+                    }
+                    if (!advertenciasSat.isEmpty()) {
+                        JsfUtil.addWarningMessage("El CFDI se guardó, pero tiene un error en su semántica: " + String.join("; ", advertenciasSat) + ".");
+                    }
                 } catch (IOException | NumberFormatException | JDOMException ex) {
+
                     Logger.getLogger(cargarArchivosController.class.getName()).log(Level.SEVERE, null, ex);
                     JsfUtil.addErrorMessage(ex, "No fue posible cargar el archivo. Favor de revisar que el tipo corresponda a un CFDI");
                 } catch (ParseException ex) {
@@ -587,6 +627,19 @@ public class cargarArchivosController implements Serializable {
                                 System.out.println("Error: Fallo de conexión a BD -> " + message);
                                 return;
                             }
+
+                            // Validacion de campos (Bean Validation)
+                            if (cause instanceof javax.validation.ConstraintViolationException) {
+                                javax.validation.ConstraintViolationException cve = (javax.validation.ConstraintViolationException) cause;
+                                StringBuilder detalle = new StringBuilder();
+                                for (javax.validation.ConstraintViolation<?> violacion : cve.getConstraintViolations()) {
+                                    detalle.append(violacion.getPropertyPath()).append(": ").append(violacion.getMessage()).append(" (valor: ").append(violacion.getInvalidValue()).append(") | ");
+                                    System.out.println("VIOLACION -> " + violacion.getPropertyPath() + ": " + violacion.getMessage() + " | valor: " + violacion.getInvalidValue());
+                                }
+                                JsfUtil.addErrorMessage("El CFDI no cumple con los campos requeridos: " + detalle.toString());
+                                return;
+                            }
+
                             cause = cause.getCause();
                         }
 
@@ -604,6 +657,7 @@ public class cargarArchivosController implements Serializable {
                             personas.setUltimaFechaActualizacion(new Date());
                             personas.setUsuarioId(usuarioId);
                             personasFacade.edit(personas);
+                            JsfUtil.addSuccessMessage("Se registró un nuevo " + personas.getTipoPersona() + ": " + personas.getNombre() + " (RFC" + personas.getRfc() + ").");
                             personas = null;
                         }
                     for (int i = 0; i < lineasConceptos.size(); i++) {
@@ -624,6 +678,7 @@ public class cargarArchivosController implements Serializable {
                                 productoServicio.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
                                 productoServicio.setUltimaFechaActualizacion(new Date());
                                 productoServicioFacade.edit(productoServicio);
+                                JsfUtil.addSuccessMessage("Se registró un nuevo " + personas.getTipoPersona() + ": " + personas.getNombre() + " (RFC " + personas.getRfc() + ").");
                                 productoServicio = null;
                             }
                         }  
@@ -663,7 +718,7 @@ public class cargarArchivosController implements Serializable {
                         }
                     }                   
                     String direccion = usuarioId.getRfc().equals(CfdiId.getRfcEmisor()) ? "Emitidos" : "Recibidos";
-                    String tipoLabel = obtenerLabelTipoComprobante(CfdiId.getRfcEmisor());
+                    String tipoLabel = obtenerLabelTipoComprobante(CfdiId.getTipoComprobante());
                     JsfUtil.addSuccessMessage("Tu XML se agregò a " + direccion + " con el concepto de "+ CfdiId.getTipoComprobante() + " (" + tipoLabel + ").");
                     System.out.println("Clasificado como "+ direccion + " - tipo " + CfdiId.getTipoComprobante());
                     selectedArchivo = null; 
