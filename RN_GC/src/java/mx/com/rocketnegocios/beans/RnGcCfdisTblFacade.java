@@ -275,7 +275,15 @@ public class RnGcCfdisTblFacade extends AbstractFacade<RnGcCfdisTbl> {
     public List<RnGcCfdisTbl> obtenerEmitidosPorRfcs(List<String> rfcs) {
         List<RnGcCfdisTbl> lista = null; 
         try {
-            lista = em.createQuery("SELECT r FROM RnGcCfdisTbl r WHERE r.rfcEmisor IN :rfcs AND r.uuid IS NOT NULL", RnGcCfdisTbl.class).setParameter("rfcs", rfcs).getResultList();
+            lista = em.createQuery("SELECT r FROM RnGcCfdisTbl r WHERE r.rfcEmisor IN :rfcs AND r.uuid IS NOT NULL", RnGcCfdisTbl.class)
+            .setParameter("rfcs", rfcs)
+            .setHint("eclipselink.batch.type", "IN")
+            .setHint("eclipselink.batch", "r.personaId")
+            .setHint("eclipselink.batch", "r.certificados_Id")
+            .setHint("eclipselink.batch", "r.periodosId")
+            .setHint("eclipselink.batch", "r.exportacionId")
+            .getResultList();
+
         } catch (NoResultException ex) {
             System.out.println("No hay CFDIs emitidos para ese grupo de despacho");
         }
@@ -284,10 +292,29 @@ public class RnGcCfdisTblFacade extends AbstractFacade<RnGcCfdisTbl> {
     public List<RnGcCfdisTbl> obtenerRecibidosPorRfcs(List<String> rfcs) {
         List<RnGcCfdisTbl> lista = null; 
         try {
-            lista = em.createQuery("SELECT r FROM RnGcCfdisTbl r WHERE r.rfcReceptor IN :rfcs", RnGcCfdisTbl.class).setParameter("rfcs", rfcs).getResultList();
+            lista = em.createQuery("SELECT r FROM RnGcCfdisTbl r WHERE r.rfcReceptor IN :rfcs", RnGcCfdisTbl.class)
+            .setParameter("rfcs", rfcs)
+            .setHint("eclipselink.batch.type", "IN")
+            .setHint("eclipselink.batch", "r.personaId")
+            .setHint("eclipselink.batch", "r.certificados_Id")
+            .setHint("eclipselink.batch", "r.periodosId")
+            .setHint("eclipselink.batch", "r.exportacionId")
+            .getResultList();
+
         } catch (NoResultException ex) {
             System.out.println("No hay CFDIs recibidos para ese grupo de despacho");
         }
         return lista;
     }
+    //igual que findAll(), pero trae las relaciones en bloque
+    public List<RnGcCfdisTbl> obtenerTodosConRelaciones() {
+        return em.createQuery("SELECT r FROM RnGcCfdisTbl r", RnGcCfdisTbl.class)
+                .setHint("eclipselink.batch.type", "IN")
+                .setHint("eclipselink.batch", "r.personaId")
+                .setHint("eclipselink.batch", "r.certificados_Id")
+                .setHint("eclipselink.batch", "r.periodosId")
+                .setHint("eclipselink.batch", "r.exportacionId")
+                .getResultList();
+    }
+
 }

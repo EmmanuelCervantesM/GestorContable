@@ -53,6 +53,8 @@ public class RnGcCfdisTblController implements Serializable {
     private List<RnGcCfdisTbl> items = null;
     private List<RnGcCfdisTbl> itemsRecibidos = null;
     private List<RnGcCfdisTbl> itemsEmitidos;
+    private List<RnGcCfdisTbl> listaEmitidos;
+    private List<RnGcCfdisTbl> listaRecibidos; 
     private List<RnGcCfdisTbl> itemsPPD;
     private RnGcCfdisTbl selected;
     private final UsuarioFirmado usuarioFirmado = new UsuarioFirmado();
@@ -480,7 +482,7 @@ public class RnGcCfdisTblController implements Serializable {
             usuarioId = new RnGcUsuariosTbl();
             usuarioId = usuarioFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario());
             if (usuarioFirmado.perfilUsuario().contains("ADMINISTRADOR")) {
-                itemsEmitidos = getFacade().findAll();
+                itemsEmitidos = getFacade().obtenerTodosConRelaciones();
             } else {
                 itemsEmitidos = getFacade().obtenerEmitidosPorRfcs(obtenerRfcsAlcance());
             }
@@ -525,7 +527,7 @@ public class RnGcCfdisTblController implements Serializable {
         try {
             usuarioId = usuarioFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario());
             if (usuarioFirmado.perfilUsuario().contains("ADMINISTRADOR")) {
-                itemsRecibidos = getFacade().findAll();
+                itemsRecibidos = getFacade().obtenerTodosConRelaciones();
             } else {
                 itemsRecibidos = getFacade().obtenerRecibidosPorRfcs(obtenerRfcsAlcance());
             }
@@ -534,16 +536,42 @@ public class RnGcCfdisTblController implements Serializable {
         }
         return itemsRecibidos;
     }
-
-    private List<String> obtenerRfcsAlcance(){
-        List<String> rfcs = new ArrayList<>();
-        for (Integer id : usuarioFirmado.obtenerIdsAlcance()){
-            RnGcUsuariosTbl u= usuarioFacade.obtenerUsuarioPorId(id);
-            if ( u != null && u.getRfc() != null){
-                rfcs.add(u.getRfc());
-            }
+    // se carga al entrar a la pagina o en un envio completo (ejemplo. Cancelar CFDI)
+    // al paginar, filtrar u ordenar (ajax) se reutiliza la lista ya cargada 
+    public void cargarEmitidos(){
+        if (!FacesContext.getCurrentInstance().getPartialViewContext().isAjaxRequest()){
+            listaEmitidos = obtenerEmitidos();
         }
-        return rfcs;
+    }
+    public void cargarRecibidos(){
+        if (!FacesContext.getCurrentInstance().getPartialViewContext().isAjaxRequest()){
+            listaRecibidos = obtenerRecibidos();
+        }
+    }
+    public List<RnGcCfdisTbl> getListaEmitidos(){
+        return listaEmitidos; 
+    }
+    public List<RnGcCfdisTbl> getListaRecibidos(){
+        return listaRecibidos; 
+    }
+    // /////////////////////////////////////
+    private List<String> rfcsAlcance;
+    private String idsAlcanceCalculados;
+
+    private List<String> obtenerRfcsAlcance() {
+        List<Integer> ids = usuarioFirmado.obtenerIdsAlcance();
+        String clave = ids.toString();
+        if (rfcsAlcance == null || !clave.equals(idsAlcanceCalculados)) {
+            rfcsAlcance = new ArrayList<>();
+            for (Integer id : ids) {
+                RnGcUsuariosTbl u = usuarioFacade.obtenerUsuarioPorId(id);
+                if (u != null && u.getRfc() != null) {
+                    rfcsAlcance.add(u.getRfc());
+                }
+            }
+            idsAlcanceCalculados = clave;
+        }
+        return rfcsAlcance;
     }
 
     public Double totalRecibidos() {
