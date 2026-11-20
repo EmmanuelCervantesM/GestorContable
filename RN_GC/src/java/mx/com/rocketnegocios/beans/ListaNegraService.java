@@ -16,6 +16,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.BiConsumer;
+import java.util.function.Function;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import javax.ejb.Stateless;
@@ -54,6 +56,7 @@ public class ListaNegraService {
         private int nuevos;
         private int actualizados;
         private int sinCambios;
+        private int corregidos;
         private int cambiosEstado;
         private int bajas;
         private int avisos;
@@ -68,6 +71,11 @@ public class ListaNegraService {
 
         public int getSinCambios() {
             return sinCambios;
+        }
+
+        /** Registros que solo cambiaron porque tenían caracteres dañados (Ñ, acentos) y el archivo los trae bien. */
+        public int getCorregidos() {
+            return corregidos;
         }
 
         public int getCambiosEstado() {
@@ -171,6 +179,7 @@ public class ListaNegraService {
             String rfc = fila.getRfc();
             enArchivo.add(rfc);
             RnGcListaNegraTbl actual = actuales.get(rfc);
+            Comparacion comparacion = actual == null ? null : comparar(fila, actual);
             if (actual == null) {
                 fila.setIdTipoLista(cabecera);
                 fila.setCreadoPor(idUsuario);
@@ -181,8 +190,14 @@ public class ListaNegraService {
                 em.persist(fila);
                 resumen.nuevos++;
                 cambios.add(new Cambio(rfc, null, fila.getSituacionContribuyente()));
-            } else if (mismosDatos(fila, actual)) {
+            } else if (comparacion == Comparacion.IGUAL) {
                 resumen.sinCambios++;
+            } else if (comparacion == Comparacion.SOLO_REPARA) {
+                // no es un cambio de la publicación: se queda en su cabecera y no genera aviso
+                copiarDatos(fila, actual);
+                actual.setUltimaActualizacionPor(idUsuario);
+                actual.setUltimaFechaActualizacion(ahora);
+                resumen.corregidos++;
             } else {
                 String anterior = actual.getSituacionContribuyente();
                 copiarDatos(fila, actual);
@@ -457,65 +472,110 @@ public class ListaNegraService {
         ln.setUltimaFechaActualizacion(ahora);
     }
 
-    /**
-     * true si la fila del archivo trae los mismos datos que el registro guardado. Compara los
-     * mismos campos que {@link #copiarDatos}; si se agrega uno allá, hay que agregarlo aquí.
-     */
-    static boolean mismosDatos(RnGcListaNegraTbl de, RnGcListaNegraTbl a) {
-        return igual(de.getRfc(), a.getRfc())
-                && igual(de.getNombreContribuyente(), a.getNombreContribuyente())
-                && igual(de.getSituacionContribuyente(), a.getSituacionContribuyente())
-                && igual(de.getNumeroFechaOficioGlobalPresuncionSAT(), a.getNumeroFechaOficioGlobalPresuncionSAT())
-                && igual(de.getPublicacionSATpresuntos(), a.getPublicacionSATpresuntos())
-                && igual(de.getNumeroFechaOficioGlobalPresuncionDOF(), a.getNumeroFechaOficioGlobalPresuncionDOF())
-                && igual(de.getPublicacionDOFpresuntos(), a.getPublicacionDOFpresuntos())
-                && igual(de.getNumeroFechaOficioGlobalDesvirtuadoSAT(), a.getNumeroFechaOficioGlobalDesvirtuadoSAT())
-                && igual(de.getPublicacionSATdesvirtuados(), a.getPublicacionSATdesvirtuados())
-                && igual(de.getNumeroFechaOficioGlobalDesvirtuadoDOF(), a.getNumeroFechaOficioGlobalDesvirtuadoDOF())
-                && igual(de.getPublicacionDOFdesvirtuados(), a.getPublicacionDOFdesvirtuados())
-                && igual(de.getNumeroFechaOficioGlobalDefinitivoSAT(), a.getNumeroFechaOficioGlobalDefinitivoSAT())
-                && igual(de.getPublicacionSATdefinitivos(), a.getPublicacionSATdefinitivos())
-                && igual(de.getNumeroFechaOficioGlobalDefinitivoDOF(), a.getNumeroFechaOficioGlobalDefinitivoDOF())
-                && igual(de.getPublicacionDOFdefinitivos(), a.getPublicacionDOFdefinitivos())
-                && igual(de.getNumeroFechaOficioGlobalSentenciaSAT(), a.getNumeroFechaOficioGlobalSentenciaSAT())
-                && igual(de.getPublicacionSATsentencia(), a.getPublicacionSATsentencia())
-                && igual(de.getNumeroFechaOficioGlobalSentenciaDOF(), a.getNumeroFechaOficioGlobalSentenciaDOF())
-                && igual(de.getPublicacionDOFsentencia(), a.getPublicacionDOFsentencia())
-                && igual(de.getOficioResolucion(), a.getOficioResolucion())
-                && igual(de.getNotificacionBuzon(), a.getNotificacionBuzon())
-                && igual(de.getNotificacionEstrados(), a.getNotificacionEstrados());
+    /** Carácter que queda en lugar de los bytes que no se pudieron leer (p. ej. una Ñ mal guardada). */
+    static final char DANADO = '�';
+
+    /** Un campo de la lista; se lee y se escribe igual al comparar y al copiar. */
+    private static final class Campo {
+
+        final Function<RnGcListaNegraTbl, String> leer;
+        final BiConsumer<RnGcListaNegraTbl, String> escribir;
+
+        Campo(Function<RnGcListaNegraTbl, String> leer, BiConsumer<RnGcListaNegraTbl, String> escribir) {
+            this.leer = leer;
+            this.escribir = escribir;
+        }
     }
 
-    /** Compara sin distinguir null de vacío ni espacios al inicio o al final. */
-    private static boolean igual(String x, String y) {
-        String a = x == null ? "" : x.trim();
-        String b = y == null ? "" : y.trim();
-        return a.equals(b);
+    /** Los campos que la carga compara y copia; una columna nueva se agrega aquí. */
+    private static final List<Campo> CAMPOS = Arrays.asList(
+            new Campo(RnGcListaNegraTbl::getRfc, RnGcListaNegraTbl::setRfc),
+            new Campo(RnGcListaNegraTbl::getNombreContribuyente, RnGcListaNegraTbl::setNombreContribuyente),
+            new Campo(RnGcListaNegraTbl::getSituacionContribuyente, RnGcListaNegraTbl::setSituacionContribuyente),
+            new Campo(RnGcListaNegraTbl::getNumeroFechaOficioGlobalPresuncionSAT, RnGcListaNegraTbl::setNumeroFechaOficioGlobalPresuncionSAT),
+            new Campo(RnGcListaNegraTbl::getPublicacionSATpresuntos, RnGcListaNegraTbl::setPublicacionSATpresuntos),
+            new Campo(RnGcListaNegraTbl::getNumeroFechaOficioGlobalPresuncionDOF, RnGcListaNegraTbl::setNumeroFechaOficioGlobalPresuncionDOF),
+            new Campo(RnGcListaNegraTbl::getPublicacionDOFpresuntos, RnGcListaNegraTbl::setPublicacionDOFpresuntos),
+            new Campo(RnGcListaNegraTbl::getNumeroFechaOficioGlobalDesvirtuadoSAT, RnGcListaNegraTbl::setNumeroFechaOficioGlobalDesvirtuadoSAT),
+            new Campo(RnGcListaNegraTbl::getPublicacionSATdesvirtuados, RnGcListaNegraTbl::setPublicacionSATdesvirtuados),
+            new Campo(RnGcListaNegraTbl::getNumeroFechaOficioGlobalDesvirtuadoDOF, RnGcListaNegraTbl::setNumeroFechaOficioGlobalDesvirtuadoDOF),
+            new Campo(RnGcListaNegraTbl::getPublicacionDOFdesvirtuados, RnGcListaNegraTbl::setPublicacionDOFdesvirtuados),
+            new Campo(RnGcListaNegraTbl::getNumeroFechaOficioGlobalDefinitivoSAT, RnGcListaNegraTbl::setNumeroFechaOficioGlobalDefinitivoSAT),
+            new Campo(RnGcListaNegraTbl::getPublicacionSATdefinitivos, RnGcListaNegraTbl::setPublicacionSATdefinitivos),
+            new Campo(RnGcListaNegraTbl::getNumeroFechaOficioGlobalDefinitivoDOF, RnGcListaNegraTbl::setNumeroFechaOficioGlobalDefinitivoDOF),
+            new Campo(RnGcListaNegraTbl::getPublicacionDOFdefinitivos, RnGcListaNegraTbl::setPublicacionDOFdefinitivos),
+            new Campo(RnGcListaNegraTbl::getNumeroFechaOficioGlobalSentenciaSAT, RnGcListaNegraTbl::setNumeroFechaOficioGlobalSentenciaSAT),
+            new Campo(RnGcListaNegraTbl::getPublicacionSATsentencia, RnGcListaNegraTbl::setPublicacionSATsentencia),
+            new Campo(RnGcListaNegraTbl::getNumeroFechaOficioGlobalSentenciaDOF, RnGcListaNegraTbl::setNumeroFechaOficioGlobalSentenciaDOF),
+            new Campo(RnGcListaNegraTbl::getPublicacionDOFsentencia, RnGcListaNegraTbl::setPublicacionDOFsentencia),
+            new Campo(RnGcListaNegraTbl::getOficioResolucion, RnGcListaNegraTbl::setOficioResolucion),
+            new Campo(RnGcListaNegraTbl::getNotificacionBuzon, RnGcListaNegraTbl::setNotificacionBuzon),
+            new Campo(RnGcListaNegraTbl::getNotificacionEstrados, RnGcListaNegraTbl::setNotificacionEstrados));
+
+    /** Cómo se compara una fila del archivo con el registro guardado. */
+    enum Comparacion {
+        /** Mismos datos, también si el archivo solo trae caracteres dañados. */
+        IGUAL,
+        /** Solo completa caracteres que estaban guardados dañados ({@link #DANADO}). */
+        SOLO_REPARA,
+        /** Algún dato cambió de verdad. */
+        DISTINTO
+    }
+
+    /**
+     * Compara una fila del archivo con el registro guardado. Si el archivo trae un carácter
+     * dañado se conserva el guardado (se corrige la fila), así una Ñ o un acento mal guardado
+     * nunca cuenta como cambio; si el dañado es el guardado y el archivo lo trae legible, es
+     * una corrección, no un cambio.
+     */
+    static Comparacion comparar(RnGcListaNegraTbl fila, RnGcListaNegraTbl actual) {
+        boolean igual = true;
+        for (Campo c : CAMPOS) {
+            String deArchivo = texto(c.leer.apply(fila));
+            String guardado = texto(c.leer.apply(actual));
+            if (deArchivo.indexOf(DANADO) >= 0 && compatibles(deArchivo, guardado)) {
+                c.escribir.accept(fila, c.leer.apply(actual));
+                deArchivo = guardado;
+            }
+            if (!deArchivo.equals(guardado)) {
+                if (!compatibles(deArchivo, guardado)) {
+                    return Comparacion.DISTINTO;
+                }
+                igual = false;
+            }
+        }
+        return igual ? Comparacion.IGUAL : Comparacion.SOLO_REPARA;
+    }
+
+    /** true si la fila del archivo trae los mismos datos que el registro guardado (ver {@link #comparar}). */
+    static boolean mismosDatos(RnGcListaNegraTbl de, RnGcListaNegraTbl a) {
+        return comparar(de, a) == Comparacion.IGUAL;
+    }
+
+    /** Texto sin espacios en los extremos; null cuenta como vacío. */
+    private static String texto(String x) {
+        return x == null ? "" : x.trim();
+    }
+
+    /** Mismo largo y cada carácter igual o dañado en alguno de los dos lados. */
+    private static boolean compatibles(String a, String b) {
+        if (a.length() != b.length()) {
+            return false;
+        }
+        for (int i = 0; i < a.length(); i++) {
+            char x = a.charAt(i);
+            char y = b.charAt(i);
+            if (x != y && x != DANADO && y != DANADO) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static void copiarDatos(RnGcListaNegraTbl de, RnGcListaNegraTbl a) {
-        a.setRfc(de.getRfc());
-        a.setNombreContribuyente(de.getNombreContribuyente());
-        a.setSituacionContribuyente(de.getSituacionContribuyente());
-        a.setNumeroFechaOficioGlobalPresuncionSAT(de.getNumeroFechaOficioGlobalPresuncionSAT());
-        a.setPublicacionSATpresuntos(de.getPublicacionSATpresuntos());
-        a.setNumeroFechaOficioGlobalPresuncionDOF(de.getNumeroFechaOficioGlobalPresuncionDOF());
-        a.setPublicacionDOFpresuntos(de.getPublicacionDOFpresuntos());
-        a.setNumeroFechaOficioGlobalDesvirtuadoSAT(de.getNumeroFechaOficioGlobalDesvirtuadoSAT());
-        a.setPublicacionSATdesvirtuados(de.getPublicacionSATdesvirtuados());
-        a.setNumeroFechaOficioGlobalDesvirtuadoDOF(de.getNumeroFechaOficioGlobalDesvirtuadoDOF());
-        a.setPublicacionDOFdesvirtuados(de.getPublicacionDOFdesvirtuados());
-        a.setNumeroFechaOficioGlobalDefinitivoSAT(de.getNumeroFechaOficioGlobalDefinitivoSAT());
-        a.setPublicacionSATdefinitivos(de.getPublicacionSATdefinitivos());
-        a.setNumeroFechaOficioGlobalDefinitivoDOF(de.getNumeroFechaOficioGlobalDefinitivoDOF());
-        a.setPublicacionDOFdefinitivos(de.getPublicacionDOFdefinitivos());
-        a.setNumeroFechaOficioGlobalSentenciaSAT(de.getNumeroFechaOficioGlobalSentenciaSAT());
-        a.setPublicacionSATsentencia(de.getPublicacionSATsentencia());
-        a.setNumeroFechaOficioGlobalSentenciaDOF(de.getNumeroFechaOficioGlobalSentenciaDOF());
-        a.setPublicacionDOFsentencia(de.getPublicacionDOFsentencia());
-        a.setOficioResolucion(de.getOficioResolucion());
-        a.setNotificacionBuzon(de.getNotificacionBuzon());
-        a.setNotificacionEstrados(de.getNotificacionEstrados());
+        for (Campo c : CAMPOS) {
+            c.escribir.accept(a, c.leer.apply(de));
+        }
     }
 
     /**
