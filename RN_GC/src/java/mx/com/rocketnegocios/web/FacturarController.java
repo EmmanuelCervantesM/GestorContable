@@ -197,6 +197,9 @@ public class FacturarController implements Serializable {
 
     @EJB
     private RnGcCfdisTblFacade cfdisFacade;
+    /** E5: consulta del catálogo de claves de producto/servicio del SAT al agregar un concepto. */
+    @javax.persistence.PersistenceContext(unitName = "RN_GCPU")
+    private javax.persistence.EntityManager em;
 
     @EJB
     private RnGcCfdisLineasTblFacade lineasCfdisFacade;
@@ -1868,6 +1871,13 @@ public class FacturarController implements Serializable {
 
     public List<RnGcCfdisLineasTbl> agregarLinea() {
         System.out.println("agregarLinea: ");
+        // E5: "required" acepta "-"; la línea no se agrega si las claves no son del catálogo del SAT.
+        String errorClaves = validarClavesConcepto(lineas.getClaveProdServ(), lineas.getClaveUnidad(), this::existeClaveProdServ);
+        if (errorClaves != null) {
+            JsfUtil.addErrorMessage(errorClaves);
+            FacesContext.getCurrentInstance().validationFailed();
+            return cfdisLineas;
+        }
         lineas.setCreadoPor(usuarioFirmado.obtenerIdUsuario());
         lineas.setFechaCreacion(new Date());
         lineas.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
@@ -1884,6 +1894,40 @@ public class FacturarController implements Serializable {
         producServicio2 = null;
         producServicio = new RnGcProductserviciosTbl();
         return cfdisLineas;
+    }
+
+    /**
+     * E5: revisa las claves del concepto antes de agregarlo. La clave de producto/servicio debe
+     * ser de 8 dígitos y existir en el catálogo del SAT ({@code rn_gc_claveprodserv_tbl}). La
+     * clave de unidad solo se revisa por formato (2 o 3 letras mayúsculas o dígitos): el catálogo
+     * {@code rn_gc_clavesunidades_tbl} está incompleto (no trae H87 ni E48) y rechazaría claves válidas.
+     *
+     * @return el mensaje de error, o null si las claves son válidas
+     */
+    static String validarClavesConcepto(String claveProdServ, String claveUnidad,
+            java.util.function.Predicate<String> existeClaveProdServ) {
+        String prodServ = claveProdServ == null ? "" : claveProdServ.trim();
+        if (!prodServ.matches("\\d{8}")) {
+            return "La clave de producto/servicio \"" + prodServ + "\" no es válida: debe ser la clave de 8 dígitos "
+                    + "del catálogo del SAT. Corrija el producto antes de agregar el concepto.";
+        }
+        if (!existeClaveProdServ.test(prodServ)) {
+            return "La clave de producto/servicio \"" + prodServ + "\" no existe en el catálogo del SAT. "
+                    + "Corrija el producto antes de agregar el concepto.";
+        }
+        String unidad = claveUnidad == null ? "" : claveUnidad.trim();
+        if (!unidad.matches("[A-Z0-9]{2,3}")) {
+            return "La clave de unidad \"" + unidad + "\" no es válida: debe ser una clave del catálogo de unidades "
+                    + "del SAT (por ejemplo H87 o E48). Corrija el producto antes de agregar el concepto.";
+        }
+        return null;
+    }
+
+    private boolean existeClaveProdServ(String clave) {
+        return !em.createNamedQuery("RnGcClaveprodservTbl.findByCClaveProdServ")
+                .setParameter("cClaveProdServ", clave)
+                .setMaxResults(1)
+                .getResultList().isEmpty();
     }
 
     public boolean validarCliente() {
@@ -6696,6 +6740,22 @@ public class FacturarController implements Serializable {
     // CTR-08.3: el Traslado de IVA del comprobante solo suma lo que declaran los conceptos.
     private boolean declaraIvaEnConcepto(RnGcCfdisLineasTbl linea) {
         return declaraImpuestoEnConcepto(objetoImpDeLinea(linea), "Traslado", "002");
+    }
+
+    /**
+     * E4: los campos de impuesto del concepto (tipo, impuesto, factor, tasa e importe) solo son
+     * obligatorios si el ObjetoImp del producto declara impuestos en el XML, con la misma regla que
+     * {@link #declaraImpuestoEnConcepto}: 02 declara todo y 06, 07 y 08 una parte. Con 01, 03, 04 y 05
+     * el concepto no lleva nodo Impuestos y los campos se deshabilitan. Sin ObjetoImp vale 02.
+     */
+    public boolean declaraImpuestos(RnGcProductserviciosTbl producto) {
+        return objetoDeclaraImpuestos(producto == null || producto.getObjetoImpId() == null
+                ? null : producto.getObjetoImpId().getClave());
+    }
+
+    static boolean objetoDeclaraImpuestos(String claveObjetoImp) {
+        String c = claveObjetoImp == null ? "02" : claveObjetoImp.trim();
+        return "02".equals(c) || "06".equals(c) || "07".equals(c) || "08".equals(c);
     }
 
     private String objetoImpDeLinea(RnGcCfdisLineasTbl linea) {
