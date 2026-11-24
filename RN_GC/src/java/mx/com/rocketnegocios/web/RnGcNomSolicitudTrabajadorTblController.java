@@ -24,7 +24,6 @@ import mx.com.rocketnegocios.beans.RnGcNomSolicitudTrabajadorTblFacade;
 
 import java.io.Serializable;
 import java.io.StringWriter;
-import java.io.UnsupportedEncodingException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.math.RoundingMode;
@@ -48,7 +47,6 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Properties;
 import java.util.ResourceBundle;
 import java.util.UUID;
 import java.util.logging.Level;
@@ -66,15 +64,9 @@ import javax.faces.context.FacesContext;
 import javax.faces.convert.Converter;
 import javax.faces.convert.FacesConverter;
 import javax.faces.event.ActionEvent;
-import javax.mail.Message;
+import java.util.Collections;
 import javax.mail.MessagingException;
-import javax.mail.PasswordAuthentication;
-import javax.mail.Session;
-import javax.mail.Transport;
-import javax.mail.internet.InternetAddress;
-import javax.mail.internet.MimeBodyPart;
-import javax.mail.internet.MimeMessage;
-import javax.mail.internet.MimeMultipart;
+import mx.com.rocketnegocios.beans.ServicioCorreo;
 import javax.persistence.Lob;
 import javax.servlet.ServletOutputStream;
 import javax.servlet.http.HttpServletResponse;
@@ -143,6 +135,9 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
 
     @EJB
     private mx.com.rocketnegocios.beans.RnGcNomSolicitudTrabajadorTblFacade ejbFacade;
+    /** E7: correo de la nómina con la cuenta global ({@code mail/RNGC}). */
+    @EJB
+    private ServicioCorreo servicioCorreo;
 
     @EJB
     private RnGcNomSolicitudesTblFacade solicitudFacade;
@@ -2818,72 +2813,37 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
         return numLetra.Convertir(importeLetra, false);
     }
 
+    /**
+     * E7: manda el PDF, el XML y el QR del recibo al trabajador con el servicio único de correo
+     * ({@code mail/RNGC}); ya no hay cuenta ni contraseña en el código.
+     */
     public void enviarCorreo2(RnGcNomSolicitudTrabajadorTbl solicitudTrabajador, RnGcArchivosTbl archivo) {
         if (solicitudTrabajador.getTrabajadorId().getEmail1() != null && !solicitudTrabajador.getTrabajadorId().getEmail1().isEmpty()
                 && solicitudTrabajador.getTrabajadorId().getEmail1().contains("@")) {
-            final String username = "conta-arc@rocketnegocios.com.mx";
-            final String password = "ga1mJ7$4";
-            Properties props = new Properties();
-            props.put("mail.smtp.host", "rocketnegocios.com.mx");
-            props.put("mail.smtp.starttls.enable", "true");
-            props.put("mail.smtp.port", "587");
-            props.put("mail.smtp.auth", "true");
-            props.put("mail.smtp.ssl.trust", "*");
+            enviarReciboNomina(solicitudTrabajador, archivo, usuario);
+        }
+    }
 
-            Session session = Session.getInstance(props, new javax.mail.Authenticator() {
-                protected PasswordAuthentication getPasswordAuthentication() {
-                    return new PasswordAuthentication(username, password);
-                }
-            });
-
-            MimeMessage message = new MimeMessage(session);
-            try {
-                session.getProperties().put("mail.smtp.strattls.enable", "true");
-
-                MimeBodyPart mimeBodyPart = new MimeBodyPart();
-                mimeBodyPart.setText(solicitudTrabajador.getSolicitudId().getPeriodoNominaId().getNominaId().getNombreNomina());
-
-                FileOutputStream fos = new FileOutputStream(new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Archivos/archivoPdf.pdf")));
-                fos.write(archivo.getArchivoPdf());
-                fos.close();
-                MimeBodyPart mimeArchivoPdf = new MimeBodyPart();
-                mimeArchivoPdf.attachFile(new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Archivos/archivoPdf.pdf")));
-
-                fos = new FileOutputStream(new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Archivos/xmlTimbrado.xml")));
-                fos.write(archivo.getArchivoXml());
-                fos.close();
-                MimeBodyPart mimeArchivoXml = new MimeBodyPart();
-                mimeArchivoXml.attachFile(new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Archivos/xmlTimbrado.xml")));
-
-                fos = new FileOutputStream(new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/images/qr.png")));
-                fos.write(archivo.getArchivoQR());
-                fos.close();
-                MimeBodyPart mimeArchivoQR = new MimeBodyPart();
-                mimeArchivoQR.attachFile(new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/images/qr.png")));
-
-                MimeMultipart multipart = new MimeMultipart();
-                multipart.addBodyPart(mimeBodyPart);
-                multipart.addBodyPart(mimeArchivoPdf);
-                multipart.addBodyPart(mimeArchivoXml);
-                multipart.addBodyPart(mimeArchivoQR);
-
-                message.setFrom(new InternetAddress(username, usuario.getNombreCompleto()));
-                message.setSubject(solicitudTrabajador.getSolicitudId().getPeriodoNominaId().getNominaId().getNombreNomina());
-
-                message.addRecipients(Message.RecipientType.TO, solicitudTrabajador.getTrabajadorId().getEmail1());
-                message.setContent(multipart);
-
-                Transport transport = session.getTransport("smtp");
-                transport.connect(username, password);
-                transport.sendMessage(message, message.getAllRecipients());
-                transport.close();
-                FacesContext.getCurrentInstance().addMessage(null, new FacesMessage("Archivos enviados al correo " + solicitudTrabajador.getTrabajadorId().getEmail1()));
-
-            } catch (MessagingException | UnsupportedEncodingException ex) {
-                FacesContext.getCurrentInstance().addMessage(null, new FacesMessage("Error al enviar correo"));
-            } catch (IOException ex) {
-                FacesContext.getCurrentInstance().addMessage(null, new FacesMessage("Error al enviar mensaje"));
-            }
+    /**
+     * Envío común de {@link #enviarCorreo2} y {@link #enviarCorreo}: mismo destinatario (correo 1
+     * del trabajador), asunto (nombre de la nómina), remitente mostrado (nombre del emisor) y
+     * adjuntos de siempre, más la leyenda fija de los CFDI.
+     */
+    private void enviarReciboNomina(RnGcNomSolicitudTrabajadorTbl solicitudTrabajador, RnGcArchivosTbl archivo, RnGcUsuariosTbl emisor) {
+        String correo = solicitudTrabajador.getTrabajadorId().getEmail1();
+        String nombreNomina = solicitudTrabajador.getSolicitudId().getPeriodoNominaId().getNominaId().getNombreNomina();
+        String nombreEmisor = emisor != null ? emisor.getNombreCompleto() : null;
+        String texto = nombreNomina + "\n\n" + ServicioCorreo.leyendaCfdi(nombreEmisor);
+        List<ServicioCorreo.Adjunto> adjuntos = new ArrayList<>();
+        adjuntos.add(new ServicioCorreo.Adjunto("archivoPdf.pdf", "application/pdf", archivo.getArchivoPdf()));
+        adjuntos.add(new ServicioCorreo.Adjunto("xmlTimbrado.xml", "text/xml", archivo.getArchivoXml()));
+        adjuntos.add(new ServicioCorreo.Adjunto("qr.png", "image/png", archivo.getArchivoQR()));
+        try {
+            servicioCorreo.enviarConAdjuntos(Collections.singletonList(correo), nombreEmisor, nombreNomina, texto, adjuntos);
+            FacesContext.getCurrentInstance().addMessage(null, new FacesMessage("Archivos enviados al correo " + correo));
+        } catch (MessagingException | RuntimeException ex) {
+            Logger.getLogger(RnGcNomSolicitudTrabajadorTblController.class.getName()).log(Level.WARNING, "No se pudo enviar el recibo de nómina", ex);
+            FacesContext.getCurrentInstance().addMessage(null, new FacesMessage("Error al enviar correo"));
         }
     }
 
@@ -3062,69 +3022,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             archivos = archivoFacade.obtenerArchivo(trabajadorCFDI.getCfdiId());
             emisor = usuarioFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario());
 
-            final String username = "conta-arc@rocketnegocios.com.mx";
-            final String password = "ga1mJ7$4";
-            Properties props = new Properties();
-            props.put("mail.smtp.host", "rocketnegocios.com.mx");
-            props.put("mail.smtp.starttls.enable", "true");
-            props.put("mail.smtp.port", "587");
-            props.put("mail.smtp.auth", "true");
-            props.put("mail.smtp.ssl.trust", "*");
-
-            Session session = Session.getInstance(props, new javax.mail.Authenticator() {
-                protected PasswordAuthentication getPasswordAuthentication() {
-                    return new PasswordAuthentication(username, password);
-                }
-            });
-
-            MimeMessage message = new MimeMessage(session);
-            try {
-                session.getProperties().put("mail.smtp.strattls.enable", "true");
-
-                MimeBodyPart mimeBodyPart = new MimeBodyPart();
-                mimeBodyPart.setText(solicitudTrabajador.getSolicitudId().getPeriodoNominaId().getNominaId().getNombreNomina());
-
-                FileOutputStream fos = new FileOutputStream(new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Archivos/archivoPdf.pdf")));
-                fos.write(archivos.getArchivoPdf());
-                fos.close();
-                MimeBodyPart mimeArchivoPdf = new MimeBodyPart();
-                mimeArchivoPdf.attachFile(new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Archivos/archivoPdf.pdf")));
-
-                fos = new FileOutputStream(new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Archivos/xmlTimbrado.xml")));
-                fos.write(archivos.getArchivoXml());
-                fos.close();
-                MimeBodyPart mimeArchivoXml = new MimeBodyPart();
-                mimeArchivoXml.attachFile(new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Archivos/xmlTimbrado.xml")));
-
-                fos = new FileOutputStream(new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/images/qr.png")));
-                fos.write(archivos.getArchivoQR());
-                fos.close();
-                MimeBodyPart mimeArchivoQR = new MimeBodyPart();
-                mimeArchivoQR.attachFile(new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/images/qr.png")));
-
-                MimeMultipart multipart = new MimeMultipart();
-                multipart.addBodyPart(mimeBodyPart);
-                multipart.addBodyPart(mimeArchivoPdf);
-                multipart.addBodyPart(mimeArchivoXml);
-                multipart.addBodyPart(mimeArchivoQR);
-
-                message.setFrom(new InternetAddress(username, emisor.getNombreCompleto()));
-                message.setSubject(solicitudTrabajador.getSolicitudId().getPeriodoNominaId().getNominaId().getNombreNomina());
-
-                message.addRecipients(Message.RecipientType.TO, solicitudTrabajador.getTrabajadorId().getEmail1());
-                message.setContent(multipart);
-
-                Transport transport = session.getTransport("smtp");
-                transport.connect(username, password);
-                transport.sendMessage(message, message.getAllRecipients());
-                transport.close();
-                FacesContext.getCurrentInstance().addMessage(null, new FacesMessage("Archivos enviados al correo " + solicitudTrabajador.getTrabajadorId().getEmail1()));
-
-            } catch (MessagingException | UnsupportedEncodingException ex) {
-                FacesContext.getCurrentInstance().addMessage(null, new FacesMessage("Error al enviar correo"));
-            } catch (IOException ex) {
-                FacesContext.getCurrentInstance().addMessage(null, new FacesMessage("Error al enviar mensaje"));
-            }
+            enviarReciboNomina(solicitudTrabajador, archivos, emisor);
         } else {
             FacesContext.getCurrentInstance().addMessage(null, new FacesMessage("El correo " + solicitudTrabajador.getTrabajadorId().getEmail1() + " no es válido"));
         }
