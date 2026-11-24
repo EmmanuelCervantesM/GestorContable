@@ -6,70 +6,92 @@
       xmlns:f="http://xmlns.jcp.org/jsf/core"
       xmlns:p="http://primefaces.org/ui">
 
+    <!-- CTR-12 (G2, opción D): cada lista muestra solo sus campos. 69-B y 69-B Bis, una fila por
+         etapa (las etapas sin datos no se muestran); 49 Bis X, la publicación en el DOF, la
+         resolución y las notificaciones. -->
     <ui:composition>
 
-        <p:dialog id="RnGcListaNegraTblViewDlg" widgetVar="RnGcListaNegraTblViewDialog" modal="true" resizable="false" appendTo="@(body)" header="#{bundle.ViewRnGcListaNegraTblTitle}">
+        <p:dialog id="RnGcListaNegraTblViewDlg" widgetVar="RnGcListaNegraTblViewDialog" modal="true" resizable="false" appendTo="@(body)" header="#{bundle.ViewRnGcListaNegraTblTitle}" width="900">
             <h:form id="RnGcListaNegraTblViewForm">
                 <h:panelGroup id="display">
-                    <p:panelGrid columns="4" rendered="#{rnGcListaNegraTblController.selected != null}">
-                        <h:outputText value="#{bundle.ViewRnGcListaNegraTblLabel_rfc}"/>
-                        <h:outputText value="#{rnGcListaNegraTblController.selected.rfc}" title="#{bundle.ViewRnGcListaNegraTblTitle_rfc}"/>
-                        <h:outputText value="#{bundle.ViewRnGcListaNegraTblLabel_nombreContribuyente}"/>
-                        <h:outputText value="#{rnGcListaNegraTblController.selected.nombreContribuyente}" title="#{bundle.ViewRnGcListaNegraTblTitle_nombreContribuyente}"/>
-                        <h:outputText value="#{bundle.ViewRnGcListaNegraTblLabel_situacionContribuyente}"/>
-                        <h:outputText value="#{rnGcListaNegraTblController.selected.situacionContribuyente}" title="#{bundle.ViewRnGcListaNegraTblTitle_situacionContribuyente}"/>
-                        <h:outputText value="#{bundle.ViewRnGcListaNegraTblLabel_numeroFechaOficioGlobalPresuncionSAT}"/>
-                        <h:outputText value="#{rnGcListaNegraTblController.selected.numeroFechaOficioGlobalPresuncionSAT}" title="#{bundle.ViewRnGcListaNegraTblTitle_numeroFechaOficioGlobalPresuncionSAT}"/>
-                        <h:outputText value="#{bundle.ViewRnGcListaNegraTblLabel_publicacionSATpresuntos}"/>
-                        <h:outputText value="#{rnGcListaNegraTblController.selected.publicacionSATpresuntos}" title="#{bundle.ViewRnGcListaNegraTblTitle_publicacionSATpresuntos}">
-                            <f:convertDateTime pattern="MM/dd/yyyy" />
-                        </h:outputText>
-                        <h:outputText value="#{bundle.ViewRnGcListaNegraTblLabel_numeroFechaOficioGlobalPresuncionDOF}"/>
-                        <h:outputText value="#{rnGcListaNegraTblController.selected.numeroFechaOficioGlobalPresuncionDOF}" title="#{bundle.ViewRnGcListaNegraTblTitle_numeroFechaOficioGlobalPresuncionDOF}"/>
-                        <h:outputText value="#{bundle.ViewRnGcListaNegraTblLabel_publicacionDOFpresuntos}"/>
-                        <h:outputText value="#{rnGcListaNegraTblController.selected.publicacionDOFpresuntos}" title="#{bundle.ViewRnGcListaNegraTblTitle_publicacionDOFpresuntos}">
-                            <f:convertDateTime pattern="MM/dd/yyyy" />
-                        </h:outputText>
-                        <h:outputText value="#{bundle.ViewRnGcListaNegraTblLabel_numeroFechaOficioGlobalDesvirtuadoSAT}"/>
-                        <h:outputText value="#{rnGcListaNegraTblController.selected.numeroFechaOficioGlobalDesvirtuadoSAT}" title="#{bundle.ViewRnGcListaNegraTblTitle_numeroFechaOficioGlobalDesvirtuadoSAT}"/>
-                        <h:outputText value="#{bundle.ViewRnGcListaNegraTblLabel_publicacionSATdesvirtuados}"/>
-                        <h:outputText value="#{rnGcListaNegraTblController.selected.publicacionSATdesvirtuados}" title="#{bundle.ViewRnGcListaNegraTblTitle_publicacionSATdesvirtuados}">
-                            <f:convertDateTime pattern="MM/dd/yyyy" />
-                        </h:outputText>
-                        <h:outputText value="#{bundle.ViewRnGcListaNegraTblLabel_numeroFechaOficioGlobalDesvirtuadoDOF}"/>
-                        <h:outputText value="#{rnGcListaNegraTblController.selected.numeroFechaOficioGlobalDesvirtuadoDOF}" title="#{bundle.ViewRnGcListaNegraTblTitle_numeroFechaOficioGlobalDesvirtuadoDOF}"/>
-                        <h:outputText value="#{bundle.ViewRnGcListaNegraTblLabel_publicacionDOFdesvirtuados}"/>
-                        <h:outputText value="#{rnGcListaNegraTblController.selected.publicacionDOFdesvirtuados}" title="#{bundle.ViewRnGcListaNegraTblTitle_publicacionDOFdesvirtuados}">
-                            <f:convertDateTime pattern="MM/dd/yyyy" />
-                        </h:outputText>
-                        <h:outputText value="#{bundle.ViewRnGcListaNegraTblLabel_numeroFechaOficioGlobalDefinitivoSAT}"/>
-                        <h:outputText value="#{rnGcListaNegraTblController.selected.numeroFechaOficioGlobalDefinitivoSAT}" title="#{bundle.ViewRnGcListaNegraTblTitle_numeroFechaOficioGlobalDefinitivoSAT}"/>
-                        <h:outputText value="#{bundle.ViewRnGcListaNegraTblLabel_publicacionSATdefinitivos}"/>
-                        <h:outputText value="#{rnGcListaNegraTblController.selected.publicacionSATdefinitivos}" title="#{bundle.ViewRnGcListaNegraTblTitle_publicacionSATdefinitivos}">
-                            <f:convertDateTime pattern="MM/dd/yyyy" />
-                        </h:outputText>
-                        <h:outputText value="#{bundle.ViewRnGcListaNegraTblLabel_numeroFechaOficioGlobalDefinitivoDOF}"/>
-                        <h:outputText value="#{rnGcListaNegraTblController.selected.numeroFechaOficioGlobalDefinitivoDOF}" title="#{bundle.ViewRnGcListaNegraTblTitle_numeroFechaOficioGlobalDefinitivoDOF}"/>
-                        <h:outputText value="#{bundle.ViewRnGcListaNegraTblLabel_publicacionDOFdefinitivos}"/>
-                        <h:outputText value="#{rnGcListaNegraTblController.selected.publicacionDOFdefinitivos}" title="#{bundle.ViewRnGcListaNegraTblTitle_publicacionDOFdefinitivos}">
-                            <f:convertDateTime pattern="MM/dd/yyyy" />
-                        </h:outputText>
-                        <h:outputText value="#{bundle.ViewRnGcListaNegraTblLabel_numeroFechaOficioGlobalSentenciaSAT}"/>
-                        <h:outputText value="#{rnGcListaNegraTblController.selected.numeroFechaOficioGlobalSentenciaSAT}" title="#{bundle.ViewRnGcListaNegraTblTitle_numeroFechaOficioGlobalSentenciaSAT}"/>
-                        <h:outputText value="#{bundle.ViewRnGcListaNegraTblLabel_publicacionSATsentencia}"/>
-                        <h:outputText value="#{rnGcListaNegraTblController.selected.publicacionSATsentencia}" title="#{bundle.ViewRnGcListaNegraTblTitle_publicacionSATsentencia}">
-                            <f:convertDateTime pattern="MM/dd/yyyy" />
-                        </h:outputText>
-                        <h:outputText value="#{bundle.ViewRnGcListaNegraTblLabel_numeroFechaOficioGlobalSentenciaDOF}"/>
-                        <h:outputText value="#{rnGcListaNegraTblController.selected.numeroFechaOficioGlobalSentenciaDOF}" title="#{bundle.ViewRnGcListaNegraTblTitle_numeroFechaOficioGlobalSentenciaDOF}"/>
-                        <h:outputText value="#{bundle.ViewRnGcListaNegraTblLabel_publicacionDOFsentencia}"/>
-                        <h:outputText value="#{rnGcListaNegraTblController.selected.publicacionDOFsentencia}" title="#{bundle.ViewRnGcListaNegraTblTitle_publicacionDOFsentencia}">
-                            <f:convertDateTime pattern="MM/dd/yyyy" />
-                        </h:outputText>
-                        <h:outputText value="#{bundle.ViewRnGcListaNegraTblLabel_idTipoLista}"/>
-                        <h:outputText value="#{rnGcListaNegraTblController.selected.idTipoLista.tipoLista} - #{rnGcListaNegraTblController.selected.idTipoLista.folioPublicacion}" title="#{bundle.ViewRnGcListaNegraTblTitle_idTipoLista}"/>
-                    </p:panelGrid>
-                    <p:commandButton value="#{bundle.Close}" onclick="RnGcListaNegraTblViewDialog.hide()"/>
+                    <ui:fragment rendered="#{rnGcListaNegraTblController.selected != null}">
+                        <ui:param name="ln" value="#{rnGcListaNegraTblController.selected}"/>
+                        <ui:param name="es49" value="#{ln.idTipoLista.tipoLista == '49 Bis X'}"/>
+                        <p:panelGrid columns="2" style="margin-bottom:10px">
+                            <h:outputText value="RFC"/>
+                            <h:outputText value="#{empty ln.rfc ? 'Sin RFC publicado por el SAT' : ln.rfc}"/>
+                            <h:outputText value="Nombre"/>
+                            <h:outputText value="#{ln.nombreContribuyente}"/>
+                            <h:outputText value="Situación"/>
+                            <h:outputText value="#{ln.situacionContribuyente}"/>
+                            <h:outputText value="Lista"/>
+                            <h:outputText value="#{ln.idTipoLista.tipoLista} (#{ln.idTipoLista.folioPublicacion})"/>
+                            <h:outputText value="No aparece en el listado del SAT desde" rendered="#{ln.noApareceDesde != null}"/>
+                            <h:outputText value="#{ln.noApareceDesde}" rendered="#{ln.noApareceDesde != null}">
+                                <f:convertDateTime pattern="dd/MM/yyyy" timeZone="America/Mexico_City"/>
+                            </h:outputText>
+                        </p:panelGrid>
+
+                        <ui:fragment rendered="#{not es49}">
+                            <table class="ui-widget" style="width:100%;border-collapse:collapse" border="1" cellpadding="4">
+                                <tr class="ui-widget-header">
+                                    <th>Etapa</th><th>Oficio SAT</th><th>Publicación SAT</th><th>Oficio DOF</th><th>Publicación DOF</th>
+                                </tr>
+                                <ui:fragment rendered="#{not empty ln.numeroFechaOficioGlobalPresuncionSAT or not empty ln.numeroFechaOficioGlobalPresuncionDOF}">
+                                    <tr>
+                                        <td>Presunción</td>
+                                        <td>#{ln.numeroFechaOficioGlobalPresuncionSAT}</td>
+                                        <td>#{ln.publicacionSATpresuntos}</td>
+                                        <td>#{ln.numeroFechaOficioGlobalPresuncionDOF}</td>
+                                        <td>#{empty ln.publicacionDOFpresuntos ? 'Pendiente' : ln.publicacionDOFpresuntos}</td>
+                                    </tr>
+                                </ui:fragment>
+                                <ui:fragment rendered="#{not empty ln.numeroFechaOficioGlobalDesvirtuadoSAT or not empty ln.numeroFechaOficioGlobalDesvirtuadoDOF}">
+                                    <tr>
+                                        <td>Desvirtuado</td>
+                                        <td>#{ln.numeroFechaOficioGlobalDesvirtuadoSAT}</td>
+                                        <td>#{ln.publicacionSATdesvirtuados}</td>
+                                        <td>#{ln.numeroFechaOficioGlobalDesvirtuadoDOF}</td>
+                                        <td>#{empty ln.publicacionDOFdesvirtuados ? 'Pendiente' : ln.publicacionDOFdesvirtuados}</td>
+                                    </tr>
+                                </ui:fragment>
+                                <ui:fragment rendered="#{not empty ln.numeroFechaOficioGlobalDefinitivoSAT or not empty ln.numeroFechaOficioGlobalDefinitivoDOF}">
+                                    <tr>
+                                        <td>Definitivo</td>
+                                        <td>#{ln.numeroFechaOficioGlobalDefinitivoSAT}</td>
+                                        <td>#{ln.publicacionSATdefinitivos}</td>
+                                        <td>#{ln.numeroFechaOficioGlobalDefinitivoDOF}</td>
+                                        <td>#{empty ln.publicacionDOFdefinitivos ? 'Pendiente' : ln.publicacionDOFdefinitivos}</td>
+                                    </tr>
+                                </ui:fragment>
+                                <ui:fragment rendered="#{not empty ln.numeroFechaOficioGlobalSentenciaSAT or not empty ln.numeroFechaOficioGlobalSentenciaDOF}">
+                                    <tr>
+                                        <td>Sentencia favorable</td>
+                                        <td>#{ln.numeroFechaOficioGlobalSentenciaSAT}</td>
+                                        <td>#{ln.publicacionSATsentencia}</td>
+                                        <td>#{ln.numeroFechaOficioGlobalSentenciaDOF}</td>
+                                        <td>#{empty ln.publicacionDOFsentencia ? 'Pendiente' : ln.publicacionDOFsentencia}</td>
+                                    </tr>
+                                </ui:fragment>
+                            </table>
+                        </ui:fragment>
+
+                        <ui:fragment rendered="#{es49}">
+                            <p:panelGrid columns="2">
+                                <h:outputText value="Oficio de publicación"/>
+                                <h:outputText value="#{ln.numeroFechaOficioGlobalDefinitivoDOF}"/>
+                                <h:outputText value="Publicación en el DOF"/>
+                                <h:outputText value="#{ln.publicacionDOFdefinitivos}"/>
+                                <h:outputText value="Oficio de resolución" rendered="#{not empty ln.oficioResolucion}"/>
+                                <h:outputText value="#{ln.oficioResolucion}" rendered="#{not empty ln.oficioResolucion}"/>
+                                <h:outputText value="Notificación por buzón tributario (notificación / surtió efectos)" rendered="#{not empty ln.notificacionBuzon}"/>
+                                <h:outputText value="#{ln.notificacionBuzon}" rendered="#{not empty ln.notificacionBuzon}"/>
+                                <h:outputText value="Notificación por estrados (fijación / surtió efectos)" rendered="#{not empty ln.notificacionEstrados}"/>
+                                <h:outputText value="#{ln.notificacionEstrados}" rendered="#{not empty ln.notificacionEstrados}"/>
+                            </p:panelGrid>
+                        </ui:fragment>
+                    </ui:fragment>
+                    <p:commandButton value="#{bundle.Close}" type="button" onclick="PF('RnGcListaNegraTblViewDialog').hide()" style="margin-top:10px"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>
