@@ -332,7 +332,13 @@
                                                  process="@this"/>
                             </p:column>
                             <f:facet name="footer">
-                                <p:commandButton id="facturar" action="#{rnGcNomSolicitudTrabajadorTblController.obtenerSeleccionados()}" ajax="false"  value="Facturar" style="margin-right:10px;" >
+                                <!-- CTR-12: primero revisa listas negras (bloquea si el RFC de la cuenta es Presunto o Definitivo;
+                                     si lo es algún trabajador, lista esos recibos y pide confirmar) y, si puede seguir,
+                                     dispara el botón oculto que timbra. -->
+                                <p:commandButton value="Facturar" style="margin-right:10px;" process="@form" update=":growl"
+                                                 actionListener="#{rnGcNomSolicitudTrabajadorTblController.revisarAntesDeTimbrarLote()}"
+                                                 oncomplete="if (args &amp;&amp; args.continuar) { PF('facturarNominaTimbrar').jq.click(); }"/>
+                                <p:commandButton id="facturar" widgetVar="facturarNominaTimbrar" action="#{rnGcNomSolicitudTrabajadorTblController.obtenerSeleccionados()}" ajax="false" value="Facturar" style="display:none" >
                                 </p:commandButton>
                                 <p:commandButton value="Vista Previa" ajax="false" actionListener="#{rnGcNomSolicitudTrabajadorTblController.descargarVistaPrevia()}">
                                     <p:fileDownload value="#{rnGcNomSolicitudTrabajadorTblController.downLoadFile}" />
@@ -533,6 +539,24 @@
                                      oncomplete="PF('dialogDuplicarNomina').hide();"
                                      style="margin-left:10px" />
 
+                </h:form>
+            </p:dialog>
+
+            <!-- CTR-12: confirmación antes de timbrar recibos de trabajadores en listas negras -->
+            <p:dialog id="ConfirmarTimbradoNominaListaNegraDlg" widgetVar="ConfirmarTimbradoNominaListaNegraDialog" modal="true" resizable="false"
+                      appendTo="@(body)" header="Atención: trabajadores en listas negras" width="700">
+                <h:form id="ConfirmarTimbradoNominaListaNegraForm">
+                    <p style="margin-top:0">Estos recibos son de trabajadores cuyo RFC está en las listas negras del SAT:</p>
+                    <ul>
+                        <ui:repeat value="#{rnGcNomSolicitudTrabajadorTblController.alertaLoteListaNegra}" var="r">
+                            <li>#{r}</li>
+                        </ui:repeat>
+                    </ul>
+                    <p>¿Timbrar de todas formas?</p>
+                    <p:commandButton value="Timbrar de todas formas" type="button" icon="fa fa-check" style="margin-top:10px"
+                                     onclick="PF('ConfirmarTimbradoNominaListaNegraDialog').hide(); PF('facturarNominaTimbrar').jq.click();"/>
+                    <p:commandButton value="No timbrar" type="button" icon="fa fa-remove" style="margin-top:10px"
+                                     onclick="PF('ConfirmarTimbradoNominaListaNegraDialog').hide()"/>
                 </h:form>
             </p:dialog>
 

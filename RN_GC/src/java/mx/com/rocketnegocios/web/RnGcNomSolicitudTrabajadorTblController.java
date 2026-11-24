@@ -67,6 +67,9 @@ import javax.faces.event.ActionEvent;
 import java.util.Collections;
 import javax.mail.MessagingException;
 import mx.com.rocketnegocios.beans.ServicioCorreo;
+import mx.com.rocketnegocios.beans.ListaNegraService;
+import mx.com.rocketnegocios.util.listanegra.CoincidenciaListaNegra;
+import java.util.function.Function;
 import javax.persistence.Lob;
 import javax.servlet.ServletOutputStream;
 import javax.servlet.http.HttpServletResponse;
@@ -138,6 +141,9 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
     /** E7: correo de la nómina con la cuenta global ({@code mail/RNGC}). */
     @EJB
     private ServicioCorreo servicioCorreo;
+    /** CTR-12: revisión en listas negras del RFC de la cuenta y de los trabajadores antes de timbrar. */
+    @EJB
+    private ListaNegraService listaNegraService;
 
     @EJB
     private RnGcNomSolicitudesTblFacade solicitudFacade;
@@ -1102,9 +1108,14 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
         int timbrados = 0;
         List<String> errores = new ArrayList<>();
         try {
+            // CTR-12: "Timbrar Nómina" es manual. Si el RFC de la cuenta está como Presunto o
+            // Definitivo no se timbra nada; los trabajadores en lista ya se avisaron y el usuario
+            // confirmó en revisarAntesDeTimbrarLote(), así que aquí no se omiten.
+            RevisionListaNegraLote<RnGcNomSolicitudTrabajadorTbl> revision = revisarListaNegra(seleccionados, false);
+            errores.addAll(revision.getAvisos());
             //  if (timbre != null && !timbre.isEmpty()) {
             Integer folio1 = 0;
-            for (RnGcNomSolicitudTrabajadorTbl soliTrabajador : seleccionados) {
+            for (RnGcNomSolicitudTrabajadorTbl soliTrabajador : revision.getATimbrar()) {
               try {
                 if (cfdisId2.getSerie() != null) {
                     cfdisId.setSerie(cfdisId2.getSerie());
@@ -1189,6 +1200,140 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                     ex.printStackTrace();
                 }
             }
+        }
+    }
+
+    /** Recibos del lote cuyo trabajador está en una lista; los muestra el diálogo de confirmación. */
+    private List<String> alertaLoteListaNegra = new ArrayList<>();
+
+    public List<String> getAlertaLoteListaNegra() {
+        return alertaLoteListaNegra;
+    }
+
+    /**
+     * CTR-12, botón "Facturar" de "Timbrar Nómina" (manual). Si el RFC de la cuenta está como
+     * Presunto o Definitivo, se bloquea. Si algún trabajador lo está, lista esos recibos y pregunta
+     * "¿Timbrar de todas formas?". Si no hay nada, la página dispara el timbrado (callback "continuar").
+     */
+    public void revisarAntesDeTimbrarLote() {
+        alertaLoteListaNegra = new ArrayList<>();
+        if (seleccionados == null || seleccionados.isEmpty()) {
+            org.primefaces.PrimeFaces.current().ajax().addCallbackParam("continuar", true);
+            return;
+        }
+        RevisionListaNegraLote<RnGcNomSolicitudTrabajadorTbl> revision = revisarListaNegra(seleccionados, false);
+        if (revision.isEmisorVigente()) {
+            for (String aviso : revision.getAvisos()) {
+                JsfUtil.addErrorMessage(aviso);
+            }
+            return;
+        }
+        if (revision.getEnLista().isEmpty()) {
+            org.primefaces.PrimeFaces.current().ajax().addCallbackParam("continuar", true);
+            return;
+        }
+        alertaLoteListaNegra = revision.getEnLista();
+        org.primefaces.PrimeFaces.current().ajax().update("ConfirmarTimbradoNominaListaNegraForm");
+        org.primefaces.PrimeFaces.current().executeScript("PF('ConfirmarTimbradoNominaListaNegraDialog').show()");
+    }
+
+    /**
+     * Revisa en listas negras el RFC de la cuenta (emisor) y el de cada trabajador del lote.
+     * Con {@code bloquearTrabajadores} (proceso automático) se omiten los recibos de trabajadores en
+     * lista; sin él (manual) se timbran y solo se listan en {@link RevisionListaNegraLote#getEnLista()}.
+     */
+    private RevisionListaNegraLote<RnGcNomSolicitudTrabajadorTbl> revisarListaNegra(List<RnGcNomSolicitudTrabajadorTbl> lote, boolean bloquearTrabajadores) {
+        String rfcEmisor = cfdisId != null && cfdisId.getRfcEmisor() != null && !cfdisId.getRfcEmisor().trim().isEmpty()
+                ? cfdisId.getRfcEmisor()
+                : usuarioFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario()).getRfc();
+        return revisarLoteListaNegra(rfcEmisor, coincidenciasSinFallar(rfcEmisor), bloquearTrabajadores,
+                lote == null ? Collections.<RnGcNomSolicitudTrabajadorTbl>emptyList() : lote,
+                this::nombreTrabajador,
+                st -> st.getTrabajadorId() != null ? st.getTrabajadorId().getRfc() : null,
+                st -> coincidenciasSinFallar(st.getTrabajadorId() != null ? st.getTrabajadorId().getRfc() : null));
+    }
+
+    /** Si no se pudo revisar un RFC, no se bloquea (igual que en la facturación); solo se registra en el log. */
+    private List<CoincidenciaListaNegra> coincidenciasSinFallar(String rfc) {
+        if (rfc == null || rfc.trim().isEmpty()) {
+            return Collections.emptyList();
+        }
+        try {
+            return listaNegraService.coincidencias(rfc);
+        } catch (Exception ex) {
+            Logger.getLogger(RnGcNomSolicitudTrabajadorTblController.class.getName()).log(Level.WARNING, "CTR-12: no se pudo revisar un RFC de la nómina en listas negras", ex);
+            return Collections.emptyList();
+        }
+    }
+
+    /**
+     * CTR-12: decide qué recibos del lote se timbran. Si el RFC de la cuenta está como Presunto o
+     * Definitivo no se timbra ninguno (un solo aviso), sea manual o automático. Si un trabajador lo
+     * está: con {@code bloquearTrabajadores} (proceso automático) se omite su recibo con un aviso;
+     * sin él (manual, el usuario ya confirmó) se timbra. En ambos casos queda en {@code enLista}.
+     */
+    static <T> RevisionListaNegraLote<T> revisarLoteListaNegra(String rfcEmisor, List<CoincidenciaListaNegra> coincidenciasEmisor,
+            boolean bloquearTrabajadores, List<T> recibos, Function<T, String> nombre, Function<T, String> rfc,
+            Function<T, List<CoincidenciaListaNegra>> coincidencias) {
+        List<T> aTimbrar = new ArrayList<>();
+        List<String> avisos = new ArrayList<>();
+        List<String> enLista = new ArrayList<>();
+        String bloqueo = FacturarController.mensajeBloqueo(rfcEmisor, coincidenciasEmisor);
+        if (bloqueo != null) {
+            avisos.add("No se timbró ningún recibo. " + bloqueo);
+            return new RevisionListaNegraLote<>(true, aTimbrar, avisos, enLista);
+        }
+        for (T recibo : recibos) {
+            List<CoincidenciaListaNegra> vigentes = FacturarController.vigentes(coincidencias.apply(recibo));
+            if (vigentes.isEmpty()) {
+                aTimbrar.add(recibo);
+                continue;
+            }
+            StringBuilder listas = new StringBuilder();
+            for (CoincidenciaListaNegra c : vigentes) {
+                listas.append(listas.length() == 0 ? "" : ", ").append(c.getLista()).append(" como ").append(c.getSituacion());
+            }
+            enLista.add(nombre.apply(recibo) + " (RFC " + rfc.apply(recibo) + "): lista " + listas + " del SAT.");
+            if (bloquearTrabajadores) {
+                avisos.add("No se timbró el recibo de " + nombre.apply(recibo) + " (RFC " + rfc.apply(recibo)
+                        + "): está en la lista " + listas + " del SAT. Revíselo en Listas negras > Comparación.");
+            } else {
+                aTimbrar.add(recibo);
+            }
+        }
+        return new RevisionListaNegraLote<>(false, aTimbrar, avisos, enLista);
+    }
+
+    /** Resultado de revisar el lote: recibos que se timbran, avisos de los que no y recibos en lista. */
+    static final class RevisionListaNegraLote<T> {
+
+        private final boolean emisorVigente;
+        private final List<T> aTimbrar;
+        private final List<String> avisos;
+        private final List<String> enLista;
+
+        RevisionListaNegraLote(boolean emisorVigente, List<T> aTimbrar, List<String> avisos, List<String> enLista) {
+            this.emisorVigente = emisorVigente;
+            this.aTimbrar = aTimbrar;
+            this.avisos = avisos;
+            this.enLista = enLista;
+        }
+
+        /** Recibos cuyo trabajador está como Presunto o Definitivo (nombre, RFC, lista y situación). */
+        List<String> getEnLista() {
+            return enLista;
+        }
+
+        boolean isEmisorVigente() {
+            return emisorVigente;
+        }
+
+        List<T> getATimbrar() {
+            return aTimbrar;
+        }
+
+        List<String> getAvisos() {
+            return avisos;
         }
     }
 

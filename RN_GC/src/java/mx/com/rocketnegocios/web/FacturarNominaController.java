@@ -51,6 +51,7 @@ import mx.com.rocketnegocios.entities.RnGcDireccionesUsuariosTbl;
 import mx.com.rocketnegocios.entities.RnGcPersonasTbl;
 import mx.com.rocketnegocios.entities.RnGcUsuariosTbl;
 import mx.com.rocketnegocios.util.UsuarioFirmado;
+import mx.com.rocketnegocios.util.listanegra.CoincidenciaListaNegra;
 import mx.com.rocketnegocios.web.util.JsfUtil;
 import org.w3c.dom.Attr;
 import org.w3c.dom.Element;
@@ -137,6 +138,11 @@ public class FacturarNominaController implements Serializable {
     /** E7: correo de la nómina con la cuenta global ({@code mail/RNGC}). */
     @EJB
     private ServicioCorreo servicioCorreo;
+    /** CTR-12: en el timbrado manual solo se avisa; timbrar o no es decisión de quien factura. */
+    @EJB
+    private mx.com.rocketnegocios.beans.ListaNegraService listaNegraService;
+    /** CTR-12: coincidencias vigentes del emisor o del receptor que se muestran en la confirmación. */
+    private List<CoincidenciaListaNegra> alertaListaNegra = new ArrayList<>();
 
     @EJB
     private RnGcCfdisLineasTblFacade lineasCfdisFacade;
@@ -613,6 +619,60 @@ public class FacturarNominaController implements Serializable {
     public void createFactura() throws Exception {
         System.out.println("createFactura");
         persist(PersistAction.CREATE, ResourceBundle.getBundle("/Bundle").getString("RnGcCfdisTblCreated"));
+    }
+
+    /**
+     * CTR-12: botón Facturar del timbrado manual. No bloquea: si el RFC emisor o el del receptor
+     * está como Presunto o Definitivo, muestra la confirmación y solo se timbra si el usuario
+     * acepta; si no hay coincidencias, la página dispara el timbrado (callback "continuar").
+     */
+    public void revisarAntesDeTimbrar() {
+        List<CoincidenciaListaNegra> vigentes = new ArrayList<>();
+        String rfcEmisor = cfdisId != null && cfdisId.getRfcEmisor() != null && !cfdisId.getRfcEmisor().trim().isEmpty()
+                ? cfdisId.getRfcEmisor()
+                : usuariosFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario()).getRfc();
+        vigentes.addAll(vigentesSinFallar(rfcEmisor));
+        if (personas != null) {
+            vigentes.addAll(vigentesSinFallar(personas.getRfc()));
+        }
+        if (vigentes.isEmpty()) {
+            org.primefaces.PrimeFaces.current().ajax().addCallbackParam("continuar", true);
+            return;
+        }
+        alertaListaNegra = vigentes;
+        org.primefaces.PrimeFaces.current().ajax().update("ConfirmarTimbradoListaNegraForm");
+        org.primefaces.PrimeFaces.current().executeScript("PF('ConfirmarTimbradoListaNegraDialog').show()");
+    }
+
+    /** Si no se pudo revisar el RFC, no se detiene el timbrado; solo se registra en el log. */
+    private List<CoincidenciaListaNegra> vigentesSinFallar(String rfc) {
+        if (rfc == null || rfc.trim().isEmpty()) {
+            return new ArrayList<>();
+        }
+        try {
+            return FacturarController.vigentes(listaNegraService.coincidencias(rfc));
+        } catch (Exception ex) {
+            Logger.getLogger(FacturarNominaController.class.getName()).log(Level.WARNING, "CTR-12: no se pudo revisar un RFC de la nómina en listas negras", ex);
+            return new ArrayList<>();
+        }
+    }
+
+    /** Texto de la confirmación: "Este RFC está en la lista X como Y. ¿Timbrar de todas formas?". */
+    static String mensajeConfirmacion(List<CoincidenciaListaNegra> vigentes) {
+        StringBuilder m = new StringBuilder();
+        for (CoincidenciaListaNegra c : vigentes) {
+            m.append("El RFC ").append(c.getRfc()).append(" está en la lista ").append(c.getLista())
+                    .append(" como ").append(c.getSituacion()).append(". ");
+        }
+        return m.append("¿Timbrar de todas formas?").toString();
+    }
+
+    public List<CoincidenciaListaNegra> getAlertaListaNegra() {
+        return alertaListaNegra;
+    }
+
+    public String getMensajeConfirmacionListaNegra() {
+        return mensajeConfirmacion(alertaListaNegra);
     }
 
     private void persist(PersistAction persistAction, String successMessage) throws Exception {
