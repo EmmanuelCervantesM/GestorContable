@@ -47,7 +47,8 @@
                 </h:outputLink>
                 <h:outputText styleClass="ln-ref" value="#{c.entrada.etapa}: #{c.entrada.texto}"/>
             </h:panelGroup>
-            <h:outputText rendered="#{empty c.entrada}" value="Sin publicación en el DOF"/>
+            <h:outputText rendered="#{empty c.entrada and empty c.entradaSat}" value="Sin publicación en el DOF"/>
+            <h:outputText rendered="#{empty c.entrada and not empty c.entradaSat}" styleClass="ln-ref" value="#{c.entradaSat}"/>
         </p:column>
         <p:column headerText="Salió de la lista">
             <h:panelGroup rendered="#{not empty c.salida}">

@@ -83,6 +83,27 @@ public class CoincidenciaListaNegra implements Serializable {
         return salida;
     }
 
+    /**
+     * Cuando la entrada aún no sale en el DOF: "Presunción: publicado por el SAT el 05/10/2026,
+     * oficio 500-05-...; pendiente en el DOF". Null si no hay publicación del SAT.
+     */
+    public String getEntradaSat() {
+        String etapa = "Presunción";
+        String oficio = registro.getNumeroFechaOficioGlobalPresuncionSAT();
+        String fecha = registro.getPublicacionSATpresuntos();
+        if (oficio == null || oficio.trim().isEmpty()) {
+            etapa = "Definitivo";
+            oficio = registro.getNumeroFechaOficioGlobalDefinitivoSAT();
+            fecha = registro.getPublicacionSATdefinitivos();
+        }
+        if (oficio == null || oficio.trim().isEmpty()) {
+            return null;
+        }
+        String numero = DofParser.numeroOficio(oficio);
+        return etapa + ": publicado por el SAT" + (fecha == null || fecha.trim().isEmpty() ? "" : " el " + fecha.trim())
+                + (numero.isEmpty() ? "" : ", oficio " + numero) + "; pendiente en el DOF";
+    }
+
     public Integer getIdPersona() {
         return idPersona;
     }

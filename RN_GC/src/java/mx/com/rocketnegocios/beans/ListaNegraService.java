@@ -108,6 +108,8 @@ public class ListaNegraService {
         private final List<String> errores = new ArrayList<>();
         private int registros;
         private int avisos;
+        /** Registros vigentes de 69-B y 69-B Bis, leídos al primer oficio del 69-B del día. */
+        private transient List<RnGcListaNegraTbl> vigentes69B;
 
         public List<String> getCargados() {
             return cargados;
@@ -680,13 +682,20 @@ public class ListaNegraService {
      * Compara una fila del archivo con el registro guardado. Si el archivo trae un carácter
      * dañado se conserva el guardado (se corrige la fila), así una Ñ o un acento mal guardado
      * nunca cuenta como cambio; si el dañado es el guardado y el archivo lo trae legible, es
-     * una corrección, no un cambio.
+     * una corrección, no un cambio. Un campo que el archivo trae vacío y que ya teníamos lleno
+     * se conserva y no cuenta como cambio.
      */
     static Comparacion comparar(RnGcListaNegraTbl fila, RnGcListaNegraTbl actual) {
         boolean igual = true;
         for (Campo c : CAMPOS) {
             String deArchivo = texto(c.leer.apply(fila));
             String guardado = texto(c.leer.apply(actual));
+            if (deArchivo.isEmpty() && !guardado.isEmpty()) {
+                // El CSV nunca borra un dato que ya tenemos (p. ej. la publicación en el DOF que
+                // se llenó desde el DOF antes de que el SAT actualizara el archivo).
+                c.escribir.accept(fila, c.leer.apply(actual));
+                continue;
+            }
             if (deArchivo.indexOf(DANADO) >= 0 && compatibles(deArchivo, guardado)) {
                 c.escribir.accept(fila, c.leer.apply(actual));
                 deArchivo = guardado;
@@ -816,10 +825,79 @@ public class ListaNegraService {
             for (DofParser.NotaDof nota : DofParser.notasDelIndice(indice)) {
                 if (DofParser.es49BisX(nota.getTitulo())) {
                     cargarNota49BisX(nota, edicion, fecha, idUsuario, r);
+                } else if (DofParser.es69B(nota.getTitulo())) {
+                    completarDof(nota, edicion, fecha, idUsuario, r);
                 }
             }
         }
         return r;
+    }
+
+    /** Etapas del 69-B / 69-B Bis: oficio SAT, oficio DOF y fecha DOF. */
+    private static final List<List<Campo>> ETAPAS_DOF = Arrays.asList(
+            Arrays.asList(new Campo(RnGcListaNegraTbl::getNumeroFechaOficioGlobalPresuncionSAT, RnGcListaNegraTbl::setNumeroFechaOficioGlobalPresuncionSAT),
+                    new Campo(RnGcListaNegraTbl::getNumeroFechaOficioGlobalPresuncionDOF, RnGcListaNegraTbl::setNumeroFechaOficioGlobalPresuncionDOF),
+                    new Campo(RnGcListaNegraTbl::getPublicacionDOFpresuntos, RnGcListaNegraTbl::setPublicacionDOFpresuntos)),
+            Arrays.asList(new Campo(RnGcListaNegraTbl::getNumeroFechaOficioGlobalDesvirtuadoSAT, RnGcListaNegraTbl::setNumeroFechaOficioGlobalDesvirtuadoSAT),
+                    new Campo(RnGcListaNegraTbl::getNumeroFechaOficioGlobalDesvirtuadoDOF, RnGcListaNegraTbl::setNumeroFechaOficioGlobalDesvirtuadoDOF),
+                    new Campo(RnGcListaNegraTbl::getPublicacionDOFdesvirtuados, RnGcListaNegraTbl::setPublicacionDOFdesvirtuados)),
+            Arrays.asList(new Campo(RnGcListaNegraTbl::getNumeroFechaOficioGlobalDefinitivoSAT, RnGcListaNegraTbl::setNumeroFechaOficioGlobalDefinitivoSAT),
+                    new Campo(RnGcListaNegraTbl::getNumeroFechaOficioGlobalDefinitivoDOF, RnGcListaNegraTbl::setNumeroFechaOficioGlobalDefinitivoDOF),
+                    new Campo(RnGcListaNegraTbl::getPublicacionDOFdefinitivos, RnGcListaNegraTbl::setPublicacionDOFdefinitivos)),
+            Arrays.asList(new Campo(RnGcListaNegraTbl::getNumeroFechaOficioGlobalSentenciaSAT, RnGcListaNegraTbl::setNumeroFechaOficioGlobalSentenciaSAT),
+                    new Campo(RnGcListaNegraTbl::getNumeroFechaOficioGlobalSentenciaDOF, RnGcListaNegraTbl::setNumeroFechaOficioGlobalSentenciaDOF),
+                    new Campo(RnGcListaNegraTbl::getPublicacionDOFsentencia, RnGcListaNegraTbl::setPublicacionDOFsentencia)));
+
+    /**
+     * CTR-12: un oficio del 69-B o 69-B Bis publicado en el DOF completa los registros vigentes
+     * que ya traen ese oficio del SAT pero todavía no la publicación en el DOF (el CSV del SAT
+     * la agrega días o semanas después). No genera avisos: la situación no cambia.
+     */
+    private void completarDof(DofParser.NotaDof nota, String edicion, Date fecha, int idUsuario, Resumen49BisX r) {
+        String digitos = DofParser.digitosOficio(nota.getTitulo());
+        if (digitos.isEmpty()) {
+            return;
+        }
+        guardarNota(digitos, fecha, edicion, nota.getCodigo(), nota.getTitulo());
+        Date ahora = new Date();
+        int completados = 0;
+        if (r.vigentes69B == null) { // una sola lectura por día revisado
+            r.vigentes69B = new ArrayList<>();
+            for (TipoListaNegra tipo : new TipoListaNegra[]{TipoListaNegra.LISTA_69B, TipoListaNegra.LISTA_69B_BIS}) {
+                r.vigentes69B.addAll(em.createNamedQuery("RnGcListaNegraTbl.findActivosByTipoLista", RnGcListaNegraTbl.class)
+                        .setParameter("tipoLista", tipo.getEtiqueta()).getResultList());
+            }
+        }
+        for (RnGcListaNegraTbl ln : r.vigentes69B) {
+            if (completarDof(ln, digitos, nota.getFecha())) {
+                ln.setUltimaActualizacionPor(idUsuario);
+                ln.setUltimaFechaActualizacion(ahora);
+                completados++;
+            }
+        }
+        if (completados > 0) {
+            r.cargados.add("Oficio " + DofParser.numeroOficio(nota.getTitulo()) + " (69-B, " + EnlaceDof.nombreEdicion(edicion)
+                    + "): publicación en el DOF completada en " + completados + (completados == 1 ? " registro." : " registros."));
+        }
+    }
+
+    /**
+     * Llena oficio y fecha del DOF de la etapa cuyo oficio SAT es {@code digitos}, solo si la
+     * fecha del DOF está vacía. Regresa true si cambió algo.
+     */
+    static boolean completarDof(RnGcListaNegraTbl ln, String digitos, String fechaDdMmAaaa) {
+        boolean cambio = false;
+        for (List<Campo> etapa : ETAPAS_DOF) {
+            String sat = etapa.get(0).leer.apply(ln);
+            if (texto(etapa.get(2).leer.apply(ln)).isEmpty() && digitos.equals(DofParser.digitosOficio(sat))) {
+                if (texto(etapa.get(1).leer.apply(ln)).isEmpty()) {
+                    etapa.get(1).escribir.accept(ln, sat);
+                }
+                etapa.get(2).escribir.accept(ln, fechaDdMmAaaa);
+                cambio = true;
+            }
+        }
+        return cambio;
     }
 
     private void cargarNota49BisX(DofParser.NotaDof nota, String edicion, Date fecha, int idUsuario, Resumen49BisX r) {
