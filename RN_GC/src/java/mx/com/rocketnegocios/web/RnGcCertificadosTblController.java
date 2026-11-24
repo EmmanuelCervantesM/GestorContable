@@ -13,8 +13,10 @@ import java.io.Serializable;
 import java.security.cert.CertificateException;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.Objects;
 import java.util.ResourceBundle;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -123,8 +125,10 @@ public class RnGcCertificadosTblController implements Serializable {
     /**
      * CTR-13 / CTR-13.1: validaciones de alta, en el orden en que deben
      * rechazar el guardado: contraseña de la llave, tipo determinado, y
-     * unicidad GLOBAL de numeroCertificado (CTR-13.1). Si es FIEL, reemplaza
-     * automáticamente la FIEL vigente anterior del usuario por Inactivo.
+     * unicidad GLOBAL de numeroCertificado (CTR-13.1). Si es FIEL y queda Activa
+     * y vigente, reemplaza automáticamente por Inactivo todas las FIEL activas
+     * anteriores del usuario (E6). Los CSD no se inactivan: un usuario puede tener varios CSD
+     * activos a la vez.
      */
     private boolean validarAntesDeGuardarAlta() {
         if (selected == null) {
@@ -142,22 +146,111 @@ public class RnGcCertificadosTblController implements Serializable {
             JsfUtil.addErrorMessage("Ya existe un certificado registrado con el número " + selected.getNumeroCertificado());
             return false;
         }
-        if (CertificadoTipoUtil.TIPO_FIEL.equals(selected.getTipo())) {
-            RnGcCertificadosTbl fielVigente = getFacade().obtenerFielVigente(selected.getUsuariosId());
-            if (fielVigente != null) {
-                fielVigente.setEstado("Inactivo");
-                fielVigente.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
-                fielVigente.setUltimaFechaActualizacion(new Date());
-                getFacade().edit(fielVigente);
-            }
+        if (reemplazaOtrasFiel(selected.getTipo(), selected.getEstado(), selected.getFechaVencimiento(), new Date())) {
+            inactivarOtrasFielActivas();
         }
         return true;
+    }
+
+    /**
+     * E6: pasa a Inactivo toda FIEL activa del usuario de {@code selected},
+     * excepto la propia (en la edicion). Solo debe quedar una FIEL activa.
+     */
+    private void inactivarOtrasFielActivas() {
+        List<RnGcCertificadosTbl> activas = getFacade().obtenerFielesActivas(selected.getUsuariosId());
+        for (RnGcCertificadosTbl fiel : fielesAInactivar(activas, selected.getId())) {
+            fiel.setEstado("Inactivo");
+            fiel.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
+            fiel.setUltimaFechaActualizacion(new Date());
+            getFacade().edit(fiel);
+        }
+    }
+
+    /**
+     * E6: de las FIEL activas, las que hay que inactivar: todas menos la que
+     * se guarda ({@code idPropio}, null en el alta). Nunca incluye CSD.
+     */
+    static List<RnGcCertificadosTbl> fielesAInactivar(List<RnGcCertificadosTbl> activas, Integer idPropio) {
+        List<RnGcCertificadosTbl> aInactivar = new ArrayList<>();
+        if (activas == null) {
+            return aInactivar;
+        }
+        for (RnGcCertificadosTbl certificado : activas) {
+            if (CertificadoTipoUtil.TIPO_FIEL.equals(certificado.getTipo())
+                    && "Activo".equals(certificado.getEstado())
+                    && (idPropio == null || !idPropio.equals(certificado.getId()))) {
+                aInactivar.add(certificado);
+            }
+        }
+        return aInactivar;
+    }
+
+    /**
+     * E6: un certificado esta vigente si su fecha de vencimiento es posterior
+     * a {@code ahora}. Sin fecha se considera vigente, como en
+     * {@link #validarFechaVencimiento()}.
+     */
+    static boolean estaVigente(Date fechaVencimiento, Date ahora) {
+        return fechaVencimiento == null || fechaVencimiento.after(ahora);
+    }
+
+    /**
+     * E6 (visto bueno del 20/11/2026): una FIEL nueva o editada solo reemplaza a las demás FIEL
+     * activas del usuario si queda Activa y vigente. Si se guarda Inactiva o ya vencida, la
+     * anterior sigue activa con los días que le queden.
+     */
+    static boolean reemplazaOtrasFiel(String tipo, String estado, Date fechaVencimiento, Date ahora) {
+        return CertificadoTipoUtil.TIPO_FIEL.equals(tipo) && "Activo".equals(estado)
+                && estaVigente(fechaVencimiento, ahora);
+    }
+
+    /** Días antes del vencimiento en que la columna "Días para vencer" sale en rojo (igual que el aviso de FacturarController). */
+    static final int DIAS_ALERTA_VENCIMIENTO = 10;
+
+    /**
+     * E6: días que le quedan al certificado, contando el día de hoy como parcial (redondeo hacia
+     * arriba); null si no tiene fecha o ya venció. Calculado, no se guarda en la BD.
+     */
+    static Long diasParaVencer(Date fechaVencimiento, Date ahora) {
+        if (fechaVencimiento == null || !estaVigente(fechaVencimiento, ahora)) {
+            return null;
+        }
+        long ms = fechaVencimiento.getTime() - ahora.getTime();
+        return (ms + 86_400_000L - 1) / 86_400_000L;
+    }
+
+    /** Texto de la columna "Días para vencer": el número de días, "Vencido" o vacío sin fecha. */
+    public String textoDiasParaVencer(Date fechaVencimiento) {
+        if (fechaVencimiento == null) {
+            return "";
+        }
+        Long dias = diasParaVencer(fechaVencimiento, new Date());
+        return dias == null ? "Vencido" : String.valueOf(dias);
+    }
+
+    /** true si ya venció o le quedan {@link #DIAS_ALERTA_VENCIMIENTO} días o menos (se pinta en rojo). */
+    public boolean alertaVencimiento(Date fechaVencimiento) {
+        if (fechaVencimiento == null) {
+            return false;
+        }
+        Long dias = diasParaVencer(fechaVencimiento, new Date());
+        return dias == null || dias <= DIAS_ALERTA_VENCIMIENTO;
+    }
+
+    /**
+     * E6: el estado Activo/Inactivo solo puede cambiarse (en ambos sentidos)
+     * mientras el certificado esta vigente.
+     */
+    static boolean cambioDeEstadoPermitido(String estadoOriginal, String estadoNuevo, Date fechaVencimiento, Date ahora) {
+        return Objects.equals(estadoOriginal, estadoNuevo) || estaVigente(fechaVencimiento, ahora);
     }
 
     /**
      * CTR-13: numeroCertificado y tipo son de solo-lectura una vez creado el
      * registro; se restauran desde BD sin importar lo que llegue del formulario.
      * Si se recarga la llave/contraseña en la edición, se vuelve a validar.
+     * E6: el estado solo cambia si el certificado está vigente, y al activar
+     * una FIEL se inactivan las demás FIEL activas del usuario.
      */
     private boolean validarAntesDeGuardarEdicion() {
         if (selected == null || selected.getId() == null) {
@@ -167,10 +260,17 @@ public class RnGcCertificadosTblController implements Serializable {
         if (original != null) {
             selected.setNumeroCertificado(original.getNumeroCertificado());
             selected.setTipo(original.getTipo());
+            if (!cambioDeEstadoPermitido(original.getEstado(), selected.getEstado(), selected.getFechaVencimiento(), new Date())) {
+                JsfUtil.addErrorMessage("El certificado está vencido: no se puede cambiar su estado");
+                return false;
+            }
         }
         if (!contraseniaLlaveValida(selected.getLlavePrivada(), selected.getContraseniaLlavePrivada())) {
             JsfUtil.addErrorMessage("La contraseña de la llave privada es incorrecta");
             return false;
+        }
+        if (reemplazaOtrasFiel(selected.getTipo(), selected.getEstado(), selected.getFechaVencimiento(), new Date())) {
+            inactivarOtrasFielActivas();
         }
         return true;
     }
@@ -390,6 +490,11 @@ public class RnGcCertificadosTblController implements Serializable {
             return selected.getFechaVencimiento().after(new Date());
         }
         return true; 
+    }
+
+    /** E6: en Edit.xhtml el estado solo es editable si el certificado está vigente. */
+    public boolean isEstadoEditable() {
+        return selected == null || estaVigente(selected.getFechaVencimiento(), new Date());
     }
 
     // Nuevos metodos para ver los certificados 

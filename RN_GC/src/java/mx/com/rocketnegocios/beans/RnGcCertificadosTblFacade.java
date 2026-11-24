@@ -104,6 +104,17 @@ public class RnGcCertificadosTblFacade extends AbstractFacade<RnGcCertificadosTb
     }
 
     /**
+     * E6: todas las FIEL con estado Activo del usuario (misma consulta que
+     * {@link #obtenerFielVigente}), para dejar una sola activa al dar de alta
+     * o al activar una FIEL en la edicion.
+     */
+    public List<RnGcCertificadosTbl> obtenerFielesActivas(RnGcUsuariosTbl usuarioId) {
+        return em.createNamedQuery("RnGcCertificadosTbl.findByFielVigenteUsuarioId", RnGcCertificadosTbl.class)
+                .setParameter("usuariosId", usuarioId)
+                .getResultList();
+    }
+
+    /**
      * CTR-13.1: unicidad GLOBAL de numeroCertificado (en todo el sistema, no
      * solo del usuario que lo sube).
      *

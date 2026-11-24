@@ -143,6 +143,13 @@
                         </p:column>
                         <p:column>
                             <f:facet name="header">
+                                <h:outputText value="Días para vencer"/>
+                            </f:facet>
+                            <h:outputText value="#{rnGcCertificadosTblController.textoDiasParaVencer(item.fechaVencimiento)}"
+                                          style="#{rnGcCertificadosTblController.alertaVencimiento(item.fechaVencimiento) ? 'color: #c00; font-weight: 900' : ''}"/>
+                        </p:column>
+                        <p:column>
+                            <f:facet name="header">
                                 <h:outputText value="Estado"/>
                             </f:facet>
                             <h:outputText value="#{item.estado}"/>

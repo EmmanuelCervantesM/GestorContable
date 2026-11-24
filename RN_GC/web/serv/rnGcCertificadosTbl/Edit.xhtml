@@ -28,11 +28,18 @@
                         <p:inputText id="nombre" value="#{rnGcCertificadosTblController.selected.nombreCertificado}" style="width: 160px" title="Nombre Certificado"/>
                         <p:outputLabel value="Contraseña Llave Privada" for="passKey" />
                         <p:inputText id="passKey" value="#{rnGcCertificadosTblController.selected.contraseniaLlavePrivada}" style="width: 160px" title="Contraseña Llave Privada" required="true" requiredMessage="La contraseña de la llave privada es necesaria"/>
-                        <p:outputLabel value="Estado:" for="estado"/>
-                        <p:selectOneMenu id="estado" value="#{rnGcCertificadosTblController.selected.estado}" required="true" requiredMessage="El estado de los certificados es necesario" style="width: 145px">
+                        <p:outputLabel value="Estado:" for="estado" rendered="#{rnGcCertificadosTblController.estadoEditable}"/>
+                        <p:selectOneMenu id="estado" value="#{rnGcCertificadosTblController.selected.estado}" required="true" requiredMessage="El estado de los certificados es necesario" style="width: 145px" rendered="#{rnGcCertificadosTblController.estadoEditable}">
                             <f:selectItem itemLabel="Activo" itemValue="Activo"/>
                             <f:selectItem itemLabel="Inactivo" itemValue="Inactivo"/>
                         </p:selectOneMenu>
+                        <!-- E6: un certificado vencido no puede cambiar de estado; se muestra de solo lectura. -->
+                        <p:outputLabel value="Estado:" rendered="#{!rnGcCertificadosTblController.estadoEditable}"/>
+                        <h:panelGroup id="estadoVencido" layout="block" rendered="#{!rnGcCertificadosTblController.estadoEditable}">
+                            <h:outputText value="#{rnGcCertificadosTblController.selected.estado}"/>
+                            <br/>
+                            <h:outputText value="El certificado está vencido; su estado no se puede cambiar." style="color:#a94442; font-size:0.9em;"/>
+                        </h:panelGroup>
                         <p:outputLabel value="Usuario" for="user" />
                         <p:selectOneMenu id="user" value="#{rnGcCertificadosTblController.selected.usuariosId}" style="width: 145px" required="true" requiredMessage="El usuario es necesario">
                             <f:selectItem itemLabel="#{rnGcCertificadosTblController.selected.usuariosId.nombreCompleto}"
