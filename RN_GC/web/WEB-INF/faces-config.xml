@@ -71,5 +71,11 @@
             <base-name>/Bundle</base-name>
             <var>bundle</var>
         </resource-bundle>
+        <!-- "No records found." de PrimeFaces 6.2 en español en todas las tablas -->
+        <system-event-listener>
+            <system-event-listener-class>mx.com.rocketnegocios.web.util.MensajeTablaVacia</system-event-listener-class>
+            <system-event-class>javax.faces.event.PostAddToViewEvent</system-event-class>
+            <source-class>org.primefaces.component.datatable.DataTable</source-class>
+        </system-event-listener>
     </application>
 </faces-config>
