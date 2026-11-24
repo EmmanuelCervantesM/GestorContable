@@ -385,14 +385,19 @@ public class RnGcListaNegraTblController implements Serializable {
             JsfUtil.addErrorMessage(lectura.getError());
             return;
         }
-        if (lectura.getFilas().isEmpty()) {
+        if (lectura.getFilas().isEmpty() && lectura.getSinRfc().isEmpty()) {
             JsfUtil.addErrorMessage("El archivo no trae registros con RFC válido; no se cargó nada.");
             return;
         }
         ListaNegraService.Resumen r;
         try {
-            String folio = "CSV " + tipo.getEtiqueta() + " " + new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new Date());
-            r = listaNegraService.importar(tipo, lectura.getFilas(), usuarioFirmado.obtenerIdUsuario(), folio, new Date(), true);
+            // La publicación es la del título del CSV ("Información actualizada al ..."), no el día de la carga.
+            Date publicacion = lectura.getActualizadoAl();
+            String folio = publicacion != null
+                    ? ListaNegraCsv.folio(tipo, publicacion)
+                    : "CSV " + tipo.getEtiqueta() + " " + new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new Date());
+            r = listaNegraService.importar(tipo, lectura.getFilas(), lectura.getSinRfc(), usuarioFirmado.obtenerIdUsuario(), folio,
+                    publicacion != null ? publicacion : new Date(), true);
         } catch (Exception ex) {
             Logger.getLogger(this.getClass().getName()).log(Level.SEVERE, "CTR-12: error al cargar el CSV", ex);
             JsfUtil.addErrorMessage("La carga falló y no se guardó nada: " + ex.getLocalizedMessage());
@@ -404,7 +409,8 @@ public class RnGcListaNegraTblController implements Serializable {
         JsfUtil.addSuccessMessage("Lista " + tipo.getEtiqueta() + " cargada: " + lectura.getFilas().size() + " RFC ("
                 + r.getNuevos() + " nuevos, " + r.getActualizados() + " actualizados, " + r.getSinCambios()
                 + " sin cambios, " + r.getCorregidos() + " con Ñ o acentos corregidos, " + r.getCambiosEstado()
-                + " con cambio de estado, " + r.getBajas() + " ya no aparecen). Avisos generados: " + r.getAvisos() + ".");
+                + " con cambio de estado, " + r.getBajas() + " ya no aparecen), " + r.getSinRfc()
+                + " sin RFC publicado por el SAT. Avisos generados: " + r.getAvisos() + ".");
         if (!lectura.getErrores().isEmpty()) {
             JsfUtil.addWarningMessage(lectura.getErrores().size() + " registros del archivo no se cargaron. "
                     + resumirLista(lectura.getErrores()));
@@ -494,6 +500,12 @@ public class RnGcListaNegraTblController implements Serializable {
     public void marcarAvisosVistos() {
         listaNegraService.marcarAvisosVistos(usuarioFirmado.obtenerIdUsuario());
         avisos = null;
+    }
+
+    /** CTR-12: "No aparece en el listado del SAT desde dd/mm/aaaa", o null si sí aparece. */
+    public String noApareceDe(RnGcListaNegraTbl registro) {
+        return registro == null ? null
+                : mx.com.rocketnegocios.util.listanegra.CoincidenciaListaNegra.textoNoAparece(registro.getNoApareceDesde());
     }
 
     public String colorDe(String situacion) {

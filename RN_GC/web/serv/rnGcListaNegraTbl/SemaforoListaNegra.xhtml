@@ -38,6 +38,7 @@
         <p:column headerText="Estado" style="width:170px">
             <span class="ln-semaforo ln-#{c.color} #{c.vigente ? 'ln-vigente' : ''}" title="#{c.situacion}"></span>
             <h:outputText value="#{c.situacion}" style="font-weight:bold"/>
+            <h:outputText styleClass="ln-ref" value="#{c.noAparece}" rendered="#{not empty c.noAparece}"/>
         </p:column>
         <p:column headerText="Entró a la lista">
             <h:panelGroup rendered="#{not empty c.entrada}">

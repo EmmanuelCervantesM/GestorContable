@@ -1,6 +1,9 @@
 package mx.com.rocketnegocios.util.listanegra;
 
 import java.io.Serializable;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.TimeZone;
 import mx.com.rocketnegocios.entities.RnGcListaNegraTbl;
 
 /**
@@ -48,6 +51,24 @@ public class CoincidenciaListaNegra implements Serializable {
     public String getColor() {
         String c = SemaforoListaNegra.color(registro.getSituacionContribuyente());
         return c == null ? SemaforoListaNegra.GRIS : c;
+    }
+
+    /**
+     * "No aparece en el listado del SAT desde dd/mm/aaaa" si el RFC dejó de venir en el
+     * listado completo del SAT; null si sí aparece. Sigue vigente para el cruce y el bloqueo.
+     */
+    public String getNoAparece() {
+        return textoNoAparece(registro.getNoApareceDesde());
+    }
+
+    /** Texto de la marca "no aparece" para esa fecha (hora de la Ciudad de México); null sin fecha. */
+    public static String textoNoAparece(Date desde) {
+        if (desde == null) {
+            return null;
+        }
+        SimpleDateFormat f = new SimpleDateFormat("dd/MM/yyyy");
+        f.setTimeZone(TimeZone.getTimeZone("America/Mexico_City"));
+        return "No aparece en el listado del SAT desde " + f.format(desde);
     }
 
     public boolean isVigente() {

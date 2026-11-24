@@ -11,8 +11,10 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -60,6 +62,7 @@ public class ListaNegraService {
         private int cambiosEstado;
         private int bajas;
         private int avisos;
+        private int sinRfc;
 
         public int getNuevos() {
             return nuevos;
@@ -82,12 +85,18 @@ public class ListaNegraService {
             return cambiosEstado;
         }
 
+        /** RFC que dejaron de venir en esta carga (se marcan; los que ya estaban marcados no cuentan). */
         public int getBajas() {
             return bajas;
         }
 
         public int getAvisos() {
             return avisos;
+        }
+
+        /** Contribuyentes que el SAT publica sin RFC ({@code XXXXXXXXXXXX}); se guardan con RFC vacío. */
+        public int getSinRfc() {
+            return sinRfc;
         }
     }
 
@@ -141,12 +150,25 @@ public class ListaNegraService {
      * ya existían en la misma lista se actualizan solo si cambió algún dato (los que vienen
      * igual no se tocan y se quedan en la publicación donde entraron o cambiaron por última
      * vez; si la carga no trae nada nuevo ni cambiado, no se crea publicación) y, si {@code listadoCompleto}
-     * (un CSV completo del SAT), los RFC que ya no vienen en el archivo se inactivan. Cada
-     * entrada, cambio de estado o salida genera un aviso para los usuarios que tienen ese RFC
-     * como cliente o proveedor.
+     * (un CSV completo del SAT), los RFC que ya no vienen en el archivo no se inactivan: siguen
+     * vigentes con su último estado y quedan marcados con {@code noApareceDesde} (si vuelven a
+     * venir, se les quita la marca). Cada entrada, cambio de estado o salida genera un aviso para
+     * los usuarios que tienen ese RFC como cliente o proveedor.
      */
     public Resumen importar(TipoListaNegra tipo, List<RnGcListaNegraTbl> filas, int idUsuario,
             String folio, Date fechaPublicacion, boolean listadoCompleto) {
+        return importar(tipo, filas, null, idUsuario, folio, fechaPublicacion, listadoCompleto);
+    }
+
+    /**
+     * Igual que la otra, con los contribuyentes que el SAT publica sin RFC ({@code sinRfc}, de
+     * {@link ListaNegraCsv.Resultado#getSinRfc()}; null para no tocarlos). Se guardan con RFC
+     * vacío y, en un listado completo, cada carga los reemplaza comparando nombre y situación (ver
+     * {@link #reemplazarSinRfc}). No entran al cruce por RFC, ni al cálculo de los que ya no
+     * aparecen, ni a los avisos.
+     */
+    public Resumen importar(TipoListaNegra tipo, List<RnGcListaNegraTbl> filas, List<RnGcListaNegraTbl> sinRfc,
+            int idUsuario, String folio, Date fechaPublicacion, boolean listadoCompleto) {
         Date ahora = new Date();
         RnGcTipoListaNegraTbl cabecera = new RnGcTipoListaNegraTbl();
         cabecera.setTipoLista(tipo.getEtiqueta());
@@ -161,10 +183,13 @@ public class ListaNegraService {
         em.flush();
 
         Map<String, RnGcListaNegraTbl> actuales = new HashMap<>();
+        List<RnGcListaNegraTbl> guardadosSinRfc = new ArrayList<>();
         for (RnGcListaNegraTbl ln : em.createNamedQuery("RnGcListaNegraTbl.findActivosByTipoLista", RnGcListaNegraTbl.class)
                 .setParameter("tipoLista", tipo.getEtiqueta()).getResultList()) {
             String rfc = ListaNegraCsv.limpiarRfc(ln.getRfc());
-            if (actuales.containsKey(rfc)) {
+            if (rfc.isEmpty()) {
+                guardadosSinRfc.add(ln); // publicado por el SAT sin RFC: se reemplaza aparte
+            } else if (actuales.containsKey(rfc)) {
                 inactivar(ln, idUsuario, ahora); // duplicado que dejó una carga anterior
             } else {
                 actuales.put(rfc, ln);
@@ -179,20 +204,14 @@ public class ListaNegraService {
             String rfc = fila.getRfc();
             enArchivo.add(rfc);
             RnGcListaNegraTbl actual = actuales.get(rfc);
-            Comparacion comparacion = actual == null ? null : comparar(fila, actual);
+            Accion accion = actual == null ? null : accion(fila, actual);
             if (actual == null) {
-                fila.setIdTipoLista(cabecera);
-                fila.setCreadoPor(idUsuario);
-                fila.setFechaCreacion(ahora);
-                fila.setUltimaActualizacionPor(idUsuario);
-                fila.setUltimaFechaActualizacion(ahora);
-                fila.setEstado("A");
-                em.persist(fila);
+                insertar(fila, cabecera, idUsuario, ahora);
                 resumen.nuevos++;
                 cambios.add(new Cambio(rfc, null, fila.getSituacionContribuyente()));
-            } else if (comparacion == Comparacion.IGUAL) {
+            } else if (accion == Accion.SIN_CAMBIOS) {
                 resumen.sinCambios++;
-            } else if (comparacion == Comparacion.SOLO_REPARA) {
+            } else if (accion == Accion.CORREGIR) {
                 // no es un cambio de la publicación: se queda en su cabecera y no genera aviso
                 copiarDatos(fila, actual);
                 actual.setUltimaActualizacionPor(idUsuario);
@@ -201,6 +220,7 @@ public class ListaNegraService {
             } else {
                 String anterior = actual.getSituacionContribuyente();
                 copiarDatos(fila, actual);
+                actual.setNoApareceDesde(null); // si no venía en la carga anterior, ya volvió
                 actual.setIdTipoLista(cabecera);
                 actual.setUltimaActualizacionPor(idUsuario);
                 actual.setUltimaFechaActualizacion(ahora);
@@ -214,16 +234,31 @@ public class ListaNegraService {
                 em.flush();
             }
         }
+        int sinRfcNuevos = 0;
         if (listadoCompleto) {
             for (Map.Entry<String, RnGcListaNegraTbl> e : actuales.entrySet()) {
-                if (!enArchivo.contains(e.getKey())) {
+                // siguen vigentes; solo se marcan y se avisa la primera vez que faltan
+                if (!enArchivo.contains(e.getKey()) && marcarNoAparece(e.getValue(), ahora)) {
+                    e.getValue().setUltimaActualizacionPor(idUsuario);
+                    e.getValue().setUltimaFechaActualizacion(ahora);
                     cambios.add(new Cambio(e.getKey(), e.getValue().getSituacionContribuyente(), null));
-                    inactivar(e.getValue(), idUsuario, ahora);
                     resumen.bajas++;
                 }
             }
         }
-        if (resumen.nuevos == 0 && resumen.actualizados == 0) {
+        if (listadoCompleto && sinRfc != null) {
+            ReemplazoSinRfc reemplazo = reemplazarSinRfc(sinRfc, guardadosSinRfc);
+            for (RnGcListaNegraTbl fila : reemplazo.nuevos) {
+                fila.setRfc("");
+                insertar(fila, cabecera, idUsuario, ahora);
+                sinRfcNuevos++;
+            }
+            for (RnGcListaNegraTbl ln : reemplazo.sobran) {
+                inactivar(ln, idUsuario, ahora); // ya no viene en el archivo; no es una salida de RFC
+            }
+            resumen.sinRfc = sinRfc.size();
+        }
+        if (resumen.nuevos == 0 && resumen.actualizados == 0 && sinRfcNuevos == 0) {
             em.remove(cabecera); // ningún registro apunta a ella
         }
         em.flush();
@@ -238,9 +273,14 @@ public class ListaNegraService {
         return resumen;
     }
 
-    /** Registros vigentes (estado 'A') de una lista. */
+    /**
+     * RFC vigentes (estado 'A') de una lista que vinieron en el último listado: sin los
+     * publicados sin RFC ni los marcados como "no aparece", para compararlos contra los RFC
+     * de un archivo nuevo.
+     */
     public long contarActivos(TipoListaNegra tipo) {
-        return em.createQuery("SELECT COUNT(r) FROM RnGcListaNegraTbl r WHERE r.idTipoLista.tipoLista = :tipoLista AND r.estado = 'A'", Long.class)
+        return em.createQuery("SELECT COUNT(r) FROM RnGcListaNegraTbl r WHERE r.idTipoLista.tipoLista = :tipoLista AND r.estado = 'A'"
+                + " AND r.rfc IS NOT NULL AND TRIM(r.rfc) <> '' AND r.noApareceDesde IS NULL", Long.class)
                 .setParameter("tipoLista", tipo.getEtiqueta()).getSingleResult();
     }
 
@@ -464,6 +504,111 @@ public class ListaNegraService {
 
     private static String normal(String situacion) {
         return situacion == null ? null : situacion.trim().toLowerCase();
+    }
+
+    private void insertar(RnGcListaNegraTbl fila, RnGcTipoListaNegraTbl cabecera, int idUsuario, Date ahora) {
+        fila.setIdTipoLista(cabecera);
+        fila.setCreadoPor(idUsuario);
+        fila.setFechaCreacion(ahora);
+        fila.setUltimaActualizacionPor(idUsuario);
+        fila.setUltimaFechaActualizacion(ahora);
+        fila.setEstado("A");
+        em.persist(fila);
+    }
+
+    /** Qué se hace con un RFC del archivo que ya estaba guardado en la lista. */
+    enum Accion {
+        /** No se toca. */
+        SIN_CAMBIOS,
+        /** Solo se reparan caracteres dañados; se queda en su publicación y no avisa. */
+        CORREGIR,
+        /** Cambió algún dato o vuelve a aparecer después de faltar: se reescribe. */
+        ACTUALIZAR
+    }
+
+    /**
+     * Decide qué hacer con una fila del archivo cuyo RFC ya estaba guardado (ver
+     * {@link #comparar}, que también corrige la fila). Si el registro estaba marcado como "no
+     * aparece", quitarle la marca es un cambio aunque los datos vengan iguales.
+     */
+    static Accion accion(RnGcListaNegraTbl fila, RnGcListaNegraTbl actual) {
+        Comparacion c = comparar(fila, actual);
+        if (actual.getNoApareceDesde() != null || c == Comparacion.DISTINTO) {
+            return Accion.ACTUALIZAR;
+        }
+        return c == Comparacion.IGUAL ? Accion.SIN_CAMBIOS : Accion.CORREGIR;
+    }
+
+    /**
+     * Marca un RFC que no vino en un listado completo del SAT. Regresa true solo la primera
+     * vez; si ya estaba marcado no cambia nada (ni se vuelve a avisar).
+     */
+    static boolean marcarNoAparece(RnGcListaNegraTbl ln, Date ahora) {
+        if (ln.getNoApareceDesde() != null) {
+            return false;
+        }
+        ln.setNoApareceDesde(ahora);
+        return true;
+    }
+
+    /** Cómo quedan los publicados sin RFC después de comparar el archivo con lo guardado. */
+    static final class ReemplazoSinRfc {
+
+        /** Del archivo y sin igual guardado: se insertan. */
+        final List<RnGcListaNegraTbl> nuevos = new ArrayList<>();
+        /** Guardados que ya no vienen en el archivo: se inactivan. */
+        final List<RnGcListaNegraTbl> sobran = new ArrayList<>();
+        /** Del archivo que ya estaban guardados: no se tocan. */
+        int iguales;
+    }
+
+    /**
+     * Empareja los publicados sin RFC del archivo con los guardados de la misma lista por
+     * nombre y situación (sin espacios de más ni distinguir mayúsculas). Primero busca el
+     * texto exacto y luego uno que solo difiera en caracteres dañados ({@link #DANADO}). Cada
+     * guardado empata con una sola fila, así no se duplican.
+     */
+    static ReemplazoSinRfc reemplazarSinRfc(List<RnGcListaNegraTbl> deArchivo, List<RnGcListaNegraTbl> guardados) {
+        ReemplazoSinRfc r = new ReemplazoSinRfc();
+        List<RnGcListaNegraTbl> libres = new ArrayList<>(guardados);
+        List<RnGcListaNegraTbl> sinPareja = new ArrayList<>();
+        for (RnGcListaNegraTbl fila : deArchivo) {
+            if (tomarPareja(fila, libres, false)) {
+                r.iguales++;
+            } else {
+                sinPareja.add(fila);
+            }
+        }
+        for (RnGcListaNegraTbl fila : sinPareja) {
+            if (tomarPareja(fila, libres, true)) {
+                r.iguales++;
+            } else {
+                r.nuevos.add(fila);
+            }
+        }
+        r.sobran.addAll(libres);
+        return r;
+    }
+
+    private static boolean tomarPareja(RnGcListaNegraTbl fila, List<RnGcListaNegraTbl> libres, boolean tolerante) {
+        String clave = claveSinRfc(fila);
+        for (Iterator<RnGcListaNegraTbl> it = libres.iterator(); it.hasNext();) {
+            String otra = claveSinRfc(it.next());
+            if (clave.equals(otra) || (tolerante && compatibles(clave, otra))) {
+                it.remove();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Nombre y situación sin espacios de más y en mayúsculas. */
+    static String claveSinRfc(RnGcListaNegraTbl ln) {
+        return sinEspacios(ln.getNombreContribuyente()) + "|" + sinEspacios(ln.getSituacionContribuyente());
+    }
+
+    private static String sinEspacios(String x) {
+        return x == null ? "" : x.replaceAll("\\s+", " ").trim().toUpperCase(Locale.ROOT);
     }
 
     private void inactivar(RnGcListaNegraTbl ln, int idUsuario, Date ahora) {

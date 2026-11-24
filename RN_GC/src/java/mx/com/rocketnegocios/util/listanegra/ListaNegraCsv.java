@@ -6,9 +6,13 @@ import java.nio.charset.Charset;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Calendar;
+import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import mx.com.rocketnegocios.entities.RnGcListaNegraTbl;
 
@@ -24,6 +28,15 @@ public final class ListaNegraCsv {
 
     public static final Pattern RFC_VALIDO = Pattern.compile("[A-ZÑ&]{3,4}[0-9]{6}[A-Z0-9]{3}");
 
+    /** Máscara que usa el SAT cuando no publica el RFC (solo X, de 11 a 13 caracteres). */
+    public static final Pattern RFC_NO_PUBLICADO = Pattern.compile("X{11,13}");
+
+    /** Título del CSV: "Información actualizada al 31 de octubre de 2026; ...". */
+    static final Pattern ACTUALIZADA_AL = Pattern.compile("actualizada al (\\d{1,2}) de ([a-z]+) de (\\d{4})", Pattern.CASE_INSENSITIVE);
+
+    private static final List<String> MESES = Arrays.asList("enero", "febrero", "marzo", "abril", "mayo", "junio",
+            "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre");
+
     private ListaNegraCsv() {
     }
 
@@ -31,12 +44,30 @@ public final class ListaNegraCsv {
     public static class Resultado {
 
         private final List<RnGcListaNegraTbl> filas = new ArrayList<>();
+        private final List<RnGcListaNegraTbl> sinRfc = new ArrayList<>();
         private final List<String> errores = new ArrayList<>();
         private final List<String> repetidos = new ArrayList<>();
         private String error;
+        private Date actualizadoAl;
+
+        /**
+         * Fecha de "Información actualizada al ..." del título del archivo: es la fecha de la
+         * publicación del SAT. Null si el título no la trae.
+         */
+        public Date getActualizadoAl() {
+            return actualizadoAl;
+        }
 
         public List<RnGcListaNegraTbl> getFilas() {
             return filas;
+        }
+
+        /**
+         * Contribuyentes que el SAT publica sin RFC (viene como {@code XXXXXXXXXXXX}): traen
+         * nombre y situación, se guardan con RFC vacío y no cuentan como error.
+         */
+        public List<RnGcListaNegraTbl> getSinRfc() {
+            return sinRfc;
         }
 
         /** Registros que no se cargaron, con el motivo ("Registro 12: RFC ..."). */
@@ -55,6 +86,34 @@ public final class ListaNegraCsv {
         /** Error que rechaza el archivo completo; null si el archivo se leyó. */
         public String getError() {
             return error;
+        }
+    }
+
+    /** Folio de la cabecera de una carga del CSV: "SAT 69-B actualizado al 31/10/2026". */
+    public static String folio(TipoListaNegra tipo, Date actualizadoAl) {
+        return "SAT " + tipo.getEtiqueta() + " actualizado al " + new java.text.SimpleDateFormat("dd/MM/yyyy").format(actualizadoAl);
+    }
+
+    /** La fecha de "actualizada al D de mes de AAAA" del texto, o null si no viene o no es válida. */
+    static Date actualizadaAl(String texto) {
+        Matcher m = ACTUALIZADA_AL.matcher(texto == null ? "" : texto);
+        if (!m.find()) {
+            return null;
+        }
+        String mes = m.group(2).toLowerCase(java.util.Locale.ROOT);
+        int numMes = MESES.indexOf("setiembre".equals(mes) ? "septiembre" : mes);
+        int dia = Integer.parseInt(m.group(1));
+        if (numMes < 0 || dia < 1 || dia > 31) {
+            return null;
+        }
+        Calendar c = Calendar.getInstance();
+        c.clear();
+        c.setLenient(false);
+        c.set(Integer.parseInt(m.group(3)), numMes, dia);
+        try {
+            return c.getTime();
+        } catch (IllegalArgumentException ex) {
+            return null; // 31 de noviembre, etc.
         }
     }
 
@@ -77,6 +136,9 @@ public final class ListaNegraCsv {
             r.error = "No se encontró el encabezado (columna RFC). El archivo no es un listado del SAT.";
             return r;
         }
+        for (int i = 0; i < encabezado && r.actualizadoAl == null; i++) {
+            r.actualizadoAl = actualizadaAl(String.join(",", registros.get(i)));
+        }
         int columnas = registros.get(encabezado).size();
         if (columnas != tipo.getColumnasCsv()) {
             r.error = "El archivo tiene " + columnas + " columnas y la lista " + tipo.getEtiqueta()
@@ -96,6 +158,10 @@ public final class ListaNegraCsv {
                 continue;
             }
             String rfc = limpiarRfc(reg.get(1));
+            if (RFC_NO_PUBLICADO.matcher(rfc).matches()) {
+                r.sinRfc.add(tipo == TipoListaNegra.LISTA_69B ? mapear69B("", reg) : mapear69BBis("", reg));
+                continue;
+            }
             if (!RFC_VALIDO.matcher(rfc).matches()) {
                 r.errores.add("Registro " + fila + ": RFC «" + reg.get(1).trim() + "» no tiene formato válido.");
                 continue;

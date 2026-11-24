@@ -13,6 +13,7 @@ import javax.persistence.NoResultException;
 import javax.persistence.PersistenceContext;
 import mx.com.rocketnegocios.entities.RnGcListaNegraTbl;
 import mx.com.rocketnegocios.entities.RnGcTipoListaNegraTbl;
+import mx.com.rocketnegocios.util.listanegra.ListaNegraCsv;
 
 /**
  *
@@ -58,9 +59,13 @@ public class RnGcListaNegraTblFacade extends AbstractFacade<RnGcListaNegraTbl> {
     
     public List<RnGcListaNegraTbl> obtenerXRfc(String rfc){
         List<RnGcListaNegraTbl> listaNegra = new ArrayList<>();
+        String limpio = ListaNegraCsv.limpiarRfc(rfc);
+        if (limpio.isEmpty()) {
+            return listaNegra; // CTR-12: un RFC vacío no debe traer a los publicados sin RFC
+        }
         try{
             listaNegra = em.createNamedQuery("RnGcListaNegraTbl.findByRfc", RnGcListaNegraTbl.class)
-                    .setParameter("rfc", rfc)
+                    .setParameter("rfc", limpio)
                     .getResultList();
         }catch(NoResultException ex){
             System.out.println("No se encontraron datos activos");

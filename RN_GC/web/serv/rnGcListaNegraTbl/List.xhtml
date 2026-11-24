@@ -45,6 +45,8 @@
                             </f:facet>
                             <span class="ln-semaforo ln-#{rnGcListaNegraTblController.colorDe(item.situacionContribuyente)}"></span>
                             <h:outputText value="#{item.situacionContribuyente}"/>
+                            <h:outputText styleClass="ln-ref" value="#{rnGcListaNegraTblController.noApareceDe(item)}"
+                                          rendered="#{not empty item.noApareceDesde}"/>
                         </p:column>
                         <p:column filterBy="#{item.idTipoLista.tipoLista}" filterMatchMode="exact" style="width:110px">
                             <f:facet name="header">
@@ -62,7 +64,9 @@
                             <f:facet name="header">
                                 <h:outputText value="Fecha Publicación"/>
                             </f:facet>
-                            <h:outputText value="#{item.idTipoLista.fechaPublicacion}"/>
+                            <h:outputText value="#{item.idTipoLista.fechaPublicacion}">
+                                <f:convertDateTime pattern="dd/MM/yyyy" timeZone="America/Mexico_City"/>
+                            </h:outputText>
                         </p:column>
                         <f:facet name="header">
                             <p:commandButton id="createButton" icon="ui-icon-plus"   value="#{bundle.Create}" actionListener="#{rnGcListaNegraTblController.prepareCreate}" update=":RnGcListaNegraTblCreateForm" oncomplete="PF('RnGcListaNegraTblCreateDialog').show()"/>
@@ -88,6 +92,7 @@
                 .ln-ambar { background: #f5a623; }
                 .ln-verde { background: #2e7d32; }
                 .ln-gris { background: #78909c; }
+                .ln-ref { display: block; font-size: .85em; color: #555; }
             </style>
 
             <!-- CTR-12: carga de los listados completos del SAT -->
@@ -96,7 +101,7 @@
                     <p style="margin-top:0">
                         Descargue el listado completo desde
                         <h:outputLink value="https://www.sat.gob.mx/minisitio/DatosAbiertos/contribuyentes_publicados.html" target="_blank">Datos Abiertos del SAT</h:outputLink>
-                        y cárguelo sin modificar. El archivo reemplaza el estado de cada RFC de esa lista; los RFC que ya no vienen quedan inactivos.
+                        y cárguelo sin modificar. Solo se agregan los RFC nuevos y se actualizan los que cambiaron; los que ya no vienen se quedan con su último estado y la marca "No aparece en el listado del SAT desde".
                     </p>
                     <p:panelGrid columns="2">
                         <p:outputLabel value="Lista" for="tipoImportar"/>
