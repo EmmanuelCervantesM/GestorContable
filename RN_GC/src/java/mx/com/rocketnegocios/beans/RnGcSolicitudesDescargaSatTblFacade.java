@@ -1,5 +1,6 @@
 package mx.com.rocketnegocios.beans;
 
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import javax.ejb.Stateless;
@@ -26,12 +27,41 @@ public class RnGcSolicitudesDescargaSatTblFacade extends AbstractFacade<RnGcSoli
         super(RnGcSolicitudesDescargaSatTbl.class);
     }
 
-    /** Solicitudes visibles del usuario: las vencidas no se muestran. */
+    /**
+     * Solicitudes visibles del usuario: las vencidas no se muestran, y las
+     * Rechazadas o con Error dejan de mostrarse pasado el mismo plazo (E2).
+     */
     public List<RnGcSolicitudesDescargaSatTbl> obtenerSolicitudesDeUsuario(RnGcUsuariosTbl usuario) {
         marcarVencidas(usuario);
-        return em.createNamedQuery("RnGcSolicitudesDescargaSatTbl.findByUsuarioId", RnGcSolicitudesDescargaSatTbl.class)
+        return filtrarVisibles(em.createNamedQuery("RnGcSolicitudesDescargaSatTbl.findByUsuarioId", RnGcSolicitudesDescargaSatTbl.class)
                 .setParameter("usuariosId", usuario)
-                .getResultList();
+                .getResultList(), new Date());
+    }
+
+    /**
+     * E2: una solicitud Rechazada (5) o con Error (4) se sigue mostrando como
+     * tal y deja de mostrarse cuando su fecha de solicitud supera
+     * {@link RnGcSolicitudesDescargaSatTbl#HORAS_VIGENCIA_PAQUETES}, el mismo
+     * plazo y la misma fecha que usa {@link #marcarVencidas} para las
+     * Terminadas. No se cambia su estado ni se borra: el registro queda en la
+     * BD como historial. Los demas estados no se filtran aqui.
+     */
+    static List<RnGcSolicitudesDescargaSatTbl> filtrarVisibles(List<RnGcSolicitudesDescargaSatTbl> solicitudes, Date ahora) {
+        List<RnGcSolicitudesDescargaSatTbl> visibles = new ArrayList<>();
+        if (solicitudes == null) {
+            return visibles;
+        }
+        long limite = ahora.getTime() - RnGcSolicitudesDescargaSatTbl.HORAS_VIGENCIA_PAQUETES * 3600_000L;
+        for (RnGcSolicitudesDescargaSatTbl solicitud : solicitudes) {
+            Integer estado = solicitud.getEstadoSolicitud();
+            boolean rechazadaOError = estado != null
+                    && (estado == RnGcSolicitudesDescargaSatTbl.ESTADO_RECHAZADA || estado == RnGcSolicitudesDescargaSatTbl.ESTADO_ERROR);
+            if (rechazadaOError && solicitud.getFechaSolicitud() != null && solicitud.getFechaSolicitud().getTime() < limite) {
+                continue;
+            }
+            visibles.add(solicitud);
+        }
+        return visibles;
     }
 
     /** Solicitudes Aceptadas/En proceso que aun hay que verificar con el SAT. */
