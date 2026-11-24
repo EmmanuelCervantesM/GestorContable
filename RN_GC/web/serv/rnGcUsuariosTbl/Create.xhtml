@@ -50,14 +50,16 @@
                         </p:selectOneMenu>
                         <p:outputLabel value="#{bundle.CreateRnGcUsuariosTblLabel_noIntentos}" for="noIntentos" />
                         <p:inputText id="noIntentos" value="#{rnGcUsuariosTblController.selected.noIntentos}" style="width: 160px" title="#{bundle.CreateRnGcUsuariosTblTitle_noIntentos}" required="true" requiredMessage="#{bundle.CreateRnGcUsuariosTblRequiredMessage_noIntentos}"/>
+                        <!-- <p:outputLabel value="Tipo Usuario" for="tipoUsuario" />
+                        <p:selectOneMenu id="tipoUsuario1" rendered="#{rnGcUsuariosTblController.buscarUsuario() != null}" style="width: 145px" value="#{rnGcUsuariosTblController.selected.tipoUsuario}" required="true" requiredMessage="Tipo Usuario es requerido">
                         <p:outputLabel value="Tipo Usuario" for="tipoUsuario" />
                         <p:selectOneMenu id="tipoUsuario1" rendered="#{rnGcUsuariosTblController.buscarUsuario() != null}" style="width: 145px" value="#{rnGcUsuariosTblController.selected.tipoUsuario}" required="true" requiredMessage="Tipo Usuario es requerido">
                             <f:selectItem itemLabel="#{bundle.SelectOneMessage}"/>
                             <f:selectItems value="#{rnGcUsuariosTblController.listaTiposUsuarios}"
-                                           var="tiposUsuario"
-                                           itemLabel="#{tiposUsuario}"
-                                           itemValue="#{tiposUsuario}"/>
-                        </p:selectOneMenu>
+                                            var="tipoUsuario"
+                                            itemLabel="#{tipoUsuario}"
+                                            itemValue="#{tipoUsuario}"/>
+                        </p:selectOneMenu> -->
                         <p:outputLabel value="Número Usuarios:" for="noUsuarios" rendered="#{rnGcUsuariosTblController.obtenerTipoUsuario()}" />
                         <p:inputText id="noUsuarios" rendered="#{rnGcUsuariosTblController.obtenerTipoUsuario()}" value="#{rnGcUsuariosTblController.selected.noUsuarios}" style="width: 160px" title="Número Usarios"/>
                         <p:outputLabel value="Regimen Fiscal:" for="regimen"/>

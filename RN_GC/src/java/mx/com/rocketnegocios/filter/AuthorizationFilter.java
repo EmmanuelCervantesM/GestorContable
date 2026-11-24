@@ -112,8 +112,12 @@ public class AuthorizationFilter implements Filter {
             return false;
         }
 
+        // CTR-19: una cuenta Despacho sí puede entrar a la pantalla de usuarios para crear
+        // y administrar sus propios sub-usuarios, aunque no tenga el perfil ADMINISTRADOR.
+        boolean esUsuarioTbl = vista.startsWith("/serv/rnGcUsuariosTbl/".toLowerCase(Locale.ROOT));
         if (esRutaSoloAdmin(vista) && !esExcepcion(vista)
-                        && !UsuarioFirmado.esAdministrador(ses.getAttribute("listaPerfiles"))) {
+                        && !UsuarioFirmado.esAdministrador(ses.getAttribute("listaPerfiles"))
+                        && !(esUsuarioTbl && esDespacho(ses))) {
             resp.sendRedirect(reqt.getContextPath() + "/faces/admin.xhtml");
             return false;
         }
@@ -170,8 +174,14 @@ public class AuthorizationFilter implements Filter {
         return false;
     }
 
+    // CTR-19: para que una cuenta Despacho pueda ver/crear sus propios sub-usuarios
+    private boolean esDespacho(HttpSession ses) {
+        Object tipoCuenta = ses.getAttribute("tipoCuenta");
+        return tipoCuenta != null && "DESPACHO".equals(String.valueOf(tipoCuenta));
+    }
+
     @Override
     public void destroy() {
 
-    }    
+    }
 }

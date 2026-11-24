@@ -54,13 +54,13 @@
                         <p:inputText id="noUsuarios" value="#{rnGcUsuariosTblController.selected.noUsuarios}" rendered="#{rnGcUsuariosTblController.obtenerTipoUsuario()}" style="width: 160px" title="Número Usarios"/>
                         <p:outputLabel value="#{bundle.CreateRnGcUsuariosTblLabel_telefono}" for="telefono" />
                         <p:inputText id="telefono" value="#{rnGcUsuariosTblController.selected.telefono}" style="width: 160px" title="#{bundle.CreateRnGcUsuariosTblTitle_telefono}" />
-                        <p:outputLabel value="Tipo Usuario" for="tipoUsuario" rendered="#{rnGcUsuariosTblController.obtenerTipoUsuario()}"/>
+                        <!-- <p:outputLabel value="Tipo Usuario" for="tipoUsuario" rendered="#{rnGcUsuariosTblController.obtenerTipoUsuario()}"/>
                         <p:selectOneMenu id="tipoUsuario1" style="width: 145px" rendered="#{rnGcUsuariosTblController.obtenerTipoUsuario()}" value="#{rnGcUsuariosTblController.selected.tipoUsuario}" required="true" requiredMessage="Tipo Usuario es requerido">
                             <f:selectItems value="#{rnGcUsuariosTblController.listaTiposUsuarios}"
                                            var="tiposUsuario"
                                            itemLabel="#{tiposUsuario}"
                                            itemValue="#{tiposUsuario}"/>
-                        </p:selectOneMenu>
+                        </p:selectOneMenu> -->
                         <p:outputLabel value="Regimen Fiscal:" for="regimen"/>
                         <p:selectOneMenu id="regimen" style="width: 145px" value="#{rnGcUsuariosTblController.selected.regimenId}"
                                          filter="true" filterMatchMode="contains">
