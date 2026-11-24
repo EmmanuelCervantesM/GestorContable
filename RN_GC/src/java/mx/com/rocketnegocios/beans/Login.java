@@ -35,6 +35,15 @@ public class Login implements Serializable {
     @EJB
     private VerificadorDescargaSat verificadorDescargaSat;
 
+    @EJB
+    private ListaNegraService listaNegraService;
+
+    // CTR-12 (B1): alerta de listas negras al iniciar sesión, una sola vez por sesión
+    private static final String ALERTA_LN_EN_VISTA = "alertaListaNegraEnVista";
+    private boolean alertaListaNegraPendiente;
+    private int avisosListaNegraSinVer;
+    private int cfdiEnProcesoListaNegra;
+
     private static final long serialVersionUID = 109480182528386363L;
 
     @EJB
@@ -116,6 +125,7 @@ public class Login implements Serializable {
             System.out.println("NC: " + String.valueOf(session.getAttribute("nombreCompleto")));
             cargarPerfiles();
             registrarAceptacionTerminos();
+            prepararAlertaListaNegra();
             return "admin.xhtml?faces-redirect=true";
         } else {
             FacesContext.getCurrentInstance().addMessage(
@@ -125,6 +135,60 @@ public class Login implements Serializable {
                                     "Por favor ingresa la clave de usuario y contraseña correctos"));
             return "login.xhtml";
         }
+    }
+
+    /**
+     * CTR-12 (B1): cuenta los avisos de listas negras sin ver y los CFDI "En proceso" con una
+     * contraparte vigente en una lista. Si falla no impide el inicio de sesión.
+     */
+    private void prepararAlertaListaNegra() {
+        alertaListaNegraPendiente = false;
+        avisosListaNegraSinVer = 0;
+        cfdiEnProcesoListaNegra = 0;
+        if (usuarioTbl == null) {
+            return;
+        }
+        try {
+            int[] conteo = listaNegraService.alertaInicio(usuarioTbl.getId());
+            avisosListaNegraSinVer = conteo[0];
+            cfdiEnProcesoListaNegra = conteo[1];
+            alertaListaNegraPendiente = conteo[0] > 0 || conteo[1] > 0;
+        } catch (RuntimeException ex) {
+            java.util.logging.Logger.getLogger(getClass().getName()).log(Level.WARNING, "CTR-12: no se pudieron contar los avisos de listas negras", ex);
+        }
+    }
+
+    /**
+     * CTR-12 (B1): true en la primera página con la plantilla después de iniciar sesión. La
+     * marca queda en esa vista (sigue en sus peticiones ajax) y no vuelve a salir en la sesión.
+     */
+    public boolean isMostrarAlertaListaNegra() {
+        FacesContext fc = FacesContext.getCurrentInstance();
+        if (fc == null || fc.getViewRoot() == null) {
+            return false;
+        }
+        java.util.Map<String, Object> vista = fc.getViewRoot().getViewMap();
+        if (alertaListaNegraPendiente) {
+            alertaListaNegraPendiente = false;
+            vista.put(ALERTA_LN_EN_VISTA, Boolean.TRUE);
+        }
+        return Boolean.TRUE.equals(vista.get(ALERTA_LN_EN_VISTA));
+    }
+
+    /** Al cerrar el diálogo deja de mostrarse también en esta vista. */
+    public void cerrarAlertaListaNegra() {
+        FacesContext fc = FacesContext.getCurrentInstance();
+        if (fc != null && fc.getViewRoot() != null) {
+            fc.getViewRoot().getViewMap().remove(ALERTA_LN_EN_VISTA);
+        }
+    }
+
+    public int getAvisosListaNegraSinVer() {
+        return avisosListaNegraSinVer;
+    }
+
+    public int getCfdiEnProcesoListaNegra() {
+        return cfdiEnProcesoListaNegra;
     }
 
     public String logout() {

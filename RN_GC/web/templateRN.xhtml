@@ -29,6 +29,9 @@
 
         <p:growl id="growl" life="10000" showDetail="true"/>
 
+        <!-- CTR-12 (B1): alerta de listas negras al iniciar sesión (una vez por sesión). -->
+        <ui:include src="/serv/rnGcListaNegraTbl/AvisoInicioListaNegra.xhtml"/>
+
         <!-- Aviso global de Opinión/Constancia SAT generadas en segundo plano.
              Solo con sesion iniciada; el poll arranca si hay trabajos en curso o
              avisos sin ver y se detiene solo cuando ya no hay nada pendiente. -->

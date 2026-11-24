@@ -1038,6 +1038,28 @@ public class ListaNegraService {
         return c.conPersona(null, rfc == null || rfc.trim().isEmpty() ? SIN_RFC_PUBLICADO : null, c.getNombreContribuyente());
     }
 
+    /**
+     * CTR-12 (B1): {avisos sin ver, CFDI "En proceso" cuya contraparte está vigente en una lista}
+     * para la alerta al iniciar sesión. Un CFDI con avisos en varias listas cuenta una vez.
+     */
+    public int[] alertaInicio(int idUsuario) {
+        return contarAlertaInicio(avisosNoVistos(idUsuario));
+    }
+
+    static int[] contarAlertaInicio(List<RnGcListaNegraAvisoTbl> avisos) {
+        if (avisos == null) {
+            return new int[]{0, 0};
+        }
+        Set<Integer> cfdis = new HashSet<>();
+        for (RnGcListaNegraAvisoTbl a : avisos) {
+            if (a.getIdCfdi() != null && "En proceso".equals(a.getEstatusCfdi())
+                    && SemaforoListaNegra.vigente(a.getEstadoNuevo())) {
+                cfdis.add(a.getIdCfdi());
+            }
+        }
+        return new int[]{avisos.size(), cfdis.size()};
+    }
+
     public List<RnGcListaNegraAvisoTbl> avisosNoVistos(int idUsuario) {
         return em.createNamedQuery("RnGcListaNegraAvisoTbl.findNoVistosByUsuario", RnGcListaNegraAvisoTbl.class)
                 .setParameter("idUsuario", idUsuario).getResultList();

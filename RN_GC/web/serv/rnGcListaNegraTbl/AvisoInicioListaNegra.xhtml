@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--
+    CTR-12 (B1): alerta de listas negras al iniciar sesión. La incluye templateRN.xhtml.
+    Sale una sola vez por sesión, en la primera página con la plantilla, y solo si el usuario
+    tiene avisos sin ver o CFDI "En proceso" con una contraparte vigente en una lista.
+-->
+<ui:composition xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:ui="http://xmlns.jcp.org/jsf/facelets"
+                xmlns:h="http://xmlns.jcp.org/jsf/html"
+                xmlns:f="http://xmlns.jcp.org/jsf/core"
+                xmlns:p="http://primefaces.org/ui">
+
+    <h:form id="formAlertaListaNegra" rendered="#{login.mostrarAlertaListaNegra}">
+        <style type="text/css">
+            .ln-alerta-inicio { display: inline-block; width: 14px; height: 14px; border-radius: 50%; vertical-align: middle; margin-right: 6px;
+                                border: 1px solid rgba(0,0,0,.25); background: #d32f2f; animation: ln-alerta-titilar 1s ease-in-out infinite alternate; }
+            @keyframes ln-alerta-titilar { from { opacity: 1; } to { opacity: .25; } }
+            @media (prefers-reduced-motion: reduce) { .ln-alerta-inicio { animation: none; } }
+        </style>
+        <p:dialog id="dlgAlertaListaNegra" widgetVar="dlgAlertaListaNegra" header="Avisos de listas negras"
+                  visible="true" modal="true" resizable="false" draggable="false" closable="true" width="460">
+            <p:ajax event="close" listener="#{login.cerrarAlertaListaNegra}" process="@this" update="@none" global="false"/>
+            <h:panelGrid columns="1" cellpadding="4">
+                <h:panelGroup rendered="#{login.avisosListaNegraSinVer gt 0}">
+                    <span class="ln-alerta-inicio"></span>
+                    <h:outputText value="Tiene #{login.avisosListaNegraSinVer} #{login.avisosListaNegraSinVer eq 1 ? 'aviso' : 'avisos'} de listas negras sin ver."/>
+                </h:panelGroup>
+                <h:panelGroup rendered="#{login.cfdiEnProcesoListaNegra gt 0}">
+                    <span class="ln-alerta-inicio"></span>
+                    <h:outputText style="font-weight:bold; color:#d32f2f"
+                                  value="#{login.cfdiEnProcesoListaNegra} #{login.cfdiEnProcesoListaNegra eq 1 ? 'CFDI en proceso tiene' : 'CFDI en proceso tienen'} una contraparte vigente en una lista negra. Revíselos antes de timbrarlos."/>
+                </h:panelGroup>
+            </h:panelGrid>
+            <f:facet name="footer">
+                <p:button value="Ver avisos" icon="ui-icon-alert" outcome="/serv/rnGcListaNegraTbl/Comparacion"/>
+                <p:commandButton value="Cerrar" type="button" onclick="PF('dlgAlertaListaNegra').hide()"/>
+            </f:facet>
+        </p:dialog>
+    </h:form>
+</ui:composition>
