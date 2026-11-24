@@ -71,31 +71,22 @@ public class RnGcListaNegraTblController implements Serializable {
     private personaListaNegra personaLN = new personaListaNegra();
     private String nombre;
     private String rfc;
-    private List<RnGcListaNegraTbl> busqeudaManual = null;
-    private RnGcListaNegraTbl selectedManual;
+    private List<CoincidenciaListaNegra> busqeudaManual = null;
 
     public RnGcListaNegraTblController() {
-    }
-
-    public RnGcListaNegraTbl getSelectedManual() {
-        return selectedManual;
-    }
-
-    public void setSelectedManual(RnGcListaNegraTbl selectedManual) {
-        this.selectedManual = selectedManual;
     }
 
     public String getNombre() {
         return nombre;
     }
 
-    public List<RnGcListaNegraTbl> getBusqeudaManual() {
+    public List<CoincidenciaListaNegra> getBusqeudaManual() {
         if(busqeudaManual == null)
             busqeudaManual = new ArrayList<>();
         return busqeudaManual;
     }
 
-    public void setBusqeudaManual(List<RnGcListaNegraTbl> busqeudaManual) {
+    public void setBusqeudaManual(List<CoincidenciaListaNegra> busqeudaManual) {
         this.busqeudaManual = busqeudaManual;
     }
 
@@ -298,19 +289,25 @@ public class RnGcListaNegraTblController implements Serializable {
         }
     }
 
-    public List<RnGcListaNegraTbl> busqueda() {
-        //System.out.println("Validaciones: " + (rfc == null) + " | " + rfc.isEmpty() + " | " + (nombre == null) + " | " + (nombre.isEmpty()));
-        if(rfc != null && !rfc.isEmpty()){
-            System.out.println("Busqueda por RFC");
-            busqeudaManual = getFacade().obtenerXRfc(rfc);
+    /**
+     * CTR-12 (A4): búsqueda manual por RFC o, si no hay RFC, por nombre; con semáforo y ligas
+     * al DOF. Sin RFC ni nombre (también si vienen null) queda vacía.
+     */
+    public List<CoincidenciaListaNegra> busqueda() {
+        List<CoincidenciaListaNegra> encontradas;
+        if(rfc != null && !rfc.trim().isEmpty()){
+            encontradas = listaNegraService.coincidencias(rfc);
             rfc = "";
-        }else if(nombre != null && !nombre.isEmpty()){
-            System.out.println("Busqueda por Nombre");
-            busqeudaManual = getFacade().obtenerXNombre(nombre);
+        }else if(nombre != null && !nombre.trim().isEmpty()){
+            encontradas = listaNegraService.coincidenciasPorNombre(nombre);
             nombre = "";
-        }else if(rfc.isEmpty() && nombre.isEmpty()){
-            busqeudaManual = new ArrayList<>();
+        }else{
+            encontradas = new ArrayList<>();
         }
+        for (CoincidenciaListaNegra c : encontradas) {
+            ListaNegraService.paraBusquedaManual(c);
+        }
+        busqeudaManual = encontradas;
         return busqeudaManual;
     }
 

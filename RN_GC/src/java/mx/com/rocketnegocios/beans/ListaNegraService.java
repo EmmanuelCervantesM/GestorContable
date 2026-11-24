@@ -1007,6 +1007,37 @@ public class ListaNegraService {
         return salida;
     }
 
+    /** Leyenda de la búsqueda manual para los registros que el SAT publica sin RFC. */
+    public static final String SIN_RFC_PUBLICADO = "Sin RFC publicado por el SAT";
+
+    /**
+     * CTR-12 (A4): registros activos de todas las listas cuyo nombre contiene el texto, con
+     * semáforo y ligas al DOF; incluye los publicados sin RFC. Misma búsqueda que
+     * {@link RnGcListaNegraTblFacade#obtenerXNombre(String)}.
+     */
+    public List<CoincidenciaListaNegra> coincidenciasPorNombre(String nombre) {
+        List<CoincidenciaListaNegra> salida = new ArrayList<>();
+        String patron = RnGcListaNegraTblFacade.patronNombre(nombre);
+        if (patron == null) {
+            return salida;
+        }
+        for (RnGcListaNegraTbl ln : em.createQuery("SELECT r FROM RnGcListaNegraTbl r WHERE UPPER(r.nombreContribuyente) LIKE :patron ESCAPE '!'"
+                + " AND r.estado = 'A' ORDER BY r.nombreContribuyente", RnGcListaNegraTbl.class)
+                .setParameter("patron", patron).getResultList()) {
+            salida.add(armar(ln));
+        }
+        return salida;
+    }
+
+    /**
+     * CTR-12 (A4): en la búsqueda manual la columna del nombre muestra al contribuyente de la
+     * lista y, debajo, la leyenda si el SAT no publicó su RFC.
+     */
+    public static CoincidenciaListaNegra paraBusquedaManual(CoincidenciaListaNegra c) {
+        String rfc = c.getRfc();
+        return c.conPersona(null, rfc == null || rfc.trim().isEmpty() ? SIN_RFC_PUBLICADO : null, c.getNombreContribuyente());
+    }
+
     public List<RnGcListaNegraAvisoTbl> avisosNoVistos(int idUsuario) {
         return em.createNamedQuery("RnGcListaNegraAvisoTbl.findNoVistosByUsuario", RnGcListaNegraAvisoTbl.class)
                 .setParameter("idUsuario", idUsuario).getResultList();

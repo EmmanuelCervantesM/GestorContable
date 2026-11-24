@@ -16,56 +16,22 @@
             <f:event type="preRenderView" listener="#{rnGcListaNegraTblController.alEntrarComparacion}"/>
             <h:form id="RnGcListaNegraTblListFormAuto">
                 <p:panel header="#{bundle.ListRnGcListaNegraTblTitle} Búsqueda Manual" collapsed="true" toggleable="true">
-                    <p:dataTable id="datalist" value="#{rnGcListaNegraTblController.busqeudaManual}" var="item"
-                                 selectionMode="single" selection="#{rnGcListaNegraTblController.selectedManual}"
-                                 paginator="true"  scrollable="true"
-                                 rowKey="#{item.id}"
-                                 rows="10" resizableColumns="true"
-                                 rowsPerPageTemplate="10,20,30,40,50"
-                                 >
-                        
-                        <p:column filterBy="#{item.nombreContribuyente}" filterMatchMode="contains">
-                            <f:facet name="header">
-                                <h:outputText value="Nombre"/>
-                            </f:facet>
-                            <h:outputText value="#{item.nombreContribuyente}" />
-                        </p:column>
-                        <p:column filterBy="#{item.rfc}" filterMatchMode="contains">
-                            <f:facet name="header">
-                                <h:outputText value="RFC"/>
-                            </f:facet>
-                            <h:outputText value="#{item.rfc}" />
-                        </p:column>
-                        <p:column filterBy="#{item.idTipoLista.tipoLista}" filterMatchMode="contains">
-                            <f:facet name="header">
-                                <h:outputText value="Tipo Lista"/>
-                            </f:facet>
-                            <h:outputText value="#{item.idTipoLista.tipoLista}" />
-                        </p:column>
-                        <p:column filterBy="#{item.idTipoLista.fechaPublicacion}" filterMatchMode="contains">
-                            <f:facet name="header">
-                                <h:outputText value="Fecha Publicacion"/>
-                            </f:facet>
-                            <h:outputText value="#{item.idTipoLista.fechaPublicacion}" >
-                                <f:convertDateTime pattern="dd/MM/yyyy"/>
-                            </h:outputText>
-                        </p:column>
-                        <p:column filterBy="#{item.idTipoLista.folioPublicacion}" filterMatchMode="contains">
-                            <f:facet name="header">
-                                <h:outputText value="Tipo Lista"/>
-                            </f:facet>
-                            <h:outputText value="#{item.idTipoLista.folioPublicacion}" />
-                        </p:column>
-                    
-                        <f:facet name="header">
-                            <p:outputLabel value="Búsqueda por RFC: "/>
-                            <p:inputText value="#{rnGcListaNegraTblController.rfc}" style="width: 150px"/>
-                            <p:outputLabel value="Búsqueda por Nombre: "/>
-                            <p:inputText value="#{rnGcListaNegraTblController.nombre}" style="width: 450px"/>
-                            <p:commandButton value="Buscar" icon="ui-icon-search" update="RnGcListaNegraTblListFormAuto:datalist" actionListener="#{rnGcListaNegraTblController.busqueda()}"/>
-                        </f:facet>
-                    
-                    </p:dataTable>
+                    <!-- CTR-12 (A4): búsqueda manual con semáforo y ligas al DOF. En la columna del nombre
+                         va el contribuyente de la lista y, si el SAT no publicó su RFC, la leyenda. -->
+                    <h:panelGrid columns="5" cellpadding="4" style="margin-bottom:8px">
+                        <p:outputLabel value="Búsqueda por RFC: " for="rfcManual"/>
+                        <p:inputText id="rfcManual" value="#{rnGcListaNegraTblController.rfc}" style="width: 150px"/>
+                        <p:outputLabel value="Búsqueda por Nombre: " for="nombreManual"/>
+                        <p:inputText id="nombreManual" value="#{rnGcListaNegraTblController.nombre}" style="width: 450px"/>
+                        <p:commandButton value="Buscar" icon="ui-icon-search" update="RnGcListaNegraTblListFormAuto:resultadoManual" actionListener="#{rnGcListaNegraTblController.busqueda()}"/>
+                    </h:panelGrid>
+                    <h:panelGroup id="resultadoManual" layout="block">
+                        <ui:include src="/serv/rnGcListaNegraTbl/SemaforoListaNegra.xhtml">
+                            <ui:param name="coincidencias" value="#{rnGcListaNegraTblController.busqeudaManual}"/>
+                            <ui:param name="mostrarPersona" value="#{true}"/>
+                            <ui:param name="etiquetaPersona" value="Contribuyente"/>
+                        </ui:include>
+                    </h:panelGroup>
                 </p:panel>
             </h:form>
             <p:separator/>

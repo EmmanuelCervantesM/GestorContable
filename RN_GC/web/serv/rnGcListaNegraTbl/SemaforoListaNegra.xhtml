@@ -4,6 +4,7 @@
     Parámetros (ui:param):
       coincidencias  lista de CoincidenciaListaNegra
       mostrarPersona true para mostrar la columna del cliente/proveedor
+      etiquetaPersona opcional, encabezado de esa columna (por omisión "Cliente / proveedor")
 -->
 <ui:composition xmlns="http://www.w3.org/1999/xhtml"
                 xmlns:ui="http://xmlns.jcp.org/jsf/facelets"
@@ -25,7 +26,7 @@
 
     <p:dataTable value="#{coincidencias}" var="c" emptyMessage="Sin coincidencias en listas negras."
                  rows="10" paginator="#{coincidencias.size() gt 10}" paginatorAlwaysVisible="false">
-        <p:column headerText="Cliente / proveedor" rendered="#{mostrarPersona}" filterBy="#{c.nombrePersona}" filterMatchMode="contains">
+        <p:column headerText="#{empty etiquetaPersona ? 'Cliente / proveedor' : etiquetaPersona}" rendered="#{mostrarPersona}" filterBy="#{c.nombrePersona}" filterMatchMode="contains">
             <h:outputText value="#{c.nombrePersona}"/>
             <h:outputText styleClass="ln-ref" value="#{c.tipoPersona}"/>
         </p:column>
