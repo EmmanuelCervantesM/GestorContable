@@ -1635,7 +1635,7 @@ public class RnGcCfdisLineasTblController implements Serializable {
             bytes = baos.toByteArray();
             baos.close();
             String xml = new String(bytes, "UTF-8");
-            Sefactura sf = new Sefactura("http://www.jonima.com.mx:3014", "VICA840114RZ4", "VICA840114RZ4");
+            Sefactura sf = mx.com.rocketnegocios.util.ConfigPac.cliente(); // antes: http://www.jonima.com.mx:3014 (ver ConfigPac)
             System.out.println("XML: " + xml);
             RespuestaTimbrado rt = sf.timbrado(xml);
             if (rt.getResultado() != null && rt.getResultado().length() > 0) {
@@ -2326,7 +2326,7 @@ public class RnGcCfdisLineasTblController implements Serializable {
     }
 
     public void cancelarFactura(RnGcCfdisTbl cfdi) throws Exception {
-        Sefactura sf = new Sefactura("http://www.jonima.com.mx:3014", "VICA840114RZ4", "VICA840114RZ4");
+        Sefactura sf = mx.com.rocketnegocios.util.ConfigPac.cliente(); // antes: http://www.jonima.com.mx:3014 (ver ConfigPac)
         SolCancelacion cancelacion = new SolCancelacion();
         System.out.println("UUID: " + cfdi.getUuid());
         System.out.println("Key: " + Base64.getEncoder().encodeToString(cfdi.getCertificados_Id().getLlavePrivada()));
@@ -2532,7 +2532,7 @@ public class RnGcCfdisLineasTblController implements Serializable {
         File key = new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Archivos/llavePrivada.key"));
         FileUtils.writeByteArrayToFile(key, certificados.getLlavePrivada());
         //Sefactura sf = new Sefactura("http://www.jonima.com.mx:3014", "VICA840114RZ4", "VICA840114RZ4"); //Desarrollo
-        Sefactura sf = new Sefactura("https://www.sefactura.com.mx", "AFC060520V16", "AFC060520V16"); //Produccion
+        Sefactura sf = mx.com.rocketnegocios.util.ConfigPac.cliente(); // antes: https://www.sefactura.com.mx //Produccion (ver ConfigPac)
         
         ResultadoCancelacion resCancel = sf.consultaCancelacion(cfdiId.getRfcEmisor(), cfdiId.getRfcReceptor(), cfdiId.getUuid(), cfdiId.getImporte(), motivo, "AFC060520V16", "AFC060520V16");
         String respuesta = resCancel.getEstado();
@@ -2570,7 +2570,7 @@ public class RnGcCfdisLineasTblController implements Serializable {
                         FileUtils.writeByteArrayToFile(key, certificados.getLlavePrivada());
 
                         //Sefactura sf = new Sefactura("http://www.jonima.com.mx:3014", "VICA840114RZ4", "VICA840114RZ4"); //Desarrollo
-                        Sefactura sf = new Sefactura("https://www.sefactura.com.mx", "AFC060520V16", "AFC060520V16"); //Produccion
+                        Sefactura sf = mx.com.rocketnegocios.util.ConfigPac.cliente(); // antes: https://www.sefactura.com.mx //Produccion (ver ConfigPac)
                         
                         System.out.println("dato 1 :" + cfdiId.getUuid());
                         System.out.println("dato 2: " + motivo );
@@ -2679,7 +2679,7 @@ public class RnGcCfdisLineasTblController implements Serializable {
                         FileUtils.writeByteArrayToFile(key, certificados.getLlavePrivada());
                         
                         //Sefactura sf = new Sefactura("http://www.jonima.com.mx:3014", "VICA840114RZ4", "VICA840114RZ4"); //Desarrollo
-                        Sefactura sf = new Sefactura("https://www.sefactura.com.mx", "AFC060520V16", "AFC060520V16"); //Produccion
+                        Sefactura sf = mx.com.rocketnegocios.util.ConfigPac.cliente(); // antes: https://www.sefactura.com.mx //Produccion (ver ConfigPac)
 
                         System.out.println("dato 1: " + cfdiId.getUuid());
                         System.out.println("dato 2: " + motivo );

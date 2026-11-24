@@ -2705,7 +2705,7 @@ public class FacturarController implements Serializable {
             String xml = new String(bytes, "UTF-8");
             //Sefactura sf = new Sefactura("http://pruebas.sefactura.com.mx:3014", "VICA840114RZ41", "VICA840114RZ41"); //Desarrollo
             //Sefactura sf = new Sefactura("http://www.jonima.com.mx:3014", "VICA840114RZ41", "VICA840114RZ41"); //Desarrollo Emmanuel
-            Sefactura sf = new Sefactura("https://www.sefactura.com.mx", "AFC060520V16", "AFC060520V16"); //Produccion
+            Sefactura sf = mx.com.rocketnegocios.util.ConfigPac.cliente(); // antes: https://www.sefactura.com.mx //Produccion (ver ConfigPac)
             System.out.println("resultadoEmma: " + sf.toString());
             RespuestaTimbrado rt = sf.timbrado(xml);
             System.out.println("xmlTimbrado: " + rt.getXml());
@@ -6527,7 +6527,7 @@ public class FacturarController implements Serializable {
             baos.close();
             String xml = new String(bytes, "UTF-8");
             //Sefactura sf = new Sefactura("http://pruebas.sefactura.com.mx:3014", "VICA840114RZ41", "VICA840114RZ41"); //Pruebas
-            Sefactura sf = new Sefactura("https://www.sefactura.com.mx", "AFC060520V16", "AFC060520V16"); //Produccion
+            Sefactura sf = mx.com.rocketnegocios.util.ConfigPac.cliente(); // antes: https://www.sefactura.com.mx //Produccion (ver ConfigPac)
             RespuestaTimbrado rt = sf.timbrado(xml);
             System.out.println("xmltimbrado: " + rt.getXml());
             System.out.println("resultado: " + rt.getResultado());

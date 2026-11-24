@@ -1454,7 +1454,7 @@ public class FacturarNominaController implements Serializable {
             String xml = new String(bytes, "UTF-8");
             //Produccion https://www.sefactura.com.mx AFC060520V16 AFC060520V16
             //Sefactura sf = new Sefactura(" http://www.jonima.com.mx:3014", "VICA840114RZ4", "VICA840114RZ4"); //Desarrollo
-            Sefactura sf = new Sefactura("https://www.sefactura.com.mx", "AFC060520V16", "AFC060520V16"); //Produccion
+            Sefactura sf = mx.com.rocketnegocios.util.ConfigPac.cliente(); // antes: https://www.sefactura.com.mx //Produccion (ver ConfigPac)
             RespuestaTimbrado rt = sf.timbrado(xml);
             System.out.println("xmlTimbrado: " + rt.getXml());
             System.out.println("resultado: " + rt.getResultado());

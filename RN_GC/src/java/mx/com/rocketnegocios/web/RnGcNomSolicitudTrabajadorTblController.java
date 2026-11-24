@@ -2192,7 +2192,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             // TEMP-QA CTR-15.3: PAC de pruebas; volver a Produccion antes de commitear
             //Sefactura sf = new Sefactura("https://www.sefactura.com.mx", "AFC060520V16", "AFC060520V16"); //Produccion
 
-            Sefactura sf = new Sefactura("http://pruebas.sefactura.com.mx:3014", "VICA840114RZ41", "VICA840114RZ41"); //Desarrollo
+            Sefactura sf = mx.com.rocketnegocios.util.ConfigPac.cliente(); // antes: http://pruebas.sefactura.com.mx:3014 //Desarrollo (ver ConfigPac)
             //Sefactura sf = new Sefactura("http://www.jonima.com.mx:3014", "VICA840114RZ41", "VICA840114RZ41"); //Desarrollo Emmanuel
             // Este el de producción
             //Sefactura sf = new Sefactura("https://www.sefactura.com.mx", "AFC060520V16", "AFC060520V16"); //Produccion
@@ -3197,7 +3197,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                     System.out.println("key: " + key.getPath());
 
                     //Sefactura sf = new Sefactura("http://www.jonima.com.mx:3014", "VICA840114RZ4", "VICA840114RZ4");
-                    Sefactura sf = new Sefactura("https://www.sefactura.com.mx", "AFC060520V16", "AFC060520V16"); //Produccion
+                    Sefactura sf = mx.com.rocketnegocios.util.ConfigPac.cliente(); // antes: https://www.sefactura.com.mx //Produccion (ver ConfigPac)
                     String respuesta = sf.cancela(trabajadorCFDI.getCfdiId().getUuid(), key.getPath(), cert.getPath(), certificado.getContraseniaLlavePrivada());
                     cfdiCancela.setRespuestaTimbrado(respuesta);
                     cfdiCancela.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
