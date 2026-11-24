@@ -163,6 +163,7 @@ import javax.xml.transform.OutputKeys;
 import mx.com.rocketnegocios.beans.RnGcPeriodosTblFacade;
 import mx.com.rocketnegocios.entities.RnGcPeriodosTbl;
 import org.primefaces.PrimeFaces;
+import mx.com.rocketnegocios.util.listanegra.CoincidenciaListaNegra;
 
 @SessionScoped
 @Named("facturarContoller")
@@ -200,6 +201,10 @@ public class FacturarController implements Serializable {
     /** E5: consulta del catálogo de claves de producto/servicio del SAT al agregar un concepto. */
     @javax.persistence.PersistenceContext(unitName = "RN_GCPU")
     private javax.persistence.EntityManager em;
+    @EJB
+    private mx.com.rocketnegocios.beans.ListaNegraService listaNegraService;
+    /** CTR-12: coincidencias del RFC receptor que se muestran en el aviso o en la confirmación. */
+    private List<CoincidenciaListaNegra> alertaListaNegra = new ArrayList<>();
 
     @EJB
     private RnGcCfdisLineasTblFacade lineasCfdisFacade;
@@ -1558,6 +1563,13 @@ public class FacturarController implements Serializable {
                             timbres.get(0).setUltimaFechaActualizacion(new Date());
                             // CTR-13 punto 8: el tipo de certificado se valida ANTES de intentar timbrar,
                             // para que un certificado equivocado (p.ej. FIEL) nunca consuma un timbre.
+                            String bloqueoLn = bloqueoListaNegra();
+                            if (bloqueoLn != null) {
+                                // CTR-12: también aquí, por si el timbrado llega sin pasar por revisarAntesDeTimbrar
+                                JsfUtil.addErrorMessage(bloqueoLn);
+                                downLoadFile3 = null;
+                                return;
+                            }
                             if (validarCertificadoParaTimbrado() && crearXML()) {
                                 try {
                                     System.out.println("Timbrado Correctamente");
@@ -2397,6 +2409,98 @@ public class FacturarController implements Serializable {
      * ANTES de intentar el timbrado para que un certificado equivocado (p.ej.
      * FIEL) nunca consuma un timbre.
      */
+    // ------------------------------------------------------------------ CTR-12 listas negras
+
+    /**
+     * CTR-12 (decisión 19/11/2026): si el RFC de la cuenta que factura está en una lista como
+     * Presunto o Definitivo, no se factura. Devuelve el mensaje de bloqueo, o null si puede
+     * facturar. Si no se pudo revisar, no bloquea (solo se registra en el log).
+     */
+    String bloqueoListaNegra() {
+        String rfc = cfdisId != null && cfdisId.getRfcEmisor() != null && !cfdisId.getRfcEmisor().trim().isEmpty()
+                ? cfdisId.getRfcEmisor()
+                : usuariosFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario()).getRfc();
+        try {
+            return mensajeBloqueo(rfc, listaNegraService.coincidencias(rfc));
+        } catch (Exception ex) {
+            Logger.getLogger(FacturarController.class.getName()).log(Level.WARNING, "CTR-12: no se pudo revisar el RFC emisor en listas negras", ex);
+            return null;
+        }
+    }
+
+    /** Mensaje de bloqueo si alguna coincidencia del RFC emisor es Presunto o Definitivo. */
+    static String mensajeBloqueo(String rfc, List<CoincidenciaListaNegra> coincidencias) {
+        for (CoincidenciaListaNegra c : coincidencias) {
+            if (c.isVigente()) {
+                return "No se puede facturar: el RFC de la cuenta (" + rfc + ") está en la lista " + c.getLista()
+                        + " del SAT como " + c.getSituacion() + ". Revíselo en Listas negras > Comparación.";
+            }
+        }
+        return null;
+    }
+
+    /** Coincidencias del RFC receptor que están vigentes (Presunto o Definitivo). */
+    static List<CoincidenciaListaNegra> vigentes(List<CoincidenciaListaNegra> coincidencias) {
+        List<CoincidenciaListaNegra> v = new ArrayList<>();
+        for (CoincidenciaListaNegra c : coincidencias) {
+            if (c.isVigente()) {
+                v.add(c);
+            }
+        }
+        return v;
+    }
+
+    /** Al elegir el receptor: si su RFC está en alguna lista, muestra el aviso (no bloquea). */
+    private void avisarListaNegraReceptor() {
+        alertaListaNegra = new ArrayList<>();
+        if (personas == null || personas.getRfc() == null || personas.getRfc().trim().isEmpty()) {
+            return;
+        }
+        try {
+            alertaListaNegra = listaNegraService.coincidencias(personas.getRfc());
+        } catch (Exception ex) {
+            Logger.getLogger(FacturarController.class.getName()).log(Level.WARNING, "CTR-12: no se pudo revisar el RFC receptor en listas negras", ex);
+            JsfUtil.addWarningMessage("No se pudo revisar si el RFC del receptor está en listas negras. Revíselo en Listas negras > Comparación.");
+            return;
+        }
+        if (!alertaListaNegra.isEmpty()) {
+            PrimeFaces.current().ajax().update("AlertaListaNegraForm");
+            PrimeFaces.current().executeScript("PF('AlertaListaNegraDialog').show()");
+        }
+    }
+
+    /**
+     * Botón Facturar: primero revisa el RFC de la cuenta (bloquea) y el del receptor (pide
+     * confirmar si está como Presunto o Definitivo). Si todo está bien, la página dispara el
+     * timbrado (callback "continuar").
+     */
+    public void revisarAntesDeTimbrar() {
+        String bloqueo = bloqueoListaNegra();
+        if (bloqueo != null) {
+            JsfUtil.addErrorMessage(bloqueo);
+            return;
+        }
+        List<CoincidenciaListaNegra> receptor = new ArrayList<>();
+        if (personas != null && personas.getRfc() != null && !personas.getRfc().trim().isEmpty()) {
+            try {
+                receptor = vigentes(listaNegraService.coincidencias(personas.getRfc()));
+            } catch (Exception ex) {
+                Logger.getLogger(FacturarController.class.getName()).log(Level.WARNING, "CTR-12: no se pudo revisar el RFC receptor en listas negras", ex);
+            }
+        }
+        if (receptor.isEmpty()) {
+            PrimeFaces.current().ajax().addCallbackParam("continuar", true);
+            return;
+        }
+        alertaListaNegra = receptor;
+        PrimeFaces.current().ajax().update("ConfirmarTimbradoListaNegraForm");
+        PrimeFaces.current().executeScript("PF('ConfirmarTimbradoListaNegraDialog').show()");
+    }
+
+    public List<CoincidenciaListaNegra> getAlertaListaNegra() {
+        return alertaListaNegra;
+    }
+
     private boolean validarCertificadoParaTimbrado() {
         RnGcCertificadosTbl cert = cfdisId.getCertificados_Id();
         if (cert == null || !"CSD".equals(cert.getTipo())) {
@@ -3643,6 +3747,7 @@ public class FacturarController implements Serializable {
         JsfUtil.addSuccessMessage("El emisor es: " + listaUsuarios.get(0).getRfc());
         personas2 = null;
         personas3 = null;
+        avisarListaNegraReceptor();
     }
 
     //// METODO AGREGADO POR EMMANUEL CM
@@ -3678,6 +3783,7 @@ public class FacturarController implements Serializable {
 
         personas2 = null;
         personas3 = null;
+        avisarListaNegraReceptor();
     }
 
     //// FINAL DEL METODO AGREGADO POR EMMANUEL CM
@@ -6400,6 +6506,11 @@ public class FacturarController implements Serializable {
     public boolean timbraPorte(String nombre, String cadenaOriginal, RnGcDireccionesUsuariosTbl direccRemitente) {
         System.out.println("nombre: " + nombre + " | cadenaOriginal: " + cadenaOriginal);
         boolean valorTimbra = false;
+        String bloqueoLn = bloqueoListaNegra();
+        if (bloqueoLn != null) {
+            JsfUtil.addErrorMessage(bloqueoLn);
+            return false;
+        }
         try {
             FileInputStream fis = new FileInputStream(new java.io.File(nombre));
             ByteArrayOutputStream baos = new ByteArrayOutputStream();

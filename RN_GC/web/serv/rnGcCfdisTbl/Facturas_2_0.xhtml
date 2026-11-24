@@ -36,7 +36,12 @@
                         <p:commandButton value="Vista Previa Factura" ajax="false" icon="ui-icon-arrowthickstop-1-s" actionListener="#{facturarContoller.vistaPreviaPDF()}" >
                             <p:fileDownload value="#{facturarContoller.downLoadFile4}"/>
                         </p:commandButton>
-                        <p:commandButton value="Facturar" ajax="false" icon="fa fa-check" update="tabEmisorReceptor" disabled="#{facturarContoller.validarCliente()}"
+                        <!-- CTR-12: primero revisa listas negras (bloquea si el RFC de la cuenta es Presunto o Definitivo;
+                             pide confirmar si lo es el receptor) y, si puede seguir, dispara el botón oculto que timbra. -->
+                        <p:commandButton value="Facturar" icon="fa fa-check" disabled="#{facturarContoller.validarCliente()}" process="@this"
+                                         actionListener="#{facturarContoller.revisarAntesDeTimbrar()}" update=":growl"
+                                         oncomplete="if (args &amp;&amp; args.continuar) { document.getElementById('tabEmisorReceptor:facturarTimbrar').click(); }"/>
+                        <p:commandButton id="facturarTimbrar" value="Facturar" ajax="false" style="display:none" update="tabEmisorReceptor" disabled="#{facturarContoller.validarCliente()}"
                                          actionListener="#{facturarContoller.createFactura()}" onclick="PrimeFaces.monitorDownload(start, stop);">
                             <p:fileDownload value="#{facturarContoller.downLoadFile3}"/>
                         </p:commandButton>                        
@@ -2504,6 +2509,31 @@
     </h:form>
 </p:dialog>
 
+
+            <!-- CTR-12: aviso al elegir el receptor y confirmación antes de timbrar a un RFC en listas negras -->
+            <ui:include src="/serv/rnGcListaNegraTbl/AlertaListaNegra.xhtml">
+                <ui:param name="coincidencias" value="#{facturarContoller.alertaListaNegra}"/>
+                <ui:param name="texto" value="El RFC del receptor aparece en las listas negras del SAT. Puede facturarle; revise su situación antes de operar con este contribuyente."/>
+            </ui:include>
+            <p:dialog id="ConfirmarTimbradoListaNegraDlg" widgetVar="ConfirmarTimbradoListaNegraDialog" modal="true" resizable="false"
+                      appendTo="@(body)" header="Atención: receptor en listas negras" width="900">
+                <h:form id="ConfirmarTimbradoListaNegraForm">
+                    <p style="margin-top:0">
+                        <ui:repeat value="#{facturarContoller.alertaListaNegra}" var="c">
+                            Este RFC está en la lista #{c.lista} como #{c.situacion}.
+                        </ui:repeat>
+                        ¿Timbrar de todas formas?
+                    </p>
+                    <ui:include src="/serv/rnGcListaNegraTbl/SemaforoListaNegra.xhtml">
+                        <ui:param name="coincidencias" value="#{facturarContoller.alertaListaNegra}"/>
+                        <ui:param name="mostrarPersona" value="#{false}"/>
+                    </ui:include>
+                    <p:commandButton value="Timbrar de todas formas" type="button" icon="fa fa-check" style="margin-top:10px"
+                                     onclick="PF('ConfirmarTimbradoListaNegraDialog').hide(); document.getElementById('tabEmisorReceptor:facturarTimbrar').click();"/>
+                    <p:commandButton value="No timbrar" type="button" icon="fa fa-remove" style="margin-top:10px"
+                                     onclick="PF('ConfirmarTimbradoListaNegraDialog').hide()"/>
+                </h:form>
+            </p:dialog>
 
             <!-- ///////////////////////////// -->
         </ui:define>
