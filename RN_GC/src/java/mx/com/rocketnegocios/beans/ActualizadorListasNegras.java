@@ -47,36 +47,39 @@ public class ActualizadorListasNegras {
     private static final Logger LOG = Logger.getLogger(ActualizadorListasNegras.class.getName());
 
     public static final int USUARIO_SISTEMA = 0;
-    static final int MAX_INTENTOS = 5;
+    /** v2.36 preg. 30: se reintenta hasta 3 veces y al 3er fallo se avisa al administrador. */
+    public static final int MAX_INTENTOS = 3;
     static final int DIAS_POR_PASADA = 15;
     /** Un listado nuevo con menos de esta fracción de los registros vigentes no se carga. */
     static final double MINIMO_REGISTROS = 0.5;
 
     @EJB
     private ListaNegraService servicio;
+    @EJB
+    private CorreoAvisosListaNegra correoAvisos;
 
     @Schedule(minute = "15", hour = "*", persistent = false)
     public void revisarDof() {
+        revisarDof(false);
+    }
+
+    /** Con forzar, también los días que ya agotaron sus intentos ("Revisar ahora"). */
+    private void revisarDof(boolean forzar) {
+        Date inicioRevision = new Date();
+        int avisos = 0;
         Date hoy = inicioDelDia(new Date());
         Date inicio = inicioDof();
         Map<String, RnGcListaNegraRevisionTbl> revisiones = servicio.revisionesDof(inicio);
         SimpleDateFormat clave = new SimpleDateFormat("yyyy-MM-dd");
-        List<Date> pendientes = new ArrayList<>();
-        Calendar dia = Calendar.getInstance();
-        dia.setTime(hoy);
-        while (!dia.getTime().before(inicio) && pendientes.size() < DIAS_POR_PASADA) {
-            if (pendiente(revisiones.get(clave.format(dia.getTime())), dia.getTime())) {
-                pendientes.add(dia.getTime());
-            }
-            dia.add(Calendar.DAY_OF_MONTH, -1);
-        }
+        List<Date> pendientes = diasPendientes(inicio, hoy, revisiones, forzar);
         for (Date fecha : pendientes) {
             try {
                 ListaNegraService.Resumen49BisX r = servicio.importar49BisX(fecha, USUARIO_SISTEMA);
+                avisos += r.getAvisos();
                 List<String> partes = new ArrayList<>(r.getCargados());
                 partes.addAll(r.getOmitidos());
                 partes.addAll(r.getErrores());
-                servicio.registrarRevision(RnGcListaNegraRevisionTbl.FUENTE_DOF, fecha,
+                registrar(RnGcListaNegraRevisionTbl.FUENTE_DOF, fecha,
                         r.getErrores().isEmpty() ? RnGcListaNegraRevisionTbl.OK : RnGcListaNegraRevisionTbl.ERROR, null,
                         partes.isEmpty() ? "Sin oficios de 49 Bis X." : String.join(" ", partes)
                         + (r.getAvisos() > 0 ? " Avisos: " + r.getAvisos() + "." : ""));
@@ -84,6 +87,9 @@ public class ActualizadorListasNegras {
                 LOG.log(Level.WARNING, "CTR-12: falló la revisión del DOF del " + clave.format(fecha), ex);
                 registrarError(RnGcListaNegraRevisionTbl.FUENTE_DOF, fecha, ex);
             }
+        }
+        if (avisos > 0) {
+            correoAvisos.enviarResumenes(inicioRevision);
         }
     }
 
@@ -96,6 +102,21 @@ public class ActualizadorListasNegras {
         }
     }
 
+    /** Reintenta cada hora los CSV del SAT cuya última revisión falló y aún tienen intentos. */
+    @Schedule(minute = "40", hour = "*", persistent = false)
+    public void reintentarCsvSat() {
+        for (TipoListaNegra tipo : TipoListaNegra.values()) {
+            if (tipo.getUrlCsv() != null && reintentar(servicio.revision(RnGcListaNegraRevisionTbl.fuenteCsv(tipo.getEtiqueta())))) {
+                revisarCsv(tipo);
+            }
+        }
+    }
+
+    /** Una revisión sin fecha (CSV) se reintenta si su último resultado fue ERROR y le quedan intentos. */
+    static boolean reintentar(RnGcListaNegraRevisionTbl r) {
+        return r != null && RnGcListaNegraRevisionTbl.ERROR.equals(r.getEstado()) && r.getIntentos() < MAX_INTENTOS;
+    }
+
     private void revisarCsv(TipoListaNegra tipo) {
         String fuente = RnGcListaNegraRevisionTbl.fuenteCsv(tipo.getEtiqueta());
         SimpleDateFormat f = new SimpleDateFormat("dd/MM/yyyy HH:mm");
@@ -105,31 +126,42 @@ public class ActualizadorListasNegras {
             RnGcListaNegraRevisionTbl previa = servicio.revision(fuente);
             if (previa != null && RnGcListaNegraRevisionTbl.OK.equals(previa.getEstado())
                     && cab.getEtag() != null && cab.getEtag().equals(previa.getMarca())) {
-                servicio.registrarRevision(fuente, null, RnGcListaNegraRevisionTbl.OK, null,
+                registrar(fuente, null, RnGcListaNegraRevisionTbl.OK, null,
                         "Sin cambios; el archivo del SAT es el publicado el " + publicado + ".");
                 return;
             }
             ListaNegraCsv.Resultado lectura = ListaNegraCsv.leer(DescargaSat.bajar(tipo.getUrlCsv()), tipo);
             if (lectura.getError() != null) {
-                servicio.registrarRevision(fuente, null, RnGcListaNegraRevisionTbl.ERROR, null, lectura.getError());
+                registrar(fuente, null, RnGcListaNegraRevisionTbl.ERROR, null, lectura.getError());
                 return;
             }
             long vigentes = servicio.contarActivos(tipo);
             if (lectura.getFilas().size() < vigentes * MINIMO_REGISTROS) {
-                // Un archivo cortado daría de baja a casi toda la lista; mejor esperar al siguiente.
-                servicio.registrarRevision(fuente, null, RnGcListaNegraRevisionTbl.ERROR, null,
+                // Un archivo cortado marcaría como "no aparece" a casi toda la lista; mejor esperar al siguiente.
+                // Se comparan RFC contra RFC: contarActivos no cuenta los publicados sin RFC.
+                registrar(fuente, null, RnGcListaNegraRevisionTbl.ERROR, null,
                         "El archivo publicado el " + publicado + " trae " + lectura.getFilas().size()
                         + " RFC y hay " + vigentes + " vigentes; no se cargó.");
                 return;
             }
-            Date fechaPublicacion = cab.getUltimaModificacion() != null ? cab.getUltimaModificacion() : new Date();
-            ListaNegraService.Resumen r = servicio.importar(tipo, lectura.getFilas(), USUARIO_SISTEMA,
-                    "SAT " + tipo.getEtiqueta() + " " + publicado, fechaPublicacion, true);
-            servicio.registrarRevision(fuente, null, RnGcListaNegraRevisionTbl.OK, cab.getEtag(),
+            // La publicación es la del título del CSV ("Información actualizada al ..."); si no la trae,
+            // la fecha en que el SAT subió el archivo.
+            Date fechaPublicacion = lectura.getActualizadoAl() != null ? lectura.getActualizadoAl()
+                    : cab.getUltimaModificacion() != null ? cab.getUltimaModificacion() : new Date();
+            String folio = lectura.getActualizadoAl() != null ? ListaNegraCsv.folio(tipo, lectura.getActualizadoAl())
+                    : "SAT " + tipo.getEtiqueta() + " " + publicado;
+            Date inicioCarga = new Date();
+            ListaNegraService.Resumen r = servicio.importar(tipo, lectura.getFilas(), lectura.getSinRfc(), USUARIO_SISTEMA,
+                    folio, fechaPublicacion, true);
+            registrar(fuente, null, RnGcListaNegraRevisionTbl.OK, cab.getEtag(),
                     "Cargado el archivo publicado el " + publicado + ": " + lectura.getFilas().size() + " RFC ("
                     + r.getNuevos() + " nuevos, " + r.getActualizados() + " actualizados, " + r.getSinCambios()
                     + " sin cambios, " + r.getCorregidos() + " con Ñ o acentos corregidos, " + r.getCambiosEstado() + " con cambio de estado, " + r.getBajas()
-                    + " ya no aparecen). " + lectura.getErrores().size() + " registros con error. Avisos: " + r.getAvisos() + ".");
+                    + " ya no aparecen), " + r.getSinRfc() + " sin RFC publicado por el SAT. " + lectura.getErrores().size()
+                    + " registros con error. Avisos: " + r.getAvisos() + ".");
+            if (r.getAvisos() > 0) {
+                correoAvisos.enviarResumenes(inicioCarga);
+            }
         } catch (Exception ex) {
             LOG.log(Level.WARNING, "CTR-12: falló la revisión del CSV " + tipo.getEtiqueta(), ex);
             registrarError(fuente, null, ex);
@@ -143,7 +175,10 @@ public class ActualizadorListasNegras {
             RnGcListaNegraRevisionTbl previa = servicio.revision(RnGcListaNegraRevisionTbl.FUENTE_CFDI);
             Date desde = previa != null && previa.getMarca() != null ? new Date(Long.parseLong(previa.getMarca())) : new Date(0);
             int avisos = servicio.cruzarCfdiDesde(desde);
-            servicio.registrarRevision(RnGcListaNegraRevisionTbl.FUENTE_CFDI, null, RnGcListaNegraRevisionTbl.OK,
+            if (avisos > 0) {
+                correoAvisos.enviarResumenes(inicio);
+            }
+            registrar(RnGcListaNegraRevisionTbl.FUENTE_CFDI, null, RnGcListaNegraRevisionTbl.OK,
                     String.valueOf(inicio.getTime()), (desde.getTime() == 0 ? "Histórico completo" : "CFDI desde "
                     + new SimpleDateFormat("dd/MM/yyyy HH:mm").format(desde)) + ". Avisos: " + avisos + ".");
         } catch (Exception ex) {
@@ -156,13 +191,24 @@ public class ActualizadorListasNegras {
     @Asynchronous
     public void revisarTodo() {
         revisarCsvSat();
-        revisarDof();
+        revisarDof(true);
         cruzarCfdiNuevos();
+    }
+
+    /**
+     * Guarda la revisión y, si es el fallo número {@link #MAX_INTENTOS} seguido, avisa a los
+     * administradores por correo (en pantalla lo ven en la bitácora de la actualización).
+     */
+    private void registrar(String fuente, Date fecha, String estado, String marca, String mensaje) {
+        RnGcListaNegraRevisionTbl r = servicio.registrarRevision(fuente, fecha, estado, marca, mensaje);
+        if (RnGcListaNegraRevisionTbl.ERROR.equals(estado) && r.getIntentos() == MAX_INTENTOS) {
+            correoAvisos.avisarFalloAdministradores(r);
+        }
     }
 
     private void registrarError(String fuente, Date fecha, Exception ex) {
         try {
-            servicio.registrarRevision(fuente, fecha, RnGcListaNegraRevisionTbl.ERROR, null,
+            registrar(fuente, fecha, RnGcListaNegraRevisionTbl.ERROR, null,
                     ex.getClass().getSimpleName() + ": " + ex.getMessage());
         } catch (Exception otra) {
             LOG.log(Level.SEVERE, "CTR-12: no se pudo guardar la revisión de " + fuente, otra);
@@ -184,6 +230,31 @@ public class ActualizadorListasNegras {
         fin.setTime(dia);
         fin.add(Calendar.DAY_OF_MONTH, 1);
         return r.getFechaRevision().before(fin.getTime());
+    }
+
+    /**
+     * Días del DOF por revisar, del más viejo al más nuevo (la revisión va hacia adelante). Hoy
+     * siempre entra si está pendiente, aunque haya atrasados (la vespertina sale por la tarde). Sin
+     * forzar, a lo más {@link #DIAS_POR_PASADA} atrasados por pasada; con forzar ("Revisar ahora"),
+     * todos, incluidos los que ya agotaron sus intentos.
+     */
+    static List<Date> diasPendientes(Date inicio, Date hoy, Map<String, RnGcListaNegraRevisionTbl> revisiones, boolean forzar) {
+        SimpleDateFormat clave = new SimpleDateFormat("yyyy-MM-dd");
+        List<Date> pendientes = new ArrayList<>();
+        Calendar dia = Calendar.getInstance();
+        dia.setTime(inicio);
+        while (dia.getTime().before(hoy) && (forzar || pendientes.size() < DIAS_POR_PASADA)) {
+            RnGcListaNegraRevisionTbl r = revisiones.get(clave.format(dia.getTime()));
+            if (pendiente(r, dia.getTime()) || (forzar && RnGcListaNegraRevisionTbl.ERROR.equals(r.getEstado()))) {
+                pendientes.add(dia.getTime());
+            }
+            dia.add(Calendar.DAY_OF_MONTH, 1);
+        }
+        RnGcListaNegraRevisionTbl deHoy = revisiones.get(clave.format(hoy));
+        if (pendiente(deHoy, hoy) || (forzar && RnGcListaNegraRevisionTbl.ERROR.equals(deHoy.getEstado()))) {
+            pendientes.add(hoy);
+        }
+        return pendientes;
     }
 
     static Date inicioDof() {

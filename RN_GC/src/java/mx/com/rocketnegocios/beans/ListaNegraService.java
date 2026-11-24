@@ -474,8 +474,9 @@ public class ListaNegraService {
     /**
      * Guarda el resultado de una revisión. Un ERROR suma un intento; un OK los reinicia. Con
      * marca null se conserva la anterior (p. ej. el ETag del último CSV que sí se cargó).
+     * Devuelve la revisión guardada, con sus intentos.
      */
-    public void registrarRevision(String fuente, Date fecha, String estado, String marca, String mensaje) {
+    public RnGcListaNegraRevisionTbl registrarRevision(String fuente, Date fecha, String estado, String marca, String mensaje) {
         List<RnGcListaNegraRevisionTbl> l = fecha == null
                 ? em.createNamedQuery("RnGcListaNegraRevisionTbl.findByFuenteSinFecha", RnGcListaNegraRevisionTbl.class)
                         .setParameter("fuente", fuente).setMaxResults(1).getResultList()
@@ -494,6 +495,14 @@ public class ListaNegraService {
         if (r.getId() == null) {
             em.persist(r);
         }
+        return r;
+    }
+
+    /** Revisiones que ya fallaron esa cantidad de veces seguidas (para el aviso al administrador). */
+    public List<RnGcListaNegraRevisionTbl> revisionesAgotadas(int intentos) {
+        return em.createQuery("SELECT r FROM RnGcListaNegraRevisionTbl r WHERE r.estado = :error AND r.intentos >= :intentos"
+                + " ORDER BY r.fechaRevision DESC", RnGcListaNegraRevisionTbl.class)
+                .setParameter("error", RnGcListaNegraRevisionTbl.ERROR).setParameter("intentos", intentos).getResultList();
     }
 
     /** Las últimas revisiones, para la pantalla del administrador. */

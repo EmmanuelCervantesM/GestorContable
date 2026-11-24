@@ -33,6 +33,7 @@ import org.primefaces.event.FileUploadEvent;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import mx.com.rocketnegocios.beans.ActualizadorListasNegras;
+import mx.com.rocketnegocios.beans.CorreoAvisosListaNegra;
 import mx.com.rocketnegocios.beans.ListaNegraService;
 import mx.com.rocketnegocios.entities.RnGcListaNegraAvisoTbl;
 import mx.com.rocketnegocios.util.listanegra.CoincidenciaListaNegra;
@@ -53,6 +54,8 @@ public class RnGcListaNegraTblController implements Serializable {
     private ListaNegraService listaNegraService;
     @EJB
     private ActualizadorListasNegras actualizadorListasNegras;
+    @EJB
+    private CorreoAvisosListaNegra correoAvisos;
     private List<RnGcListaNegraRevisionTbl> revisiones = null;
 
     // CTR-12: carga de CSV del SAT, revisión del DOF (49 Bis X), cruce y avisos
@@ -343,6 +346,24 @@ public class RnGcListaNegraTblController implements Serializable {
         return revisiones;
     }
 
+    /**
+     * Revisiones automáticas que agotaron sus intentos (solo el administrador las ve). Se
+     * consulta en cada página (el bean es de sesión) para que el aviso se quite al corregirse.
+     */
+    public List<RnGcListaNegraRevisionTbl> getRevisionesAgotadas() {
+        FacesContext fc = FacesContext.getCurrentInstance();
+        Object enPeticion = fc.getAttributes().get("ctr12.revisionesAgotadas");
+        if (enPeticion == null) {
+            enPeticion = new UsuarioFirmado().esAdministrador()
+                    ? listaNegraService.revisionesAgotadas(ActualizadorListasNegras.MAX_INTENTOS)
+                    : new ArrayList<RnGcListaNegraRevisionTbl>();
+            fc.getAttributes().put("ctr12.revisionesAgotadas", enPeticion);
+        }
+        @SuppressWarnings("unchecked")
+        List<RnGcListaNegraRevisionTbl> l = (List<RnGcListaNegraRevisionTbl>) enPeticion;
+        return l;
+    }
+
     public void refrescarRevisiones() {
         revisiones = null;
     }
@@ -390,6 +411,7 @@ public class RnGcListaNegraTblController implements Serializable {
             return;
         }
         ListaNegraService.Resumen r;
+        Date inicio = new Date();
         try {
             // La publicación es la del título del CSV ("Información actualizada al ..."), no el día de la carga.
             Date publicacion = lectura.getActualizadoAl();
@@ -402,6 +424,9 @@ public class RnGcListaNegraTblController implements Serializable {
             Logger.getLogger(this.getClass().getName()).log(Level.SEVERE, "CTR-12: error al cargar el CSV", ex);
             JsfUtil.addErrorMessage("La carga falló y no se guardó nada: " + ex.getLocalizedMessage());
             return;
+        }
+        if (r.getAvisos() > 0) {
+            correoAvisos.enviarResumenes(inicio);
         }
         items = null;
         coincidenciasUsuario = null;
@@ -431,12 +456,16 @@ public class RnGcListaNegraTblController implements Serializable {
             return;
         }
         ListaNegraService.Resumen49BisX r;
+        Date inicio = new Date();
         try {
             r = listaNegraService.importar49BisX(fecha49BisX, usuarioFirmado.obtenerIdUsuario());
         } catch (Exception ex) {
             Logger.getLogger(this.getClass().getName()).log(Level.SEVERE, "CTR-12: error al revisar el DOF", ex);
             JsfUtil.addErrorMessage("La revisión del DOF falló y no se guardó nada: " + ex.getLocalizedMessage());
             return;
+        }
+        if (r.getAvisos() > 0) {
+            correoAvisos.enviarResumenes(inicio);
         }
         items = null;
         coincidenciasUsuario = null;

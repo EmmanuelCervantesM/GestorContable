@@ -14,6 +14,19 @@
         </ui:define>
 
         <ui:define name="body">
+            <!-- CTR-12 (v2.36 preg. 30): revisiones automáticas que fallaron 3 veces seguidas -->
+            <h:panelGroup layout="block" rendered="#{not empty rnGcListaNegraTblController.revisionesAgotadas}"
+                          style="border:2px solid #d32f2f;background:#fdecea;color:#b71c1c;padding:8px 12px;margin-bottom:10px">
+                <strong>La actualización automática de listas negras falló 3 veces seguidas y ya no se reintenta sola:</strong>
+                <ui:repeat value="#{rnGcListaNegraTblController.revisionesAgotadas}" var="f">
+                    <div>
+                        #{f.fuente}
+                        <h:outputText value=" del #{f.fecha}" rendered="#{not empty f.fecha}"><f:convertDateTime pattern="dd/MM/yyyy" timeZone="America/Mexico_City"/></h:outputText>:
+                        #{f.mensaje}
+                    </div>
+                </ui:repeat>
+                <div>Use "Revisar ahora" en Actualización automática para volver a intentarlo.</div>
+            </h:panelGroup>
             <h:form id="RnGcListaNegraTblListForm">
                 <p:panel header="#{bundle.ListRnGcListaNegraTblTitle}">
                     <p:dataTable id="datalist" value="#{rnGcListaNegraTblController.items}" var="item"
@@ -135,7 +148,8 @@
                     <p style="margin-top:0">
                         El sistema revisa solo: los CSV del SAT (69-B y 69-B Bis) diario a las 6:30, y solo los carga si el archivo cambió;
                         el DOF (49 Bis X) cada hora, día por día desde el 01/01/2026; y cada hora cruza los CFDI nuevos o modificados
-                        contra las listas. Los días del DOF con error se reintentan hasta 5 veces.
+                        contra las listas. Un CSV con error se reintenta cada hora y un día del DOF en cada revisión, hasta 3 veces;
+                        al 3er fallo se avisa al administrador por correo y en esta pantalla.
                     </p>
                     <p:dataTable value="#{rnGcListaNegraTblController.revisiones}" var="r" rows="10" paginator="true" paginatorAlwaysVisible="false"
                                  emptyMessage="Todavía no corre ninguna revisión.">
