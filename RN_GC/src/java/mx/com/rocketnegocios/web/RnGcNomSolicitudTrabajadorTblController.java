@@ -111,6 +111,7 @@ import mx.com.rocketnegocios.entities.RnGcNomTrabajadorCfdisTbl;
 import mx.com.rocketnegocios.entities.RnGcTimbresTbl;
 import mx.com.rocketnegocios.entities.RnGcTrabajadoresTbl;
 import mx.com.rocketnegocios.entities.RnGcUsuariosTbl;
+import mx.com.rocketnegocios.util.TimbradoUtil;
 import mx.com.rocketnegocios.util.UsuarioFirmado;
 import net.sf.jasperreports.engine.JREmptyDataSource;
 import net.sf.jasperreports.engine.JRException;
@@ -233,6 +234,8 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
     private byte[] archivoPdf;
 
     private boolean modoPrueba = false; // cambiar a false cuando quieras timbrado real
+    /** R1: el último timbrado salió bien, pero no se pudo generar su PDF. */
+    private boolean pdfPendiente = false;
 
     public class ArchivoZipDTO {
 
@@ -931,6 +934,36 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
 
     }
 
+    /**
+     * R6: el recibo ya se timbró, pero falló el guardado posterior (timbres, folio, CFDI, archivo).
+     * Guarda lo esencial (el CFDI con su UUID y XML, su liga con el recibo y el archivo) y marca el
+     * recibo con estatus "T" para que no se vuelva a timbrar. El XML timbrado siempre queda en el log
+     * por si algún paso no se pudo guardar.
+     */
+    private void marcarTimbradoTrasError(RnGcNomSolicitudTrabajadorTbl soliTrabajador, String uuid) {
+        Logger log = Logger.getLogger(RnGcNomSolicitudTrabajadorTblController.class.getName());
+        log.log(Level.SEVERE, "Recibo timbrado con UUID {0} con error al guardar. XML timbrado: {1}",
+                new Object[]{uuid, cfdisId.getXmlTrama()});
+        try {
+            cfdisId = cfdisFacade.refreshFromDB(cfdisId);
+            trabajadorCfdi.setSolicitudTrabajdorId(soliTrabajador);
+            trabajadorCfdi.setCfdiId(cfdisId);
+            trabajadorCfdi = trabajadorCfdiFacade.refreshFromDB(trabajadorCfdi);
+            if (archivo.getArchivoXml() != null) {
+                archivo.setCfdiId(cfdisId);
+                archivo = archivoFacade.refreshFromDB(archivo);
+            }
+        } catch (Exception eGuardar) {
+            log.log(Level.SEVERE, "No se pudo guardar el CFDI del recibo timbrado con UUID " + uuid, eGuardar);
+        }
+        try {
+            soliTrabajador.setEstatus("T");
+            ejbFacade.refreshFromDB(soliTrabajador);
+        } catch (Exception eGuardar) {
+            log.log(Level.SEVERE, "No se pudo marcar con \"T\" el recibo timbrado con UUID " + uuid, eGuardar);
+        }
+    }
+
     public void inicializarDatos() {
         cfdisId = new RnGcCfdisTbl();
         archivo = new RnGcArchivosTbl();
@@ -1152,18 +1185,26 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                         trabajadorCfdi.setCfdiId(cfdisId);
                         trabajadorCfdi = trabajadorCfdiFacade.refreshFromDB(trabajadorCfdi);
                         System.out.println("=== CONDICION CFDI ====");
-                        if (archivo.getArchivoPdf() != null && archivo.getArchivoXml() != null && archivo.getArchivoQR() != null) {
+                        // R1: el XML se guarda aunque falte el PDF; el correo solo sale con PDF.
+                        if (archivo.getArchivoXml() != null) {
                             archivo.setCfdiId(cfdisId);
                             System.out.println("=== Guardndo ====");
                             System.out.println("=== ID Cfdis: " + cfdisId.getId());
                             archivo = archivoFacade.refreshFromDB(archivo);
                             System.out.println("=== Guardado en la base de datos ====");
-                            enviarCorreo2(soliTrabajador, archivo);
+                            if (archivo.getArchivoPdf() != null) {
+                                enviarCorreo2(soliTrabajador, archivo);
+                            }
                         }
-                        inicializarDatos();
+                        if (pdfPendiente) {
+                            errores.add(nombreTrabajador(soliTrabajador) + ": se timbró con UUID " + cfdisId.getUuid()
+                                    + ", pero no se pudo generar el PDF. No lo vuelva a timbrar.");
+                        }
                     }
                     soliTrabajador.setEstatus("T");
                     soliTrabajador = ejbFacade.refreshFromDB(soliTrabajador);
+                    // Después de guardar la "T": si ese guardado falla, el catch todavía ve el UUID (R6).
+                    inicializarDatos();
                     timbrados++;
                 } else {
                     timbre.get(0).setTimbresRestantes(timbre.get(0).getTimbresTotal());
@@ -1174,7 +1215,15 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                 }
               } catch (Exception e) {
                 e.printStackTrace();
-                errores.add(nombreTrabajador(soliTrabajador) + ": " + e.getMessage());
+                String uuidTimbrado = cfdisId.getUuid();
+                if (TimbradoUtil.esUuid(uuidTimbrado)) {
+                    // R6: el PAC ya timbró. Se marca "T" para que no se vuelva a timbrar y se avisa.
+                    errores.add(nombreTrabajador(soliTrabajador) + ": se timbró con UUID " + uuidTimbrado
+                            + ", pero faltó guardar parte de sus datos (" + e.getMessage() + "). No lo vuelva a timbrar; avise a soporte.");
+                    marcarTimbradoTrasError(soliTrabajador, uuidTimbrado);
+                } else {
+                    errores.add(nombreTrabajador(soliTrabajador) + ": " + e.getMessage());
+                }
                 inicializarDatos();
               }
             }
@@ -2174,6 +2223,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             return timbraSimulado(cadOriginal, solicitudTrabajador);
         }
         boolean valorTimbra = false;
+        pdfPendiente = false;
         try {
             System.out.println("PARTE 1");
             FileInputStream fis = new FileInputStream(new java.io.File(nombre));
@@ -2252,9 +2302,20 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                 cfdisId.setRespuestaTimbrado("Timbrado de forma correcta");
                 System.out.println("PARTE 3");
                 System.out.println(noCertSAT + " | " + fechaTimbrado + " | " + Uuid + " | " + selloCFDI + " | " + selloSAT + " | " + rfcProvCertif);
+                // R1: el PAC ya timbró; si falla el PDF, el recibo se guarda igual y se avisa.
+                valorTimbra = true;
                 if (cfdisId.getTipoComprobante().equals("N")) {
-                    crearPDF(selloSAT, noCertSAT, fechaTimbrado, Uuid, selloCFDI, codQR, cadOriginal, rfcProvCertif, solicitudTrabajador);
-
+                    try {
+                        crearPDF(selloSAT, noCertSAT, fechaTimbrado, Uuid, selloCFDI, codQR, cadOriginal, rfcProvCertif, solicitudTrabajador);
+                        // crearPDF atrapa por su cuenta los errores de Jasper: revisar que sí haya PDF.
+                        if (archivo.getArchivoPdf() == null) {
+                            pdfPendiente = true;
+                        }
+                    } catch (Exception ePdf) {
+                        pdfPendiente = true;
+                        Logger.getLogger(RnGcNomSolicitudTrabajadorTblController.class.getName()).log(Level.SEVERE,
+                                "Recibo timbrado con UUID " + Uuid + ", pero no se pudo generar el PDF", ePdf);
+                    }
                     System.out.println("Paso if");
                 } else {
                     //crearPDFPago(selloSAT, noCertSAT, fechaTimbrado, Uuid, selloCFDI, codQR, cadOriginal, rfcProvCertif);
@@ -2262,7 +2323,6 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                 }
                 System.out.println("ProbandoT6");
                 //crearArchivo(xmltimbrado);
-                valorTimbra = true;
                 System.out.println("Ya termine ");
             }
         } catch (Exception e) {

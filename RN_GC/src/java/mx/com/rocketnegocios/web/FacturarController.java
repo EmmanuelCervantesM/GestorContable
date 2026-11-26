@@ -79,6 +79,7 @@ import javax.xml.transform.Result;
 import javax.xml.transform.Source;
 import mx.com.rocketnegocios.beans.RnGcArchivosTblFacade;
 import mx.com.rocketnegocios.beans.ServicioCorreo;
+import mx.com.rocketnegocios.util.TimbradoUtil;
 import mx.com.rocketnegocios.beans.RnGcCertificadosTblFacade;
 import mx.com.rocketnegocios.entities.RnGcArchivosTbl;
 import mx.com.rocketnegocios.entities.RnGcCertificadosTbl;
@@ -310,6 +311,8 @@ public class FacturarController implements Serializable {
     private List<RnGcDireccionesUsuariosTbl> listaDirUsuario;
     private List<RnGcCfdisLineasTbl> itemsFactura = null;
     private RnGcArchivosTbl archivo = new RnGcArchivosTbl();
+    /** R1: el último timbrado salió bien, pero no se pudo generar su PDF. */
+    private boolean pdfPendiente = false;
     private RnGcCertificadosTbl certificado;
     private List<RnGcFolioserieTbl> itemsFolio;
     private RnGcFolioserieTbl folio;
@@ -1723,6 +1726,9 @@ public class FacturarController implements Serializable {
                                     desconfirmarCartaPorte();
                                     System.out.println("Inicializar");
                                     JsfUtil.addSuccessMessage("Timbrado correctamente");
+                                    if (pdfPendiente) {
+                                        JsfUtil.addErrorMessage("La factura se timbró, pero no se pudo generar su PDF. No la vuelva a timbrar.");
+                                    }
                                 } catch (Exception ex) {
                                     ex.printStackTrace();
                                     producServicio = new RnGcProductserviciosTbl();
@@ -1731,15 +1737,24 @@ public class FacturarController implements Serializable {
                                     firmas = new RnGcFirmasTbl();
                                     cfdisLineas = new ArrayList<>();
                                     itemsFactura = new ArrayList<>();
-                                    cfdisId.setFolio(null);
-                                    cfdisId = cfdisFacade.refreshFromDB(cfdisId);
+                                    String uuidTimbrado = cfdisId.getUuid();
+                                    if (TimbradoUtil.esUuid(uuidTimbrado)) {
+                                        // R6: el PAC ya timbró. No se borra el folio (ya va en el XML timbrado);
+                                        // se vuelve a guardar lo esencial y se avisa con un mensaje propio.
+                                        guardarTimbradoTrasError(uuidTimbrado);
+                                    } else {
+                                        cfdisId.setFolio(null);
+                                        cfdisId = cfdisFacade.refreshFromDB(cfdisId);
+                                    }
                                     cfdisId = new RnGcCfdisTbl();
                                     listaCfdisRelacionados = new ArrayList<>();
                                     listaCfdis = new ArrayList<>();
                                     listaImpuestosCfdis = new ArrayList<>();
                                     listaImpuestosCfdisXLinea = new ArrayList<>();
                                     desconfirmarCartaPorte();
-                                    JsfUtil.addErrorMessage("Error al intentar el timbrado1");
+                                    if (!TimbradoUtil.esUuid(uuidTimbrado)) {
+                                        JsfUtil.addErrorMessage("Error al intentar el timbrado1");
+                                    }
                                 }
                             } else {
                                 try {
@@ -2687,6 +2702,7 @@ public class FacturarController implements Serializable {
         System.out.println("nombre: " + nombre + " | cadOriginal: " + cadOriginal);
         leerCfdi(new File(nombre));
         boolean valorTimbra = false;
+        pdfPendiente = false;
         try {
             FileInputStream fis = new FileInputStream(new java.io.File(nombre));
             ByteArrayOutputStream baos = new ByteArrayOutputStream();
@@ -2752,14 +2768,21 @@ public class FacturarController implements Serializable {
                 cfdisId.setEstatus("Timbrado");
                 cfdisId.setRespuestaTimbrado("Timbrado de forma correcta");
                 System.out.println(noCertSAT + " | " + fechaTimbrado + " | " + Uuid + " | " + selloCFDI + " | " + selloSAT + " | " + rfcProvCertif);
-                if (cfdisId.getTipoComprobante().equals("E") || cfdisId.getTipoComprobante().equals("I")) {
-                    crearPDF(selloSAT, noCertSAT, fechaTimbrado, Uuid, selloCFDI, codQR, cadOriginal, rfcProvCertif);
-                } else {
-                    crearPDFPago(selloSAT, noCertSAT, fechaTimbrado, Uuid, selloCFDI, codQR, cadOriginal, rfcProvCertif);
+                // R1: el PAC ya timbró; si falla el PDF, el CFDI se guarda igual y se avisa.
+                valorTimbra = true;
+                try {
+                    if (cfdisId.getTipoComprobante().equals("E") || cfdisId.getTipoComprobante().equals("I")) {
+                        crearPDF(selloSAT, noCertSAT, fechaTimbrado, Uuid, selloCFDI, codQR, cadOriginal, rfcProvCertif);
+                    } else {
+                        crearPDFPago(selloSAT, noCertSAT, fechaTimbrado, Uuid, selloCFDI, codQR, cadOriginal, rfcProvCertif);
+                    }
+                } catch (Exception ePdf) {
+                    pdfPendiente = true;
+                    Logger.getLogger(FacturarController.class.getName()).log(Level.SEVERE,
+                            "CFDI timbrado con UUID " + Uuid + ", pero no se pudo generar el PDF", ePdf);
                 }
                 System.out.println("ProbandoT6");
                 //crearArchivo(xmltimbrado);
-                valorTimbra = true;
                 System.out.println("Ya termine ");
             }
         } catch (Exception e) {
@@ -3895,6 +3918,27 @@ public class FacturarController implements Serializable {
             setearLineas();
         }
 
+    }
+
+    /**
+     * R6: el PAC ya timbró, pero falló algo del guardado posterior (carta porte, complementos,
+     * pagos, folio, líneas). Vuelve a guardar el CFDI con su UUID y el archivo con su XML, sin
+     * tocar el folio, y avisa que no se vuelva a timbrar. Si tampoco se puede guardar, el XML
+     * timbrado queda en el log para recuperarlo.
+     */
+    private void guardarTimbradoTrasError(String uuid) {
+        try {
+            cfdisId = cfdisFacade.refreshFromDB(cfdisId);
+            archivo.setCfdiId(cfdisId);
+            archivo = archivosFacade.refreshFromDB(archivo);
+            JsfUtil.addErrorMessage("La factura se timbró con UUID " + uuid
+                    + ", pero faltó guardar parte de sus datos. No la vuelva a timbrar; avise a soporte.");
+        } catch (Exception eGuardar) {
+            Logger.getLogger(FacturarController.class.getName()).log(Level.SEVERE,
+                    "CFDI timbrado con UUID " + uuid + " sin guardar. XML timbrado: " + cfdisId.getXmlTrama(), eGuardar);
+            JsfUtil.addErrorMessage("La factura se timbró con UUID " + uuid
+                    + ", pero no se pudo guardar. No la vuelva a timbrar; avise a soporte.");
+        }
     }
 
     /**
