@@ -1573,7 +1573,7 @@ public class FacturarNominaController implements Serializable {
             //parametros.put("Folio_Fiscal", cfdisId.getFolio());
             parametros.put("NoSerie_CSD", cfdisId.getSerie());
             parametros.put("CodigoPostal", cfdisId.getLugarExpedicion());
-            parametros.put("FechaHora_Emision", new SimpleDateFormat("YYYY-MM-dd'T'hh:mm:ss").format(cfdisId.getFechaExpedicion()));
+            parametros.put("FechaHora_Emision", new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss").format(cfdisId.getFechaExpedicion()));
             parametros.put("QR", imagenqr);
             parametros.put("Logo", imagenLogo);
 
@@ -1757,7 +1757,7 @@ public class FacturarNominaController implements Serializable {
         parametros.put("Folio_Fiscal", cfdisId.getFolio());
         parametros.put("NoSerie_CSD", cfdisId.getSerie());
         parametros.put("CodigoPostal", cfdisId.getLugarExpedicion());
-        parametros.put("FechaHora_Emision", new SimpleDateFormat("YYYY-MM-dd'T'hh:mm:ss").format(cfdisId.getFechaExpedicion()));
+        parametros.put("FechaHora_Emision", new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss").format(cfdisId.getFechaExpedicion()));
         parametros.put("importeLetra", cfdisId.getImporteLetra());
         parametros.put("rfcProvCertif", rfcProvCertif);
 
@@ -2545,7 +2545,7 @@ public class FacturarNominaController implements Serializable {
                 rootElement.setAttributeNode(folio1);
             }//*/
             Attr fecha = doc.createAttribute("Fecha");
-            fecha.setValue(new SimpleDateFormat("YYYY-MM-dd'T'hh:mm:ss").format(cfdisId.getFechaExpedicion()));
+            fecha.setValue(new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss").format(cfdisId.getFechaExpedicion()));
             rootElement.setAttributeNode(fecha);
             Attr sello = doc.createAttribute("Sello");
             sello.setValue("");
@@ -2797,7 +2797,7 @@ public class FacturarNominaController implements Serializable {
                 rootElement.setAttributeNode(folio1);
             }//*/
             Attr fecha = doc.createAttribute("Fecha");
-            fecha.setValue(new SimpleDateFormat("YYYY-MM-dd'T'hh:mm:ss").format(cfdisId.getFechaExpedicion()));
+            fecha.setValue(new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss").format(cfdisId.getFechaExpedicion()));
             rootElement.setAttributeNode(fecha);
             Attr sello = doc.createAttribute("Sello");
             sello.setValue("");

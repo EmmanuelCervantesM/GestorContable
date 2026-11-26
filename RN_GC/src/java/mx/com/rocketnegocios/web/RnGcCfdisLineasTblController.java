@@ -1040,7 +1040,7 @@ public class RnGcCfdisLineasTblController implements Serializable {
                 rootElement.setAttributeNode(folio1);
             }//*/
             Attr fecha = doc.createAttribute("Fecha");
-            fecha.setValue(new SimpleDateFormat("YYYY-MM-dd'T'hh:mm:ss").format(cfdiId.getFechaExpedicion()));
+            fecha.setValue(new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss").format(cfdiId.getFechaExpedicion()));
             rootElement.setAttributeNode(fecha);
             Attr sello = doc.createAttribute("Sello");
             sello.setValue("");
@@ -1709,7 +1709,7 @@ public class RnGcCfdisLineasTblController implements Serializable {
         parametros.put("Folio_Fiscal", cfdiId.getFolio());
         parametros.put("NoSerie_CSD", cfdiId.getSerie());
         parametros.put("CodigoPostal", cfdiId.getLugarExpedicion());
-        parametros.put("FechaHora_Emision", new SimpleDateFormat("YYYY-MM-dd'T'hh:mm:ss").format(cfdiId.getFechaExpedicion()));
+        parametros.put("FechaHora_Emision", new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss").format(cfdiId.getFechaExpedicion()));
         parametros.put("EfectoComprobante", cfdiId.getTipoComprobante());
         if (cfdiId.getUsoCfdi() != null) {
             switch (cfdiId.getUsoCfdi()) {

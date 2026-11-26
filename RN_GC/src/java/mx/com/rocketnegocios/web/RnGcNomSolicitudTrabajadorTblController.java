@@ -1590,7 +1590,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
 
             System.out.println("Datos de fecha");
             Attr fecha = doc.createAttribute("Fecha");
-            fecha.setValue(new SimpleDateFormat("YYYY-MM-dd'T'hh:mm:ss").format(cfdisId.getFechaExpedicion()));
+            fecha.setValue(new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss").format(cfdisId.getFechaExpedicion()));
             rootElement.setAttributeNode(fecha);
             Attr sello = doc.createAttribute("Sello");
             sello.setValue("");
@@ -1748,13 +1748,13 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
 
             pagos.setAttributeNode(tipoNomina);
             Attr fechaPago = doc.createAttribute("FechaPago");
-            fechaPago.setValue(new SimpleDateFormat("YYYY-MM-dd").format(solicitudTrabajador.getFechaPago()));
+            fechaPago.setValue(new SimpleDateFormat("yyyy-MM-dd").format(solicitudTrabajador.getFechaPago()));
             pagos.setAttributeNode(fechaPago);
             Attr fechaInicialPago = doc.createAttribute("FechaInicialPago");
-            fechaInicialPago.setValue(new SimpleDateFormat("YYYY-MM-dd").format(solicitudTrabajador.getSolicitudId().getPeriodoNominaId().getFechaInicio()));
+            fechaInicialPago.setValue(new SimpleDateFormat("yyyy-MM-dd").format(solicitudTrabajador.getSolicitudId().getPeriodoNominaId().getFechaInicio()));
             pagos.setAttributeNode(fechaInicialPago);
             Attr fechaFinalPago = doc.createAttribute("FechaFinalPago");
-            fechaFinalPago.setValue(new SimpleDateFormat("YYYY-MM-dd").format(solicitudTrabajador.getSolicitudId().getPeriodoNominaId().getFechaFin()));
+            fechaFinalPago.setValue(new SimpleDateFormat("yyyy-MM-dd").format(solicitudTrabajador.getSolicitudId().getPeriodoNominaId().getFechaFin()));
             pagos.setAttributeNode(fechaFinalPago);
             Attr diasPagados = doc.createAttribute("NumDiasPagados");
             diasPagados.setValue(solicitudTrabajador.getDiasPagados().toString());
@@ -2508,7 +2508,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
         parametros.put("NoSerie_CSD", cfdisId.getSerie());
         parametros.put("Folio_Fiscal", cfdisId.getFolio());
         parametros.put("CodigoPostal", cfdisId.getLugarExpedicion());
-        parametros.put("FechaHora_Emision", new SimpleDateFormat("YYYY-MM-dd'T'hh:mm:ss").format(cfdisId.getFechaExpedicion()));
+        parametros.put("FechaHora_Emision", new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss").format(cfdisId.getFechaExpedicion()));
         parametros.put("QR", imagenqr);
         parametros.put("Logo", imagenLogo);
         System.out.println("Generando PDF - Parte 4");
@@ -2764,7 +2764,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                     parametros.put("NoSerie_CSD", cfdisId.getSerie());
                     parametros.put("Folio_Fiscal", cfdisId.getFolio());
                     parametros.put("CodigoPostal", cfdisId.getLugarExpedicion());
-                    parametros.put("FechaHora_Emision", new SimpleDateFormat("YYYY-MM-dd'T'hh:mm:ss").format(cfdisId.getFechaExpedicion()));
+                    parametros.put("FechaHora_Emision", new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss").format(cfdisId.getFechaExpedicion()));
                     parametros.put("QR", imagenqr);
                     parametros.put("Logo", imagenLogo);
                     System.out.println("Parte Media 1");

@@ -6618,7 +6618,7 @@ public class FacturarController implements Serializable {
         parametros.put("Folio_Fiscal", cfdisId.getFolio());
         parametros.put("NoSerie_CSD", cfdisId.getSerie());
         parametros.put("CodigoPostal", cfdisId.getLugarExpedicion());
-        parametros.put("FechaHora_Emision", new SimpleDateFormat("YYYY-MM-dd'T'hh:mm:ss").format(cfdisId.getFechaExpedicion()));
+        parametros.put("FechaHora_Emision", new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss").format(cfdisId.getFechaExpedicion()));
         parametros.put("tipoDocumento", "(T) Traslado");
 
         if (cfdisId.getTipoComprobante() != null) {
