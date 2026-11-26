@@ -1892,8 +1892,8 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             String sindicalizadoValue = solicitudTrabajador.getTrabajadorId().getSindicalizado();
             if ("S".equals(sindicalizadoValue) || "N".equals(sindicalizadoValue)) {
                 Attr sindicalizado = doc.createAttribute("Sindicalizado");
-                // Asignar "Si" si es 'S' o "No" si es 'N'
-                sindicalizado.setValue("S".equals(sindicalizadoValue) ? "Si" : "No");
+                // nomina12.xsd only accepts "Sí" (with accent) or "No"
+                sindicalizado.setValue("S".equals(sindicalizadoValue) ? "Sí" : "No");
                 // Agregar el atributo al nodo receptorNom
                 receptorNom.setAttributeNode(sindicalizado);
             }
