@@ -112,6 +112,7 @@ import mx.com.rocketnegocios.entities.RnGcTimbresTbl;
 import mx.com.rocketnegocios.entities.RnGcTrabajadoresTbl;
 import mx.com.rocketnegocios.entities.RnGcUsuariosTbl;
 import mx.com.rocketnegocios.util.TimbradoUtil;
+import mx.com.rocketnegocios.util.ReglasNomina;
 import mx.com.rocketnegocios.util.ValidadorXsd;
 import mx.com.rocketnegocios.util.UsuarioFirmado;
 import net.sf.jasperreports.engine.JREmptyDataSource;
@@ -1830,19 +1831,23 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             }
 
             System.out.println("Datos del emisor");
-            Element emisorNom = doc.createElement("nomina12:Emisor");
-            pagos.appendChild(emisorNom);
-            //Attr rfcPatron = doc.createAttribute("RfcPatronOrigen");
-            //rfcPatron.setValue(usuario.getRfc());
-            //emisorNom.setAttributeNode(rfcPatron);
+            // NOM42-44: RegistroPatronal y los datos de seguridad social solo con TipoContrato 01 a 08
+            boolean conRegistroPatronal = ReglasNomina.llevaRegistroPatronal(tipoContrato.getCveTipoContrato());
+            if (conRegistroPatronal) {
+                Element emisorNom = doc.createElement("nomina12:Emisor");
+                pagos.appendChild(emisorNom);
+                //Attr rfcPatron = doc.createAttribute("RfcPatronOrigen");
+                //rfcPatron.setValue(usuario.getRfc());
+                //emisorNom.setAttributeNode(rfcPatron);
 
-            Attr registroPatronal = doc.createAttribute("RegistroPatronal");
-            registroPatronal.setValue(solicitudTrabajador.getSolicitudId().getRfc());
-            //registroPatronal.setValue(usuario.getNumeroRegistroPatronal());
-            System.out.println("Numero de registroPatronal: " + usuario.getNumeroRegistroPatronal());
-            System.out.println("RFC: " + usuario.getRfc());
-            System.out.println("Otros: " + solicitudTrabajador.getSolicitudId().getRfc());
-            emisorNom.setAttributeNode(registroPatronal);
+                Attr registroPatronal = doc.createAttribute("RegistroPatronal");
+                registroPatronal.setValue(solicitudTrabajador.getSolicitudId().getRfc());
+                //registroPatronal.setValue(usuario.getNumeroRegistroPatronal());
+                System.out.println("Numero de registroPatronal: " + usuario.getNumeroRegistroPatronal());
+                System.out.println("RFC: " + usuario.getRfc());
+                System.out.println("Otros: " + solicitudTrabajador.getSolicitudId().getRfc());
+                emisorNom.setAttributeNode(registroPatronal);
+            }
 
             Element receptorNom = doc.createElement("nomina12:Receptor");
             pagos.appendChild(receptorNom);
@@ -1889,27 +1894,27 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                 receptorNom.setAttributeNode(puesto);
             }
 
-            //
-            Attr numSeguridadSocial = doc.createAttribute("NumSeguridadSocial");
-            numSeguridadSocial.setValue(String.valueOf(solicitudTrabajador.getTrabajadorId().getNss()));
-            receptorNom.setAttributeNode(numSeguridadSocial);
+            if (conRegistroPatronal) {
+                Attr numSeguridadSocial = doc.createAttribute("NumSeguridadSocial");
+                numSeguridadSocial.setValue(String.valueOf(solicitudTrabajador.getTrabajadorId().getNss()));
+                receptorNom.setAttributeNode(numSeguridadSocial);
 
-            SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");
-            String fechaFormateada = sdf.format(solicitudTrabajador.getTrabajadorId().getFechaInicio());
+                SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");
+                String fechaFormateada = sdf.format(solicitudTrabajador.getTrabajadorId().getFechaInicio());
 
-            Attr fechaInicioRelLaboral = doc.createAttribute("FechaInicioRelLaboral");
-            fechaInicioRelLaboral.setValue(String.valueOf(fechaFormateada));
-            receptorNom.setAttributeNode(fechaInicioRelLaboral);
+                Attr fechaInicioRelLaboral = doc.createAttribute("FechaInicioRelLaboral");
+                fechaInicioRelLaboral.setValue(String.valueOf(fechaFormateada));
+                receptorNom.setAttributeNode(fechaInicioRelLaboral);
 
-            /*
-            Date fechaInicio = solicitudTrabajador.getTrabajadorId().getFechaInicio();
-            LocalDate inicio = fechaInicio.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
-            LocalDate hoy = LocalDate.now();
+                /*
+                Date fechaInicio = solicitudTrabajador.getTrabajadorId().getFechaInicio();
+                LocalDate inicio = fechaInicio.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+                LocalDate hoy = LocalDate.now();
        
-            long semanas = ChronoUnit.WEEKS.between(inicio, hoy);
+                long semanas = ChronoUnit.WEEKS.between(inicio, hoy);
 
-            if (semanas > 999) {
-                semanas = 999;
+                if (semanas > 999) {
+                    semanas = 999;
             }
             // Formato para XML CFDI: "PnnnW"
             String antiguedadFormato = String.format("P%03dW", semanas);
@@ -1942,6 +1947,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             Attr salarioDiarioIntegrado = doc.createAttribute("SalarioDiarioIntegrado");
             salarioDiarioIntegrado.setValue(String.valueOf(solicitudTrabajador.getTrabajadorId().getSdi()));
             receptorNom.setAttributeNode(salarioDiarioIntegrado);
+            }
 
             // Validar que el valor de Sindicalizado sea 'S' o 'N'
             String sindicalizadoValue = solicitudTrabajador.getTrabajadorId().getSindicalizado();
