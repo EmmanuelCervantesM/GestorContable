@@ -24,6 +24,8 @@ public final class ReglasNomina {
     private static final String NS_NOMINA = "http://www.sat.gob.mx/nomina12";
     /** Percepciones de separación o indemnización (NOM71). */
     private static final List<String> INDEMNIZACION = Arrays.asList("022", "023", "025");
+    /** Percepciones de jubilación, pensión o retiro (NOM79). */
+    private static final List<String> JUBILACION = Arrays.asList("039", "044");
     private static final BigDecimal TOPE_SUBSIDIO = new BigDecimal("628.00");
     private static final BigDecimal FACTOR_SUBSIDIO = new BigDecimal("20.66");
     private static final BigDecimal TREINTA_Y_UNO = new BigDecimal("31");
@@ -123,6 +125,7 @@ public final class ReglasNomina {
         revisarCuenta(receptor, errores);
 
         boolean indemnizacion = false;
+        boolean jubilacion = false;
         NodeList percepciones = nomina.getElementsByTagNameNS(NS_NOMINA, "Percepcion");
         for (int i = 0; i < percepciones.getLength(); i++) {
             Element p = (Element) percepciones.item(i);
@@ -130,6 +133,7 @@ public final class ReglasNomina {
             BigDecimal gravado = numero(p.getAttribute("ImporteGravado"));
             BigDecimal exento = numero(p.getAttribute("ImporteExento"));
             indemnizacion |= INDEMNIZACION.contains(tipo);
+            jubilacion |= JUBILACION.contains(tipo);
             if (gravado != null && exento != null && gravado.signum() == 0 && exento.signum() == 0) {
                 errores.add("NOM75/NOM110: la percepción " + tipo + " tiene ImporteGravado e ImporteExento en cero.");
             }
@@ -137,6 +141,7 @@ public final class ReglasNomina {
                 errores.add("NOM109: la percepción 038 debe llevar ImporteExento en cero.");
             }
         }
+        revisarNodosEspeciales(nomina, indemnizacion, jubilacion, errores);
         // Acordado con el contador (docs/SAT/nomina-1.2/README.md): 022, 023 y 025 solo con régimen 13
         if (indemnizacion && !"13".equals(regimen)) {
             errores.add("Régimen 13: las percepciones 022, 023 y 025 (separación o indemnización) van con TipoRegimen 13, en su propio recibo.");
@@ -156,6 +161,28 @@ public final class ReglasNomina {
             } else if (causado.compareTo(FACTOR_SUBSIDIO.multiply(dias)) > 0) {
                 errores.add("NOM108: el SubsidioCausado (" + causado + ") no puede pasar de 20.66 por día pagado (" + FACTOR_SUBSIDIO.multiply(dias) + ").");
             }
+        }
+    }
+
+    /**
+     * NOM78 y NOM79: las percepciones 022, 023 y 025 piden TotalSeparacionIndemnizacion y el nodo
+     * SeparacionIndemnizacion; la 039 y la 044 piden TotalJubilacionPensionRetiro y el nodo
+     * JubilacionPensionRetiro, que sin ellas no deben existir. Hoy el sistema no arma esos nodos
+     * (CTR-15.8), así que estos recibos se frenan antes del PAC.
+     */
+    private static void revisarNodosEspeciales(Element nomina, boolean indemnizacion, boolean jubilacion, List<String> errores) {
+        Element percepciones = hijo(nomina, "Percepciones");
+        boolean conIndemnizacion = percepciones != null && percepciones.hasAttribute("TotalSeparacionIndemnizacion")
+                && hijo(percepciones, "SeparacionIndemnizacion") != null;
+        if (indemnizacion && !conIndemnizacion) {
+            errores.add("NOM78: con las percepciones 022, 023 o 025 deben existir TotalSeparacionIndemnizacion y el nodo SeparacionIndemnizacion; el sistema todavía no los genera (CTR-15.8).");
+        }
+        boolean totalJubilacion = percepciones != null && percepciones.hasAttribute("TotalJubilacionPensionRetiro");
+        boolean nodoJubilacion = percepciones != null && hijo(percepciones, "JubilacionPensionRetiro") != null;
+        if (jubilacion && !(totalJubilacion && nodoJubilacion)) {
+            errores.add("NOM79: con las percepciones 039 o 044 deben existir TotalJubilacionPensionRetiro y el nodo JubilacionPensionRetiro; el sistema todavía no los genera (CTR-15.8).");
+        } else if (!jubilacion && (totalJubilacion || nodoJubilacion)) {
+            errores.add("NOM79: TotalJubilacionPensionRetiro y el nodo JubilacionPensionRetiro solo van con las percepciones 039 o 044.");
         }
     }
 

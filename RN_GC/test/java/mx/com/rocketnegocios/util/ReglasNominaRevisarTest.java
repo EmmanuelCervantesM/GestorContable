@@ -45,6 +45,12 @@ public class ReglasNominaRevisarTest {
                 + causado + "\"/></nomina12:OtroPago></nomina12:OtrosPagos>");
     }
 
+    /** Agrega TotalSeparacionIndemnizacion y el nodo SeparacionIndemnizacion (NOM78). */
+    private static String conIndemnizacion(String xml) {
+        return xml.replace("<nomina12:Percepciones ", "<nomina12:Percepciones TotalSeparacionIndemnizacion=\"100.00\" ")
+                .replace("</nomina12:Percepciones>", "<nomina12:SeparacionIndemnizacion TotalPagado=\"100.00\" NumAñosServicio=\"1\" UltimoSueldoMensOrd=\"1000.00\" IngresoAcumulable=\"0.00\" IngresoNoAcumulable=\"100.00\"/></nomina12:Percepciones>");
+    }
+
     private static void assertRegla(List<String> errores, String regla) {
         assertEquals(errores.size(), 1, "errores: " + errores);
         assertTrue(errores.get(0).startsWith(regla + ":"), "errores: " + errores);
@@ -94,7 +100,7 @@ public class ReglasNominaRevisarTest {
 
     @Test
     public void indemnizacionSoloConRegimen13() throws IOException {
-        String xml = valida().replace("</nomina12:Percepciones>", percepcion("022", "100.00", "0.00"));
+        String xml = conIndemnizacion(valida().replace("</nomina12:Percepciones>", percepcion("022", "100.00", "0.00")));
         assertRegla(ReglasNomina.revisar(xml), "Régimen 13");
     }
 
@@ -102,6 +108,35 @@ public class ReglasNominaRevisarTest {
     public void regimen13ConContrato09NoEsError() throws IOException {
         String xml = asimilado().replace("TipoRegimen=\"09\"", "TipoRegimen=\"13\"")
                 .replace("</nomina12:Percepciones>", percepcion("022", "100.00", "0.00"));
+        xml = conIndemnizacion(xml);
+        assertTrue(ReglasNomina.revisar(xml).isEmpty(), ReglasNomina.revisar(xml).toString());
+    }
+
+    @Test
+    public void nom78IndemnizacionSinNodo() throws IOException {
+        String xml = asimilado().replace("TipoRegimen=\"09\"", "TipoRegimen=\"13\"")
+                .replace("</nomina12:Percepciones>", percepcion("025", "100.00", "0.00"));
+        assertRegla(ReglasNomina.revisar(xml), "NOM78");
+    }
+
+    @Test
+    public void nom79JubilacionSinNodo() throws IOException {
+        String xml = valida().replace("</nomina12:Percepciones>", percepcion("039", "100.00", "0.00"));
+        assertRegla(ReglasNomina.revisar(xml), "NOM79");
+    }
+
+    @Test
+    public void nom79NodoSinJubilacion() throws IOException {
+        String xml = valida().replace("<nomina12:Percepciones ", "<nomina12:Percepciones TotalJubilacionPensionRetiro=\"0.00\" ")
+                .replace("</nomina12:Percepciones>", "<nomina12:JubilacionPensionRetiro TotalUnaExhibicion=\"100.00\" IngresoAcumulable=\"0.00\" IngresoNoAcumulable=\"0.00\"/></nomina12:Percepciones>");
+        assertRegla(ReglasNomina.revisar(xml), "NOM79");
+    }
+
+    @Test
+    public void nom79JubilacionConNodoNoEsError() throws IOException {
+        String xml = valida().replace("<nomina12:Percepciones ", "<nomina12:Percepciones TotalJubilacionPensionRetiro=\"100.00\" ")
+                .replace("</nomina12:Percepciones>", percepcion("044", "100.00", "0.00"))
+                .replace("</nomina12:Percepciones>", "<nomina12:JubilacionPensionRetiro TotalParcialidad=\"100.00\" MontoDiario=\"10.00\" IngresoAcumulable=\"0.00\" IngresoNoAcumulable=\"0.00\"/></nomina12:Percepciones>");
         assertTrue(ReglasNomina.revisar(xml).isEmpty(), ReglasNomina.revisar(xml).toString());
     }
 
