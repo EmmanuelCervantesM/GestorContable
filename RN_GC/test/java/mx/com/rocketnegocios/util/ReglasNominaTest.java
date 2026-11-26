@@ -32,4 +32,19 @@ public class ReglasNominaTest {
     public void claveConEspaciosSeRecorta() {
         assertTrue(ReglasNomina.llevaRegistroPatronal(" 01 "));
     }
+
+    @Test
+    public void unRfcNoEsRegistroPatronal() {
+        assertTrue(ReglasNomina.pareceRfc("AFC060520V16"));
+        assertTrue(ReglasNomina.pareceRfc("LIXE9603116K4"));
+        assertTrue(ReglasNomina.pareceRfc(" afc060520v16 "));
+    }
+
+    @Test
+    public void unRegistroPatronalNoPareceRfc() {
+        assertFalse(ReglasNomina.pareceRfc("F1318728103"));
+        assertFalse(ReglasNomina.pareceRfc("F1114501100"));
+        assertFalse(ReglasNomina.pareceRfc(null));
+        assertFalse(ReglasNomina.pareceRfc(""));
+    }
 }

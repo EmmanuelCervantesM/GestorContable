@@ -2694,7 +2694,8 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
         parametros.put("diasPagados", soliTrsbajador.getDiasPagados());
         parametros.put("fechaPago", soliTrsbajador.getFechaPago());
         parametros.put("fechaFinalPago", solicitud.getPeriodoNominaId().getFechaFin());
-        parametros.put("registroPatronal", solicitud.getRegistroPatronal());
+        // D2 de la plantilla (se guarda en rfc); D3, guardado en registroPatronal, es la razón social
+        parametros.put("registroPatronal", tipoContrato != null && ReglasNomina.llevaRegistroPatronal(tipoContrato.getCveTipoContrato()) ? solicitud.getRfc() : null);
         parametros.put("fechaInicioLaboral", soliTrsbajador.getTrabajadorId().getFechaInicio());
         parametros.put("totalPercepciones", String.valueOf(soliTrsbajador.getTotalPercepciones().doubleValue()));
         parametros.put("totalDeducciones", String.valueOf(soliTrsbajador.getTotalDeducciones().doubleValue()));
@@ -2967,7 +2968,8 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                     parametros.put("diasPagados", soliTrabajador.getDiasPagados());
                     parametros.put("fechaPago", soliTrabajador.getFechaPago());
                     parametros.put("fechaFinalPago", solicitud.getPeriodoNominaId().getFechaFin());
-                    parametros.put("registroPatronal", solicitud.getRegistroPatronal());
+                    // D2 de la plantilla (se guarda en rfc); D3, guardado en registroPatronal, es la razón social
+                    parametros.put("registroPatronal", tipoContrato != null && ReglasNomina.llevaRegistroPatronal(tipoContrato.getCveTipoContrato()) ? solicitud.getRfc() : null);
                     parametros.put("fechaInicioLaboral", soliTrabajador.getTrabajadorId().getFechaInicio());
                     System.out.println("Parte Media 1337");
                     parametros.put("totalPercepciones", String.valueOf(soliTrabajador.getTotalPercepciones().doubleValue()));

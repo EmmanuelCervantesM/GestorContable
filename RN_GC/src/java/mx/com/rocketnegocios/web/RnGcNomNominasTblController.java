@@ -4,6 +4,7 @@ import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
+import mx.com.rocketnegocios.util.ReglasNomina;
 import mx.com.rocketnegocios.entities.RnGcNomNominasTbl;
 import mx.com.rocketnegocios.web.util.JsfUtil;
 import mx.com.rocketnegocios.web.util.JsfUtil.PersistAction;
@@ -1207,6 +1208,13 @@ public class RnGcNomNominasTblController implements Serializable {
                         System.out.println("Valor en D" + (fila + 1) + ": " + obtenerValorCeldaComoTexto(cell));
                     }
                 }
+            }
+
+            // CTR-15.5: D2 es el registro patronal del IMSS (sale como RegistroPatronal), no el RFC
+            Row filaRegistroPatronal = sheet.getRow(1);
+            Cell celdaRegistroPatronal = filaRegistroPatronal != null ? filaRegistroPatronal.getCell(3) : null;
+            if (!esCeldaVacia(celdaRegistroPatronal) && ReglasNomina.pareceRfc(obtenerValorCeldaComoTexto(celdaRegistroPatronal))) {
+                errores.add("La celda D2 debe tener el registro patronal del IMSS (por ejemplo F1318728103), no el RFC.");
             }
 
             // Validar que la celda D6 tenga un valor válido del catálogo de tipo de nómina

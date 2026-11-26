@@ -7,6 +7,9 @@ package mx.com.rocketnegocios.util;
  */
 public final class ReglasNomina {
 
+    /** RFC de persona moral (12) o física (13), según el patrón de {@code tdCFDI.xsd}. */
+    private static final java.util.regex.Pattern RFC = java.util.regex.Pattern.compile("[A-ZÑ&]{3,4}[0-9]{6}[A-Z0-9]{3}");
+
     private ReglasNomina() {
     }
 
@@ -21,5 +24,13 @@ public final class ReglasNomina {
         }
         String clave = tipoContrato.trim();
         return clave.length() == 2 && clave.compareTo("01") >= 0 && clave.compareTo("08") <= 0;
+    }
+
+    /**
+     * Indica si el texto tiene forma de RFC. Sirve para rechazar la plantilla de nómina cuando en
+     * D2 («REGISTRO PATRONAL», el del IMSS, como {@code F1318728103}) se capturó el RFC.
+     */
+    public static boolean pareceRfc(String texto) {
+        return texto != null && RFC.matcher(texto.trim().toUpperCase()).matches();
     }
 }
