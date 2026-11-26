@@ -25,4 +25,20 @@ public class PlantillaNominaTest {
             assertEquals(ReglasNomina.pareceRfc(hoja.getRow(1).getCell(3).getStringCellValue()), false);
         }
     }
+
+    /** CTR-15.9: la plantilla ofrece las claves de la rev. E (percepciones 054-057, deducciones 108-115). */
+    @Test
+    public void catalogosConClavesDeLaRevisionE() throws IOException {
+        try (InputStream in = new FileInputStream(PLANTILLA); XSSFWorkbook libro = new XSSFWorkbook(in)) {
+            XSSFSheet percepciones = libro.getSheet("Percepciones");
+            XSSFSheet deducciones = libro.getSheet("Deducciones");
+
+            assertEquals(percepciones.getLastRowNum(), 52);
+            assertEquals(percepciones.getRow(49).getCell(5).getStringCellValue(), "54 - Días de descanso laborados");
+            assertEquals(percepciones.getRow(52).getCell(5).getStringCellValue().substring(0, 5), "57 - ");
+            assertEquals(deducciones.getLastRowNum(), 119);
+            assertEquals(deducciones.getRow(112).getCell(5).getStringCellValue(), "108 - Ajuste a días de descanso laborados gravados");
+            assertEquals(deducciones.getRow(119).getCell(5).getStringCellValue().substring(0, 6), "115 - ");
+        }
+    }
 }
