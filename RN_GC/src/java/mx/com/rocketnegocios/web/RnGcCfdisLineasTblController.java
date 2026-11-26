@@ -1,5 +1,7 @@
 package mx.com.rocketnegocios.web;
 
+import mx.com.rocketnegocios.beans.ServicioCorreo;
+
 import com.itextpdf.kernel.colors.DeviceRgb;
 import com.sefactura.ResultadoCancelacion;
 import com.sefactura.ConsultaCancelacion;
@@ -130,6 +132,8 @@ import org.apache.poi.ss.usermodel.Color;
 @SessionScoped
 public class RnGcCfdisLineasTblController implements Serializable {
 
+    @EJB
+    private mx.com.rocketnegocios.beans.ServicioCorreo servicioCorreo;
     @EJB
     private RnGcArchivosTblFacade archivosFacade;
 
@@ -2231,69 +2235,31 @@ public class RnGcCfdisLineasTblController implements Serializable {
         return numLetra.Convertir(importeLetra, false);
     }
 
+    /**
+     * Manda el PDF y el XML timbrados al receptor con el servicio único de correo
+     * ({@code mail/RNGC}, respeta {@code rn.gc.correo.redirigir}). Antes usaba una cuenta fija en el
+     * código y adjuntaba el XML de un archivo fijo de la carpeta web.
+     */
     public void enviarCorreo(RnGcPersonasTbl persona, RnGcArchivosTbl archivoId, RnGcCfdisTbl cfdiId) {
-        final String username = "emmanuel@eefn.com.mx";
-        final String password = "f1&jbV94";
-        Properties props = new Properties();
-        props.put("mail.smtp.host", "eefn.com.mx");
-        props.put("mail.smtp.starttls.enable", "true");
-        props.put("mail.smtp.port", "587");
-        props.put("mail.smtp.auth", "true");
-        props.put("mail.smtp.ssl.trust", "*");
-        System.out.println("props: " + props);
-        //Session session = Session.getDefaultInstance(props, null);
-        Session session = Session.getInstance(props, new javax.mail.Authenticator() {
-            protected PasswordAuthentication getPasswordAuthentication() {
-                return new PasswordAuthentication(username, password);
-            }
-        });
-        MimeMessage message = new MimeMessage(session);
-        System.out.println("Persona E-mails: " + persona.getEmail() + " | " + persona.getEmail2());
+        if (persona == null || persona.getEmail() == null || !persona.getEmail().contains("@")) {
+            FacesContext.getCurrentInstance().addMessage(null, new FacesMessage("El correo " + (persona != null ? persona.getEmail() : null) + " no es válido"));
+            return;
+        }
+        List<String> correos = new ArrayList<>();
+        correos.add(persona.getEmail());
+        if (persona.getEmail2() != null && persona.getEmail2().contains("@") && !"-".equals(persona.getEmail2())) {
+            correos.add(persona.getEmail2());
+        }
+        List<ServicioCorreo.Adjunto> adjuntos = new ArrayList<>();
+        adjuntos.add(new ServicioCorreo.Adjunto("archivoPdf.pdf", "application/pdf", archivoId.getArchivoPdf()));
+        adjuntos.add(new ServicioCorreo.Adjunto("xmlTimbrado.xml", "text/xml", archivoId.getArchivoXml()));
         try {
-            if (persona.getEmail().contains("@") && persona.getEmail() != null && persona.getEmail2() != "-") {
-                List<String> correos = new ArrayList<>();
-                correos.add(persona.getEmail());
-                if (persona.getEmail2().contains("@") && persona.getEmail2() != null && persona.getEmail2() != "-") {
-                    correos.add(persona.getEmail2());
-                }
-                InternetAddress[] destinatarios = new InternetAddress[correos.size()];
-                for (int i = 0; i < correos.size(); i++) {
-                    destinatarios[i] = new InternetAddress(correos.get(i));
-                }
-                session.getProperties().put("mail.smtp.strattls.enable", "true");
-                MimeBodyPart mimeBodyPart = new MimeBodyPart();
-                mimeBodyPart.setText("Factura timbrada correctamente");
-                //FileOutputStream fos = new FileOutputStream(new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/images/qr.png")));
-                FileOutputStream fos = new FileOutputStream(new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Archivos/archivoPdf.pdf")));
-                fos.write(archivoId.getArchivoPdf());
-                fos.close();
-                MimeBodyPart mimeArchivoPdf = new MimeBodyPart();
-                mimeArchivoPdf.attachFile(new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Archivos/archivoPdf.pdf")));
-                MimeBodyPart mimeArchivoXml = new MimeBodyPart();
-                mimeArchivoXml.attachFile(new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Archivos/xmlTimbrado.xml")));
-
-                MimeMultipart multipart = new MimeMultipart();
-                multipart.addBodyPart(mimeBodyPart);
-                multipart.addBodyPart(mimeArchivoPdf);
-                multipart.addBodyPart(mimeArchivoXml);
-                message.setFrom(new InternetAddress(username, cfdiId.getNombreEmisor()));
-                message.setSubject(cfdiId.getNombreEmisor());
-                message.addRecipients(Message.RecipientType.TO, destinatarios);
-                message.setContent(multipart);
-                //Enviar Mensaje
-                Transport transport = session.getTransport("smtp");
-                transport.connect(username, password);
-                transport.sendMessage(message, message.getAllRecipients());
-                transport.close();
-                System.out.println("Correo enviado");
-                FacesContext.getCurrentInstance().addMessage(null, new FacesMessage("Archivos enviados al correo " + persona.getEmail()));
-            } else {
-                FacesContext.getCurrentInstance().addMessage(null, new FacesMessage("El correo " + persona.getEmail() + " no es válido"));
-            }
-        } catch (MessagingException | UnsupportedEncodingException ex) {
+            servicioCorreo.enviarConAdjuntos(correos, cfdiId.getNombreEmisor(), cfdiId.getNombreEmisor(),
+                    "Factura timbrada correctamente.\n\n" + ServicioCorreo.leyendaCfdi(cfdiId.getNombreEmisor()), adjuntos);
+            FacesContext.getCurrentInstance().addMessage(null, new FacesMessage("Archivos enviados al correo " + persona.getEmail()));
+        } catch (javax.mail.MessagingException | RuntimeException ex) {
+            java.util.logging.Logger.getLogger(RnGcCfdisLineasTblController.class.getName()).log(java.util.logging.Level.WARNING, "No se pudo enviar el correo de la factura", ex);
             FacesContext.getCurrentInstance().addMessage(null, new FacesMessage("Error al enviar correo"));
-        } catch (IOException ex) {
-            FacesContext.getCurrentInstance().addMessage(null, new FacesMessage("Error al enviar mensaje"));
         }
     }
 

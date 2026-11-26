@@ -16,7 +16,6 @@ import mx.com.rocketnegocios.entities.RnGcUsuariosTbl;
 import mx.com.rocketnegocios.dao.loginDAO;
 import mx.com.rocketnegocios.entities.RnGcUsuariosPerfilesTbl;
 import mx.com.rocketnegocios.util.TrippleDes;
-import mx.com.rocketnegocios.web.util.SSLEmail;
 import org.apache.commons.codec.digest.DigestUtils;
 import mx.com.rocketnegocios.entities.RnGcTerminosCondicionesTbl;
 
@@ -29,6 +28,8 @@ import java.util.ArrayList;
 @SessionScoped
 public class Login implements Serializable {
     
+    @EJB
+    private ServicioCorreo servicioCorreo;
     @EJB
     private RnGcUsuariosPerfilesTblFacade rnGeUsuarioPerfilesTblFacade;
 
@@ -297,6 +298,18 @@ public class Login implements Serializable {
         return ejbFacade.find(id);
     }
 
+    /** Avisa al usuario cómo pedir el cambio de contraseña, con el servicio único de correo. */
+    private boolean enviarAvisoContrasenia(String correo) {
+        try {
+            servicioCorreo.enviar(correo, "Cambio de contraseña",
+                    "Envia un correo al administrador del sistema para solicitar tu cambio de contraseña");
+            return true;
+        } catch (javax.mail.MessagingException | RuntimeException ex) {
+            java.util.logging.Logger.getLogger(Login.class.getName()).log(Level.WARNING, "No se pudo enviar el aviso de contraseña", ex);
+            return false;
+        }
+    }
+
     public String modificarPassword() throws ClassNotFoundException {
         System.out.println("Modificando Password");
         int usuarioId = loginDAO.getUsuarioId(user);
@@ -312,9 +325,7 @@ public class Login implements Serializable {
                 paginaCargar = "login.xhtml";
                 System.out.println("ModificarPassword: " + usuarioTbl.getUsuarioClave() + " No es un correo valido");
             } else {
-                SSLEmail mailObject = new SSLEmail();
-                System.out.println("SSLEmail mailObject: " + mailObject.toString());
-                if (mailObject.enviarCorreo(usuarioTbl.getUsuarioClave())) {
+                if (enviarAvisoContrasenia(usuarioTbl.getUsuarioClave())) {
                     FacesContext.getCurrentInstance().addMessage(
                             "modifPwd",
                             new FacesMessage(FacesMessage.SEVERITY_INFO,
