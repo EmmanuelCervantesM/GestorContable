@@ -112,7 +112,7 @@
                                  update=":formNuevoAsiento"
                                  oncomplete="PF('dlgNuevoAsiento').show()" />
 
-                <p:remoteCommand name="refreshFooter"
+                <p:remoteCommand name="refreshFooterAlta"
                                  update=":RnGcPolizaHeaderTblCreateForm:polizaLineasEdittable1"
                                  process="@this" />
 
@@ -131,7 +131,7 @@
                             listener="#{rnGcPolizaHeaderTblController.onRowEdit}"
                             update=":RnGcPolizaHeaderTblCreateForm:msgs1"
                             partialSubmit="true"
-                            oncomplete="refreshFooter()" />
+                            oncomplete="refreshFooterAlta()" />
 
                     <p:ajax event="rowEditCancel"
                             listener="#{rnGcPolizaHeaderTblController.onRowCancel}"
@@ -157,15 +157,7 @@
                     </p:column>
 
                     <p:column headerText="Descripción de Cuenta">
-                        <p:cellEditor>
-                            <f:facet name="output">
-                                <h:outputText value="#{itemPolizaLineas1.catalogoCuentasId.descripcionCuenta}" />
-                            </f:facet>
-                            <f:facet name="input">
-                                <p:inputText value="#{itemPolizaLineas1.catalogoCuentasId.descripcionCuenta}"
-                                             style="width:100%" />
-                            </f:facet>
-                        </p:cellEditor>
+                        <h:outputText value="#{itemPolizaLineas1.catalogoCuentasId.descripcionCuenta}" />
                     </p:column>
 
                     <p:column headerText="Concepto">
@@ -204,6 +196,14 @@
                     <p:column style="width:32px">
                         <p:rowEditor />
                     </p:column>
+                    
+                    <p:column style="width:40px">
+                            <p:commandButton icon="ui-icon-trash"
+                            title="Quitar asiento"
+                            process="@this"
+                            actionListener="#{rnGcPolizaHeaderTblController.quitarAsiento(itemPolizaLineas1)}"
+                            update=":RnGcPolizaHeaderTblCreateForm:polizaLineasEdittable1" />
+                    </p:column>
 
                     <p:columnGroup type="footer">
                         <p:row>
@@ -215,17 +215,9 @@
                             <p:column style="text-align:right"
                                       footerText="$#{rnGcPolizaHeaderTblController.abonos}" />
                             <p:column />
+                            <p:column />
                         </p:row>
                     </p:columnGroup>
-
-                    <f:facet name="footer">
-                        <p:commandButton id="deleteButton1"
-                                         icon="ui-icon-trash"
-                                         value="#{bundle.Delete}"
-                                         actionListener="#{rnGcPolizaHeaderTblController.eliminarLinea}"
-                                         update=":RnGcPolizaHeaderTblCreateForm:msgs1 :RnGcPolizaHeaderTblCreateForm:polizaLineasEdittable1"
-                                         disabled="#{empty rnGcPolizaHeaderTblController.itemsPolizaLineas}" />
-                    </f:facet>
 
                 </p:dataTable>
 
@@ -280,6 +272,7 @@
                                  style="width:100%"
                                  filter="true"
                                  filterMatchMode="contains">
+                    <f:selectItem itemLabel="Seleccione..." itemValue="#{null}" />
                     <f:selectItems value="#{rnGcCatalogoCuentasTblController.obtenerCuentasPorUsuario()}"
                                    var="cuentas"
                                    itemLabel="#{cuentas.numeroCuenta} - #{cuentas.descripcionCuenta}"
@@ -308,7 +301,7 @@
                              process="@form"
                              actionListener="#{rnGcPolizaHeaderTblController.agregarNuevaLinea}"
                              update=":RnGcPolizaHeaderTblCreateForm:polizaLineasEdittable1 :RnGcPolizaHeaderTblCreateForm:msgs1"
-                             oncomplete="PF('dlgNuevoAsiento').hide()" />
+                             oncomplete="if (!args.validationFailed) PF('dlgNuevoAsiento').hide();" />
 
             <p:commandButton value="Cancelar"
                              type="button"
