@@ -1,5 +1,18 @@
 package mx.com.rocketnegocios.util;
 
+import java.io.StringReader;
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import javax.xml.XMLConstants;
+import javax.xml.parsers.DocumentBuilderFactory;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.NodeList;
+import org.xml.sax.InputSource;
+
 /**
  * Reglas de la matriz de errores del complemento de nómina 1.2, revisión E
  * ({@code docs/SAT/nomina-1.2/md/Matriz_Errores_Nomina_v12_RevE.md}), que se aplican al armar el
@@ -8,6 +21,13 @@ package mx.com.rocketnegocios.util;
 public final class ReglasNomina {
 
     /** RFC de persona moral (12) o física (13), según el patrón de {@code tdCFDI.xsd}. */
+    private static final String NS_NOMINA = "http://www.sat.gob.mx/nomina12";
+    /** Percepciones de separación o indemnización (NOM71). */
+    private static final List<String> INDEMNIZACION = Arrays.asList("022", "023", "025");
+    private static final BigDecimal TOPE_SUBSIDIO = new BigDecimal("628.00");
+    private static final BigDecimal FACTOR_SUBSIDIO = new BigDecimal("20.66");
+    private static final BigDecimal TREINTA_Y_UNO = new BigDecimal("31");
+
     private static final java.util.regex.Pattern RFC = java.util.regex.Pattern.compile("[A-ZÑ&]{3,4}[0-9]{6}[A-Z0-9]{3}");
 
     private ReglasNomina() {
@@ -32,5 +52,163 @@ public final class ReglasNomina {
      */
     public static boolean pareceRfc(String texto) {
         return texto != null && RFC.matcher(texto.trim().toUpperCase()).matches();
+    }
+
+    /**
+     * CTR-15.7: revisa el XML del recibo contra las reglas de la matriz rev. E que el XSD no cubre,
+     * para no gastar un timbre en un rechazo seguro. Regresa un mensaje por regla incumplida, que
+     * empieza con el número de regla; lista vacía si cumple. Un XML mal formado regresa lista
+     * vacía: ese error ya lo reporta {@link ValidadorXsd}.
+     */
+    public static List<String> revisar(String xml) {
+        Document doc = leer(xml);
+        if (doc == null) {
+            return Collections.emptyList();
+        }
+        List<String> errores = new ArrayList<>();
+        Element comprobante = doc.getDocumentElement();
+        if (comprobante.hasAttribute("CondicionesDePago")) {
+            errores.add("CondicionesDePago: en el CFDI de nómina este atributo no debe existir (guía de llenado).");
+        }
+        NodeList nominas = doc.getElementsByTagNameNS(NS_NOMINA, "Nomina");
+        for (int i = 0; i < nominas.getLength(); i++) {
+            revisarNomina((Element) nominas.item(i), errores);
+        }
+        return errores;
+    }
+
+    private static void revisarNomina(Element nomina, List<String> errores) {
+        Element emisor = hijo(nomina, "Emisor");
+        Element receptor = hijo(nomina, "Receptor");
+        if (receptor == null) {
+            return;
+        }
+        String tipoNomina = nomina.getAttribute("TipoNomina");
+        String periodicidad = receptor.getAttribute("PeriodicidadPago");
+        if ("O".equals(tipoNomina) && "99".equals(periodicidad)) {
+            errores.add("NOM33: en la nómina ordinaria (O) la periodicidad de pago no puede ser 99.");
+        } else if ("E".equals(tipoNomina) && !"99".equals(periodicidad)) {
+            errores.add("NOM34: en la nómina extraordinaria (E) la periodicidad de pago debe ser 99 (Otra periodicidad).");
+        }
+
+        String contrato = receptor.getAttribute("TipoContrato");
+        String regimen = receptor.getAttribute("TipoRegimen");
+        boolean conRegistro = emisor != null && emisor.hasAttribute("RegistroPatronal");
+        if (llevaRegistroPatronal(contrato)) {
+            if (!conRegistro) {
+                errores.add("NOM42: con TipoContrato " + contrato + " se debe registrar el RegistroPatronal.");
+            } else {
+                List<String> faltan = new ArrayList<>();
+                for (String a : new String[]{"NumSeguridadSocial", "FechaInicioRelLaboral", "Antigüedad", "RiesgoPuesto", "SalarioDiarioIntegrado"}) {
+                    if (!receptor.hasAttribute(a)) {
+                        faltan.add(a);
+                    }
+                }
+                if (!faltan.isEmpty()) {
+                    errores.add("NOM44: con RegistroPatronal deben existir " + String.join(", ", faltan) + ".");
+                }
+            }
+            if (!Arrays.asList("02", "03", "04").contains(regimen)) {
+                errores.add("NOM57: con TipoContrato " + contrato + " el TipoRegimen debe ser 02, 03 o 04 (es " + regimen + ").");
+            }
+        } else if (!contrato.isEmpty()) {
+            if (conRegistro) {
+                errores.add("NOM43: con TipoContrato " + contrato + " no se debe registrar el RegistroPatronal.");
+            }
+            if (regimen.length() != 2 || regimen.compareTo("05") < 0) {
+                errores.add("NOM58: con TipoContrato " + contrato + " el TipoRegimen debe estar entre 05 y 99 (es " + regimen + ").");
+            }
+        }
+
+        revisarCuenta(receptor, errores);
+
+        boolean indemnizacion = false;
+        NodeList percepciones = nomina.getElementsByTagNameNS(NS_NOMINA, "Percepcion");
+        for (int i = 0; i < percepciones.getLength(); i++) {
+            Element p = (Element) percepciones.item(i);
+            String tipo = p.getAttribute("TipoPercepcion");
+            BigDecimal gravado = numero(p.getAttribute("ImporteGravado"));
+            BigDecimal exento = numero(p.getAttribute("ImporteExento"));
+            indemnizacion |= INDEMNIZACION.contains(tipo);
+            if (gravado != null && exento != null && gravado.signum() == 0 && exento.signum() == 0) {
+                errores.add("NOM75/NOM110: la percepción " + tipo + " tiene ImporteGravado e ImporteExento en cero.");
+            }
+            if ("038".equals(tipo) && exento != null && exento.signum() != 0) {
+                errores.add("NOM109: la percepción 038 debe llevar ImporteExento en cero.");
+            }
+        }
+        // Acordado con el contador (docs/SAT/nomina-1.2/README.md): 022, 023 y 025 solo con régimen 13
+        if (indemnizacion && !"13".equals(regimen)) {
+            errores.add("Régimen 13: las percepciones 022, 023 y 025 (separación o indemnización) van con TipoRegimen 13, en su propio recibo.");
+        }
+
+        BigDecimal dias = numero(nomina.getAttribute("NumDiasPagados"));
+        NodeList subsidios = nomina.getElementsByTagNameNS(NS_NOMINA, "SubsidioAlEmpleo");
+        for (int i = 0; i < subsidios.getLength() && dias != null; i++) {
+            BigDecimal causado = numero(((Element) subsidios.item(i)).getAttribute("SubsidioCausado"));
+            if (causado == null) {
+                continue;
+            }
+            if (dias.compareTo(TREINTA_Y_UNO) <= 0) {
+                if (causado.compareTo(TOPE_SUBSIDIO) > 0) {
+                    errores.add("NOM101: el SubsidioCausado (" + causado + ") no puede pasar de 628.00 con 31 días pagados o menos.");
+                }
+            } else if (causado.compareTo(FACTOR_SUBSIDIO.multiply(dias)) > 0) {
+                errores.add("NOM108: el SubsidioCausado (" + causado + ") no puede pasar de 20.66 por día pagado (" + FACTOR_SUBSIDIO.multiply(dias) + ").");
+            }
+        }
+    }
+
+    /** NOM63 y NOM65: una CLABE (18) va sin Banco; tarjeta (16), cuenta (11) o celular (10), con Banco. */
+    private static void revisarCuenta(Element receptor, List<String> errores) {
+        String cuenta = receptor.getAttribute("CuentaBancaria");
+        boolean banco = receptor.hasAttribute("Banco");
+        if (cuenta.length() == 18 && banco) {
+            errores.add("NOM63: con una CLABE (18 dígitos) no se debe registrar el Banco.");
+        } else if ((cuenta.length() == 16 || cuenta.length() == 11 || cuenta.length() == 10) && !banco) {
+            errores.add("NOM65: con una cuenta de " + cuenta.length() + " dígitos se debe registrar el Banco.");
+        }
+    }
+
+    /** Une los errores de {@link #revisar} en un texto de a lo más {@code max} caracteres. */
+    public static String resumen(List<String> errores, int max) {
+        String texto = "El recibo no cumple las reglas del SAT: " + String.join(" | ", errores);
+        return texto.length() <= max ? texto : texto.substring(0, Math.max(0, max - 3)) + "...";
+    }
+
+    /** NOM63: el atributo Banco se emite solo si la cuenta no es una CLABE de 18 dígitos. */
+    public static boolean llevaBanco(String cuentaBancaria) {
+        return cuentaBancaria == null || cuentaBancaria.trim().length() != 18;
+    }
+
+    private static Element hijo(Element padre, String nombre) {
+        NodeList hijos = padre.getElementsByTagNameNS(NS_NOMINA, nombre);
+        return hijos.getLength() == 0 ? null : (Element) hijos.item(0);
+    }
+
+    private static BigDecimal numero(String texto) {
+        try {
+            return texto == null || texto.isEmpty() ? null : new BigDecimal(texto.trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private static Document leer(String xml) {
+        if (xml == null) {
+            return null;
+        }
+        try {
+            DocumentBuilderFactory f = DocumentBuilderFactory.newInstance();
+            f.setNamespaceAware(true);
+            f.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+            f.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+            String limpio = xml.startsWith("\uFEFF") ? xml.substring(1) : xml;
+            javax.xml.parsers.DocumentBuilder builder = f.newDocumentBuilder();
+            builder.setErrorHandler(null);
+            return builder.parse(new InputSource(new StringReader(limpio)));
+        } catch (Exception e) {
+            return null;
+        }
     }
 }

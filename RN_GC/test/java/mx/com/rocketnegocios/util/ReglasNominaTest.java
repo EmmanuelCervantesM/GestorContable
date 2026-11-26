@@ -47,4 +47,11 @@ public class ReglasNominaTest {
         assertFalse(ReglasNomina.pareceRfc(null));
         assertFalse(ReglasNomina.pareceRfc(""));
     }
+
+    @Test
+    public void conClabeNoVaElBanco() {
+        assertFalse(ReglasNomina.llevaBanco("002180700000000001"));
+        assertTrue(ReglasNomina.llevaBanco("4152313800000000"));
+        assertTrue(ReglasNomina.llevaBanco(null));
+    }
 }

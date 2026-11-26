@@ -1671,11 +1671,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             certificado1.setValue("");
             rootElement.setAttributeNode(certificado1);
 
-            if (cfdisId.getCondicionPago() != null && !cfdisId.getCondicionPago().isEmpty()) {
-                Attr condicionPago = doc.createAttribute("CondicionesDePago");
-                condicionPago.setValue(cfdisId.getCondicionPago());
-                rootElement.setAttributeNode(condicionPago);
-            }
+            // CondicionesDePago no debe existir en el CFDI de nómina (guía de llenado)
 
             Attr subTotal = doc.createAttribute("SubTotal");
             //subTotal.setValue(String.valueOf(solicitudTrabajador.getTotalPercepciones().doubleValue()));
@@ -1852,7 +1848,9 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             Element receptorNom = doc.createElement("nomina12:Receptor");
             pagos.appendChild(receptorNom);
 
-            if (solicitudTrabajador.getTrabajadorId().getBanco() != null) {
+            // NOM63: con CLABE (18 dígitos) no va el Banco
+            if (solicitudTrabajador.getTrabajadorId().getBanco() != null
+                    && ReglasNomina.llevaBanco(solicitudTrabajador.getTrabajadorId().getCuentaBancaria())) {
                 Attr banco = doc.createAttribute("Banco");
                 banco.setValue(solicitudTrabajador.getTrabajadorId().getBanco());
                 receptorNom.setAttributeNode(banco);
@@ -2256,6 +2254,13 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             if (!erroresXsd.isEmpty()) {
                 errorXsd = ValidadorXsd.resumen(erroresXsd, 1000);
                 cfdisId.setRespuestaTimbrado(ValidadorXsd.resumen(erroresXsd, 250));
+                return false;
+            }
+            // CTR-15.7: reglas de la matriz de nómina rev. E que el XSD no revisa (mismo campo de error).
+            List<String> erroresMatriz = ReglasNomina.revisar(xml);
+            if (!erroresMatriz.isEmpty()) {
+                errorXsd = ReglasNomina.resumen(erroresMatriz, 1000);
+                cfdisId.setRespuestaTimbrado(ReglasNomina.resumen(erroresMatriz, 250));
                 return false;
             }
 
