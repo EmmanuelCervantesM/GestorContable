@@ -112,6 +112,7 @@ import mx.com.rocketnegocios.entities.RnGcTimbresTbl;
 import mx.com.rocketnegocios.entities.RnGcTrabajadoresTbl;
 import mx.com.rocketnegocios.entities.RnGcUsuariosTbl;
 import mx.com.rocketnegocios.util.TimbradoUtil;
+import mx.com.rocketnegocios.util.ValidadorXsd;
 import mx.com.rocketnegocios.util.UsuarioFirmado;
 import net.sf.jasperreports.engine.JREmptyDataSource;
 import net.sf.jasperreports.engine.JRException;
@@ -236,6 +237,8 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
     private boolean modoPrueba = false; // cambiar a false cuando quieras timbrado real
     /** R1: el último timbrado salió bien, pero no se pudo generar su PDF. */
     private boolean pdfPendiente = false;
+    /** A1: errores de esquema del último XML que no se mandó al PAC; null si no hubo. */
+    private String errorXsd = null;
 
     public class ArchivoZipDTO {
 
@@ -1149,6 +1152,8 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             //  if (timbre != null && !timbre.isEmpty()) {
             Integer folio1 = 0;
             for (RnGcNomSolicitudTrabajadorTbl soliTrabajador : revision.getATimbrar()) {
+              // A1: el error de esquema es de este trabajador; crearXML puede fallar antes de timbra.
+              errorXsd = null;
               try {
                 if (cfdisId2.getSerie() != null) {
                     cfdisId.setSerie(cfdisId2.getSerie());
@@ -1211,7 +1216,8 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                     timbre.get(0).setTimbresUsados(timbre.get(0).getTimbresUsados() + 1);
                     timbresFacade.edit(timbre.get(0));
                     inicializarDatos();
-                    errores.add(nombreTrabajador(soliTrabajador) + ": ocurrió un error durante el timbrado");
+                    errores.add(nombreTrabajador(soliTrabajador) + ": "
+                            + (errorXsd != null ? errorXsd : "ocurrió un error durante el timbrado"));
                 }
               } catch (Exception e) {
                 e.printStackTrace();
@@ -2224,6 +2230,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
         }
         boolean valorTimbra = false;
         pdfPendiente = false;
+        errorXsd = null;
         try {
             System.out.println("PARTE 1");
             FileInputStream fis = new FileInputStream(new java.io.File(nombre));
@@ -2238,6 +2245,13 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             baos.close();
             String xml = new String(bytes, "UTF-8");
             System.out.println("PARTE 2");
+            // A1: si el XML no cumple los XSD del SAT, no se manda al PAC ni se gasta un timbre.
+            List<String> erroresXsd = ValidadorXsd.revisar(xml);
+            if (!erroresXsd.isEmpty()) {
+                errorXsd = ValidadorXsd.resumen(erroresXsd, 1000);
+                cfdisId.setRespuestaTimbrado(ValidadorXsd.resumen(erroresXsd, 250));
+                return false;
+            }
 
             // TEMP-QA CTR-15.3: PAC de pruebas; volver a Produccion antes de commitear
             //Sefactura sf = new Sefactura("https://www.sefactura.com.mx", "AFC060520V16", "AFC060520V16"); //Produccion

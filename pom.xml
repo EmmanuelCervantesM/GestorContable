@@ -338,6 +338,13 @@
              web      -> warSourceDirectory
              To adopt Maven standard layout later, see instructions below. -->
         <sourceDirectory>RN_GC/src/java</sourceDirectory>
+        <!-- Pruebas (TestNG): código y archivos de prueba en RN_GC/test -->
+        <testSourceDirectory>RN_GC/test/java</testSourceDirectory>
+        <testResources>
+            <testResource>
+                <directory>RN_GC/test/resources</directory>
+            </testResource>
+        </testResources>
 
         <resources>
             <!-- Bundle handling: copy Bundle*.properties from src/java root -->
@@ -345,6 +352,8 @@
                 <directory>RN_GC/src/java</directory>
                 <includes>
                     <include>**/*.properties</include>
+                    <!-- A1: XSD del SAT para validar el XML antes del PAC (util/xsd) -->
+                    <include>**/*.xsd</include>
                 </includes>
             </resource>
             <!-- persistence.xml is in RN_GC/src/conf — map to META-INF -->
@@ -397,6 +406,23 @@
                         </configuration>
                     </execution>
                 </executions>
+            </plugin>
+
+            <!-- ======================================================== -->
+            <!-- Pruebas: TestNG con su proveedor fijo (si no, surefire     -->
+            <!-- elige JUnit Platform y corre 0 pruebas)                    -->
+            <!-- ======================================================== -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.5.4</version>
+                <dependencies>
+                    <dependency>
+                        <groupId>org.apache.maven.surefire</groupId>
+                        <artifactId>surefire-testng</artifactId>
+                        <version>3.5.4</version>
+                    </dependency>
+                </dependencies>
             </plugin>
 
             <!-- ======================================================== -->

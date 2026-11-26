@@ -80,6 +80,7 @@ import javax.xml.transform.Source;
 import mx.com.rocketnegocios.beans.RnGcArchivosTblFacade;
 import mx.com.rocketnegocios.beans.ServicioCorreo;
 import mx.com.rocketnegocios.util.TimbradoUtil;
+import mx.com.rocketnegocios.util.ValidadorXsd;
 import mx.com.rocketnegocios.beans.RnGcCertificadosTblFacade;
 import mx.com.rocketnegocios.entities.RnGcArchivosTbl;
 import mx.com.rocketnegocios.entities.RnGcCertificadosTbl;
@@ -2715,6 +2716,13 @@ public class FacturarController implements Serializable {
             bytes = baos.toByteArray();
             baos.close();
             String xml = new String(bytes, "UTF-8");
+            // A1: si el XML no cumple los XSD del SAT, no se manda al PAC ni se gasta un timbre.
+            List<String> erroresXsd = ValidadorXsd.revisar(xml);
+            if (!erroresXsd.isEmpty()) {
+                JsfUtil.addErrorMessage(ValidadorXsd.resumen(erroresXsd, 1000));
+                cfdisId.setRespuestaTimbrado(ValidadorXsd.resumen(erroresXsd, 250));
+                return false;
+            }
             //Sefactura sf = new Sefactura("http://pruebas.sefactura.com.mx:3014", "VICA840114RZ41", "VICA840114RZ41"); //Desarrollo
             //Sefactura sf = new Sefactura("http://www.jonima.com.mx:3014", "VICA840114RZ41", "VICA840114RZ41"); //Desarrollo Emmanuel
             Sefactura sf = mx.com.rocketnegocios.util.ConfigPac.cliente(); // antes: https://www.sefactura.com.mx //Produccion (ver ConfigPac)
