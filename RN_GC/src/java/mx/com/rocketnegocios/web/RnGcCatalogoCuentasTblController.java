@@ -477,9 +477,15 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
                 return;
             }
 
-            // SÍ hay periodo activo: preparas el selected
+            // SÍ hay periodo activo preparas el selected
             selected = new RnGcCatalogoCuentasTbl();
             initializeEmbeddableKey();
+
+            //saldos en cero se registran despues con una poliza de apertura 
+            selected.setSaldoInicial(BigDecimal.ZERO);
+            selected.setSaldoActual(BigDecimal.ZERO);
+            //liga la cuenta al periodo activo, igual que la carga masiva 
+            selected.setIdPeriodo(p.getPeriodoId());
 
             // Usas el periodoActivoInicio si ya lo traes calculado en @PostConstruct
             if (periodoActivoInicio != null) {
@@ -722,9 +728,41 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
             }
         }
     }
-   
+    // Casilla DIOT: si se quita, se borra el RFC
+    public void addMessage() {
+        if (selected == null) {
+            return;
+        }
+        if ("true".equalsIgnoreCase(selected.getAdicional1())) {
+            JsfUtil.addWarningMessage("Con DIOT marcado, el RFC es obligatorio.");
+        } else {
+            selected.setRfc(null);
+        }
+    }
+
+    // Campo RFC: lo pasa a mayúsculas y revisa el formato
+    public void validarRFC() {
+        if (selected == null || selected.getRfc() == null) {
+            return;
+        }
+        String rfc = selected.getRfc().trim().toUpperCase();
+        selected.setRfc(rfc.isEmpty() ? null : rfc);
+        if (!rfc.isEmpty() && !esRfcValido(rfc)) {
+            JsfUtil.addErrorMessage("El RFC " + rfc + " no tiene un formato válido.");
+        }
+    }
     
     public void ingresarTipos(){
+        if (selected == null) {
+            return;
+        }
+        if (selected.getCodigoAgrupadorSatId() == null
+                || selected.getCodigoAgrupadorSatId().getCodigoAgrupador() == null) {
+            selected.setTipo(null);
+            selected.setSubtipo(null);
+            selected.setNaturaleza(null);
+            return;
+        }
         String codigo = selected.getCodigoAgrupadorSatId().getCodigoAgrupador();
         System.out.print(codigo);
         int cod;

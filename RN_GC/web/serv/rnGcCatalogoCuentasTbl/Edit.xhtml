@@ -24,7 +24,7 @@
                         <p:outputLabel value="#{bundle.CreateRnGcCatalogoCuentasTblLabel_codigoAgrupadorSatId} *" for="codigoAgrupadorSatId" />
                         <p:selectOneMenu id="codigoAgrupadorSatId" value="#{rnGcCatalogoCuentasTblController.selected.codigoAgrupadorSatId}" 
                                          filter="true" filterMatchMode="contains" style="width:350px" panelStyle="width:350px">
-                            <f:selectItem itemLabel="Seleccionar..."/>
+                            <f:selectItem itemLabel="Seleccionar..." itemValue="#{null}" noSelectionOption="true"/>
                             <f:selectItems value="#{rnGcCodigoAgrupadorSatTblController.itemsAvailableSelectOne}"
                                            var="codigoAgrupadorSatIdItem"
                                            itemLabel="#{codigoAgrupadorSatIdItem.codigoAgrupador}  -  #{codigoAgrupadorSatIdItem.nombreCuenta}"
@@ -37,7 +37,7 @@
                         <p:inputText id="subTipo" value="#{rnGcCatalogoCuentasTblController.selected.subtipo}" title="Subtipo" style="width:350px"/>
                         <p:outputLabel value="#{bundle.CreateRnGcCatalogoCuentasTblLabel_naturaleza} *" for="naturaleza" />
                         <p:selectOneMenu id="naturaleza" value="#{rnGcCatalogoCuentasTblController.selected.naturaleza}" style="width:350px">
-                            <f:selectItem itemLabel="Seleccionar..."/>
+                            <f:selectItem itemLabel="Seleccionar..." itemValue="#{null}" noSelectionOption="true"/>
                             <f:selectItem itemLabel="Deudora" itemValue="D" />
                             <f:selectItem itemLabel="Acreedora" itemValue="A" />
                         </p:selectOneMenu>
@@ -47,7 +47,7 @@
                             <f:selectItems value="#{rnGcMonedasTblController.itemsAvailableSelectOne}"
                                            var="monedaItem"
                                            itemLabel="#{monedaItem.CMoneda} - #{monedaItem.descripcion}"
-                                           itemValue="#{monedaItem}"/>
+                                           itemValue="#{monedaItem.id}"/>
                         </p:selectOneMenu>
                         <p:outputLabel value="DIOT" for="diot" />
                         <p:selectBooleanCheckbox value="#{rnGcCatalogoCuentasTblController.selected.adicional1}" itemLabel="Seleccionar" id="diot">
@@ -58,7 +58,7 @@
                             <p:ajax event="blur" update="rfc, msg" listener="#{rnGcCatalogoCuentasTblController.validarRFC()}"/>
                         </p:inputText>
                         <p:outputLabel value="#{bundle.CreateRnGcCatalogoCuentasTblLabel_inicioVigencia}" for="inicioVigencia" />
-                        <p:calendar id="inicioVigencia"  locale="mx" pattern="MM/yyyy" value="#{rnGcCatalogoCuentasTblController.selected.inicioVigencia}" title="#{bundle.EditRnGcCatalogoCuentasTblTitle_inicioVigencia}" showOn="button" style="width:350px"/>
+                        <p:calendar id="inicioVigencia"  locale="mx" pattern="dd/MM/yyyy" value="#{rnGcCatalogoCuentasTblController.selected.inicioVigencia}" title="#{bundle.EditRnGcCatalogoCuentasTblTitle_inicioVigencia}" showOn="button" style="width:350px"/>
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcCatalogoCuentasTblController.update}" value="#{bundle.Save}" update="display,:RnGcCatalogoCuentasTblListForm:datalist,:growl"/>
                     <p:commandButton value="#{bundle.Cancel}" onclick="RnGcCatalogoCuentasTblEditDialog.hide()"/>

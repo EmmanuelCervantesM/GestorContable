@@ -27,7 +27,7 @@
                         <p:outputLabel value="#{bundle.CreateRnGcCatalogoCuentasTblLabel_codigoAgrupadorSatId} *" for="codigoAgrupadorSatId" />
                         <p:selectOneMenu id="codigoAgrupadorSatId" value="#{rnGcCatalogoCuentasTblController.selected.codigoAgrupadorSatId}" 
                                          filter="true" filterMatchMode="contains" style="width:350px" panelStyle="width:350px">
-                            <f:selectItem itemLabel="Seleccionar..."/>
+                            <f:selectItem itemLabel="Seleccionar..." itemValue="#{null}" noSelectionOption="true"/>
                             <f:selectItems value="#{rnGcCodigoAgrupadorSatTblController.itemsAvailableSelectOne}"
                                            var="codigoAgrupadorSatIdItem"
                                            itemLabel="#{codigoAgrupadorSatIdItem.codigoAgrupador}  -  #{codigoAgrupadorSatIdItem.nombreCuenta}"
@@ -40,7 +40,7 @@
                         <p:inputText id="subTipo" value="#{rnGcCatalogoCuentasTblController.selected.subtipo}" title="Subtipo" style="width:350px"/>
                         <p:outputLabel value="#{bundle.CreateRnGcCatalogoCuentasTblLabel_naturaleza} *" for="naturaleza" />
                         <p:selectOneMenu id="naturaleza" value="#{rnGcCatalogoCuentasTblController.selected.naturaleza}" style="width:350px">
-                            <f:selectItem itemLabel="Seleccionar..."/>
+                            <f:selectItem itemLabel="Seleccionar..." itemValue="#{null}" noSelectionOption="true"/>
                             <f:selectItem itemLabel="Deudora" itemValue="D" />
                             <f:selectItem itemLabel="Acreedora" itemValue="A" />
                         </p:selectOneMenu>
