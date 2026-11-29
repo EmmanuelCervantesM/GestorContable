@@ -321,7 +321,8 @@
                                 <p:commandButton icon="ui-icon-mail-closed" title="Reenviar archivo XML, PDF" disabled="#{rnGcNomSolicitudTrabajadorTblController.estatusCfdi(item) == 'No Timbrado'}" actionListener="#{rnGcNomSolicitudTrabajadorTblController.enviarCorreo(item)}" ajax="false"/>
                             </p:column>
                             <p:column style="width:26px;text-align:center">
-                                <p:commandButton icon="ui-icon-cancel" title="Cancelar timbre" disabled="#{rnGcNomSolicitudTrabajadorTblController.estatusCfdi(item) != 'Timbrado de forma correcta'}" actionListener="#{rnGcNomSolicitudTrabajadorTblController.cancelarTimbre(item)}" ajax="false"/>
+                                <p:commandButton icon="ui-icon-cancel" title="Cancelar timbre" disabled="#{rnGcNomSolicitudTrabajadorTblController.estatusCfdi(item) != 'Timbrado de forma correcta'}" actionListener="#{rnGcNomSolicitudTrabajadorTblController.prepararCancelacion(item)}"
+                                                 process="@this" update=":CancelarTimbreNominaForm" oncomplete="PF('CancelarTimbreNominaDialog').show()"/>
                             </p:column>
                             <p:column style="width:26px;text-align:center">
                                 <p:commandButton icon="ui-icon-pencil" title="Editar Percepciones y Deducciones" 
@@ -539,6 +540,36 @@
                                      oncomplete="PF('dialogDuplicarNomina').hide();"
                                      style="margin-left:10px" />
 
+                </h:form>
+            </p:dialog>
+
+            <!-- R16: cancelación de un recibo con motivo del SAT (01 con el UUID que lo sustituye, 02 o 03) -->
+            <p:dialog id="CancelarTimbreNominaDlg" widgetVar="CancelarTimbreNominaDialog" modal="true" resizable="false"
+                      appendTo="@(body)" header="Cancelar recibo de nómina" width="560">
+                <h:form id="CancelarTimbreNominaForm">
+                    <h:panelGrid columns="2" cellpadding="5">
+                        <h:outputLabel for="motivoCancelacion" value="Motivo:"/>
+                        <p:selectOneMenu id="motivoCancelacion" value="#{rnGcNomSolicitudTrabajadorTblController.motivoCancelacion}">
+                            <f:selectItem itemLabel="Seleccione" itemValue="" noSelectionOption="true"/>
+                            <f:selectItem itemLabel="01 - Comprobante emitido con errores con relación" itemValue="01"/>
+                            <f:selectItem itemLabel="02 - Comprobante emitido con errores sin relación" itemValue="02"/>
+                            <f:selectItem itemLabel="03 - No se llevó a cabo la operación" itemValue="03"/>
+                            <p:ajax update="folioSustitucionPanel"/>
+                        </p:selectOneMenu>
+                    </h:panelGrid>
+                    <h:panelGroup id="folioSustitucionPanel" layout="block">
+                        <h:panelGrid columns="2" cellpadding="5" rendered="#{rnGcNomSolicitudTrabajadorTblController.motivoCancelacion == '01'}">
+                            <h:outputLabel for="folioSustitucion" value="UUID del recibo que lo sustituye:"/>
+                            <p:inputText id="folioSustitucion" value="#{rnGcNomSolicitudTrabajadorTblController.folioSustitucion}" size="40"/>
+                        </h:panelGrid>
+                        <p style="font-size:smaller">Con 01, timbre primero el recibo nuevo relacionado (TipoRelacion 04) con el que se cancela.</p>
+                    </h:panelGroup>
+                    <p:commandButton value="Cancelar recibo" icon="ui-icon-cancel" style="margin-top:10px"
+                                     actionListener="#{rnGcNomSolicitudTrabajadorTblController.cancelarTimbre()}"
+                                     update=":growl :RnGcSolicitudTrabajadorTblListForm:datalist"
+                                     oncomplete="if (!args.validationFailed) PF('CancelarTimbreNominaDialog').hide()"/>
+                    <p:commandButton value="Cerrar" type="button" icon="ui-icon-close" style="margin-top:10px"
+                                     onclick="PF('CancelarTimbreNominaDialog').hide()"/>
                 </h:form>
             </p:dialog>
 

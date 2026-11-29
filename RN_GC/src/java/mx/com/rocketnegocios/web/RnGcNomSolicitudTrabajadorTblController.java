@@ -111,6 +111,7 @@ import mx.com.rocketnegocios.entities.RnGcNomTrabajadorCfdisTbl;
 import mx.com.rocketnegocios.entities.RnGcTimbresTbl;
 import mx.com.rocketnegocios.entities.RnGcTrabajadoresTbl;
 import mx.com.rocketnegocios.entities.RnGcUsuariosTbl;
+import mx.com.rocketnegocios.util.CancelacionCfdi;
 import mx.com.rocketnegocios.util.TimbradoUtil;
 import mx.com.rocketnegocios.util.ReglasNomina;
 import mx.com.rocketnegocios.util.ValidadorXsd;
@@ -174,6 +175,9 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
 
     @EJB
     private RnGcArchivosTblFacade archivoFacade;
+
+    @EJB
+    private mx.com.rocketnegocios.beans.RnGcAcusesCancelacionTblFacade acuseCancelacionFacade;
 
     @EJB
     private RnGcImagenesTblFacade imagenesFacade;
@@ -240,6 +244,10 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
     private boolean pdfPendiente = false;
     /** A1: errores de esquema del último XML que no se mandó al PAC; null si no hubo. */
     private String errorXsd = null;
+    /** Recibo que se va a cancelar, con el motivo y el UUID que lo sustituye (solo con 01). */
+    private RnGcNomSolicitudTrabajadorTbl solicitudCancelar;
+    private String motivoCancelacion;
+    private String folioSustitucion;
 
     public class ArchivoZipDTO {
 
@@ -3260,53 +3268,108 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
         }
     }
 
-    public void cancelarTimbre(RnGcNomSolicitudTrabajadorTbl solicitudTrabajador) {
-        System.out.println("Validacion: " + (solicitudTrabajador != null) + " | " + (cfdisId2.getCertificados_Id() != null)
-                + " | " + cfdisId2.getClaveRegimenFiscal() + " | " + (cfdisId2.getLugarExpedicion() > 0));
-        if (solicitudTrabajador != null && cfdisId2.getCertificados_Id() != null
-                && cfdisId2.getClaveRegimenFiscal() != null && cfdisId2.getLugarExpedicion() > 0) {
-            RnGcUsuariosTbl usuarioId = usuarioFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario());
-            List<RnGcTimbresTbl> timbresId = timbresFacade.obtenerTimbre("Proveedor", usuarioId);
-            if (timbresId != null && !timbresId.isEmpty()) {
-                RnGcNomTrabajadorCfdisTbl trabajadorCFDI = new RnGcNomTrabajadorCfdisTbl();
-                trabajadorCFDI = trabajadorCfdiFacade.obtenerXSoliTrabajdor(solicitudTrabajador);
-                RnGcCertificadosTbl certificado = new RnGcCertificadosTbl();
-                certificado = cfdisId2.getCertificados_Id();
-                RnGcCfdisTbl cfdiCancela = new RnGcCfdisTbl();
-                cfdiCancela = trabajadorCFDI.getCfdiId();
-                try {
-                    File cert = new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Archivos/certificado.cer"));
-                    FileUtils.writeByteArrayToFile(cert, certificado.getCertificadoSelloDigital());
-                    System.out.println("cert: " + cert.getPath());
+    /** Abre el diálogo de cancelación para el recibo elegido. */
+    public void prepararCancelacion(RnGcNomSolicitudTrabajadorTbl solicitudTrabajador) {
+        solicitudCancelar = solicitudTrabajador;
+        motivoCancelacion = null;
+        folioSustitucion = null;
+    }
 
-                    File key = new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Archivos/llavePrivada.key"));
-                    FileUtils.writeByteArrayToFile(key, certificado.getLlavePrivada());
-                    System.out.println("key: " + key.getPath());
-
-                    //Sefactura sf = new Sefactura("http://www.jonima.com.mx:3014", "VICA840114RZ4", "VICA840114RZ4");
-                    Sefactura sf = mx.com.rocketnegocios.util.ConfigPac.cliente(); // antes: https://www.sefactura.com.mx //Produccion (ver ConfigPac)
-                    String respuesta = sf.cancela(trabajadorCFDI.getCfdiId().getUuid(), key.getPath(), cert.getPath(), certificado.getContraseniaLlavePrivada());
-                    cfdiCancela.setRespuestaTimbrado(respuesta);
-                    cfdiCancela.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
-                    cfdiCancela.setUltimaFechaActualizacion(new Date());
-                    cfdisFacade.edit(cfdiCancela);
-                    seleccionados = new ArrayList<>();
-                    System.out.println("Respuesta Cancelacion: " + respuesta);
-                    timbresId.get(0).setTimbresRestantes(timbresId.get(0).getTimbresRestantes() - 1);
-                    timbresId.get(0).setTimbresUsados(timbresId.get(0).getTimbresUsados() + 1);
-                    timbresFacade.edit(timbresId.get(0));
-                    JsfUtil.addSuccessMessage("Se realizo la cancelación de manera correcta");
-                } catch (Exception ex) {
-                    System.out.println("Error durante la cancelacion del timbre: " + ex.getLocalizedMessage());
-                }
-            } else {
-                JsfUtil.addErrorMessage("Se han terminado los timbres que tenias asignados");
-            }
-        } else {
-            System.out.println("No se realizo el timbrado. No se escogio algun dato");
+    /**
+     * Cancela el recibo elegido con cancelacion40 y el motivo del diálogo. Solo
+     * con la respuesta del PAC se marca cancelado, se descuenta el timbre (201)
+     * y se guarda el acuse; si no, el CFDI queda como estaba.
+     */
+    public void cancelarTimbre() {
+        RnGcNomSolicitudTrabajadorTbl solicitudTrabajador = solicitudCancelar;
+        if (solicitudTrabajador == null || cfdisId2.getCertificados_Id() == null
+                || cfdisId2.getClaveRegimenFiscal() == null || cfdisId2.getLugarExpedicion() <= 0) {
             JsfUtil.addErrorMessage("Se esperan los siguientes datos: Clave Regimen Fiscal, Certificado, Lugar Expedicion");
+            return;
         }
+        RnGcNomTrabajadorCfdisTbl trabajadorCFDI = trabajadorCfdiFacade.obtenerXSoliTrabajdor(solicitudTrabajador);
+        RnGcCfdisTbl cfdiCancela = trabajadorCFDI == null ? null : trabajadorCFDI.getCfdiId();
+        if (cfdiCancela == null || cfdiCancela.getUuid() == null) {
+            JsfUtil.addErrorMessage("El recibo no tiene un CFDI timbrado para cancelar.");
+            return;
+        }
+        String error = CancelacionCfdi.validarMotivo(motivoCancelacion, folioSustitucion, cfdiCancela.getUuid());
+        if (error != null) {
+            JsfUtil.addErrorMessage(error);
+            return;
+        }
+        RnGcUsuariosTbl usuarioId = usuarioFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario());
+        List<RnGcTimbresTbl> timbresId = timbresFacade.obtenerTimbre("Proveedor", usuarioId);
+        if (timbresId == null || timbresId.isEmpty()) {
+            JsfUtil.addErrorMessage("Se han terminado los timbres que tenias asignados");
+            return;
+        }
+        RnGcCertificadosTbl certificado = cfdisId2.getCertificados_Id();
+        String folio = CancelacionCfdi.folioParaEnviar(motivoCancelacion, folioSustitucion);
+        String rfcEmisor = cfdiCancela.getRfcEmisor() != null ? cfdiCancela.getRfcEmisor() : usuarioId.getRfc();
+        String rfcReceptor = cfdiCancela.getRfcReceptor() != null ? cfdiCancela.getRfcReceptor()
+                : solicitudTrabajador.getTrabajadorId().getRfc();
+        double total = cfdiCancela.getImporte() != null ? cfdiCancela.getImporte()
+                : solicitudTrabajador.getImporteNeto().doubleValue();
+        String respuesta;
+        try {
+            Sefactura sf = mx.com.rocketnegocios.util.ConfigPac.cliente();
+            respuesta = sf.cancelacion40(cfdiCancela.getUuid(), motivoCancelacion, folio,
+                    certificado.getLlavePrivada(), certificado.getCertificadoSelloDigital(),
+                    certificado.getContraseniaLlavePrivada(), rfcEmisor, rfcReceptor, total);
+        } catch (Exception ex) {
+            System.out.println("Error durante la cancelacion del timbre: " + ex.getLocalizedMessage());
+            JsfUtil.addErrorMessage("No se pudo cancelar el recibo: " + ex.getLocalizedMessage());
+            return;
+        }
+        System.out.println("Respuesta Cancelacion: " + respuesta);
+        CancelacionCfdi.Resultado resultado = CancelacionCfdi.interpretar(respuesta);
+        if (!resultado.isCancelado()) {
+            JsfUtil.addErrorMessage(resultado.getMensaje());
+            return;
+        }
+        cfdiCancela.setRespuestaTimbrado(CancelacionCfdi.RESPUESTA_CANCELADO);
+        cfdiCancela.setEstatus("Cancelado");
+        cfdiCancela.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
+        cfdiCancela.setUltimaFechaActualizacion(new Date());
+        cfdisFacade.edit(cfdiCancela);
+        if (resultado.isDescontarTimbre()) {
+            timbresId.get(0).setTimbresRestantes(timbresId.get(0).getTimbresRestantes() - 1);
+            timbresId.get(0).setTimbresUsados(timbresId.get(0).getTimbresUsados() + 1);
+            timbresFacade.edit(timbresId.get(0));
+        }
+        seleccionados = new ArrayList<>();
+        solicitudCancelar = null;
+        JsfUtil.addSuccessMessage(resultado.getMensaje());
+        if (resultado.getAcuseXml() != null) {
+            try {
+                acuseCancelacionFacade.guardar(cfdiCancela, motivoCancelacion, folio, resultado.getCodigo(),
+                        resultado.getAcuseXml(), usuarioFirmado.obtenerIdUsuario());
+            } catch (Exception ex) {
+                System.out.println("No se guardo el acuse de cancelacion de " + cfdiCancela.getUuid() + ": " + ex);
+                JsfUtil.addErrorMessage("El recibo se canceló, pero no se guardó el acuse del SAT.");
+            }
+        }
+    }
 
+    public RnGcNomSolicitudTrabajadorTbl getSolicitudCancelar() {
+        return solicitudCancelar;
+    }
+
+    public String getMotivoCancelacion() {
+        return motivoCancelacion;
+    }
+
+    public void setMotivoCancelacion(String motivoCancelacion) {
+        this.motivoCancelacion = motivoCancelacion;
+    }
+
+    public String getFolioSustitucion() {
+        return folioSustitucion;
+    }
+
+    public void setFolioSustitucion(String folioSustitucion) {
+        this.folioSustitucion = folioSustitucion;
     }
 
 }
