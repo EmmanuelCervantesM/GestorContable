@@ -1,6 +1,7 @@
 package mx.com.rocketnegocios.util;
 
 import java.util.regex.Pattern;
+import mx.com.rocketnegocios.entities.RnGcTimbresTbl;
 
 /**
  * Reglas comunes para saber si el PAC ya timbró un CFDI (R1 y R6 de
@@ -21,5 +22,20 @@ public final class TimbradoUtil {
      */
     public static boolean esUuid(String uuid) {
         return uuid != null && UUID.matcher(uuid.trim()).matches();
+    }
+
+    /**
+     * R15: descuenta un timbre (un restante menos, un usado más) solo si el PAC timbró. Si el XML
+     * no pasó el XSD, las reglas de nómina o el PAC lo rechazó, no se gastó ningún timbre.
+     *
+     * @return {@code true} si se descontó; el llamador guarda el registro solo en ese caso.
+     */
+    public static boolean descontarSiTimbro(RnGcTimbresTbl timbres, boolean timbro) {
+        if (!timbro || timbres == null) {
+            return false;
+        }
+        timbres.setTimbresRestantes(timbres.getTimbresRestantes() - 1);
+        timbres.setTimbresUsados(timbres.getTimbresUsados() + 1);
+        return true;
     }
 }

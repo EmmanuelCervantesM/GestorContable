@@ -1180,9 +1180,11 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                 System.out.println("=== CONDICION CFDI ====");
                 if (crearXML(soliTrabajador)) {
                     System.out.println("Timbrado Correctamente");
-                    timbre.get(0).setTimbresRestantes(timbre.get(0).getTimbresTotal());
-                    timbre.get(0).setTimbresUsados(timbre.get(0).getTimbresUsados() + 1);
-                    timbresFacade.edit(timbre.get(0));
+                    // R15: un timbre menos por recibo timbrado.
+                    RnGcTimbresTbl timbreCuenta = timbre != null && !timbre.isEmpty() ? timbre.get(0) : null;
+                    if (TimbradoUtil.descontarSiTimbro(timbreCuenta, true)) {
+                        timbresFacade.edit(timbreCuenta);
+                    }
                     if (cfdisId.getFolio() != null && cfdisId.getSerie() != null) {
                         RnGcFolioserieTbl folioSerieLocal = new RnGcFolioserieTbl();
                         folioSerieLocal = obtenerFolioPorUsuarioSerie(cfdisId.getSerie()).get(0);
@@ -1221,9 +1223,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                     inicializarDatos();
                     timbrados++;
                 } else {
-                    timbre.get(0).setTimbresRestantes(timbre.get(0).getTimbresTotal());
-                    timbre.get(0).setTimbresUsados(timbre.get(0).getTimbresUsados() + 1);
-                    timbresFacade.edit(timbre.get(0));
+                    // R15: no timbró (XSD, reglas de nómina o rechazo del PAC): no se gasta timbre.
                     inicializarDatos();
                     errores.add(nombreTrabajador(soliTrabajador) + ": "
                             + (errorXsd != null ? errorXsd : "ocurrió un error durante el timbrado"));
@@ -2284,7 +2284,6 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             RespuestaTimbrado rt = sf.timbrado(xml);
             System.out.println("xmlTimbrado: " + rt.getXml());
             System.out.println("PARTE 22");
-            System.out.println("resultadoEmma2: " + rt.getResultado() + " || " + rt.getResultado().length());
             System.out.println("resultado: " + rt.getResultado());
             if (rt.getResultado() != null && rt.getResultado().length() > 0) {
                 System.out.println("Error al generar timbrado: " + rt.getResultado());
@@ -3333,9 +3332,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
         cfdiCancela.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
         cfdiCancela.setUltimaFechaActualizacion(new Date());
         cfdisFacade.edit(cfdiCancela);
-        if (resultado.isDescontarTimbre()) {
-            timbresId.get(0).setTimbresRestantes(timbresId.get(0).getTimbresRestantes() - 1);
-            timbresId.get(0).setTimbresUsados(timbresId.get(0).getTimbresUsados() + 1);
+        if (TimbradoUtil.descontarSiTimbro(timbresId.get(0), resultado.isDescontarTimbre())) {
             timbresFacade.edit(timbresId.get(0));
         }
         seleccionados = new ArrayList<>();
