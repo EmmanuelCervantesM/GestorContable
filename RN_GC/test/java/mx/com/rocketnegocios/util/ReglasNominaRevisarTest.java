@@ -51,6 +51,33 @@ public class ReglasNominaRevisarTest {
                 .replace("</nomina12:Percepciones>", "<nomina12:SeparacionIndemnizacion TotalPagado=\"100.00\" NumAñosServicio=\"1\" UltimoSueldoMensOrd=\"1000.00\" IngresoAcumulable=\"0.00\" IngresoNoAcumulable=\"100.00\"/></nomina12:Percepciones>");
     }
 
+    /** Percepción con un nodo hijo (HorasExtra o AccionesOTitulos). */
+    private static String percepcionCon(String tipo, String hijo) {
+        return "<nomina12:Percepcion TipoPercepcion=\"" + tipo + "\" Clave=\"" + tipo + "\" Concepto=\"X\" ImporteGravado=\"100.00\" ImporteExento=\"0.00\">"
+                + hijo + "</nomina12:Percepcion></nomina12:Percepciones>";
+    }
+
+    private static final String HORAS_EXTRA = "<nomina12:HorasExtra Dias=\"1\" TipoHoras=\"01\" HorasExtra=\"2\" ImportePagado=\"100.00\"/>";
+    private static final String ACCIONES = "<nomina12:AccionesOTitulos ValorMercado=\"10.00\" PrecioAlOtorgarse=\"5.00\"/>";
+    private static final String INCAPACIDADES = "<nomina12:Incapacidades><nomina12:Incapacidad DiasIncapacidad=\"1\" TipoIncapacidad=\"02\" ImporteMonetario=\"10.00\"/></nomina12:Incapacidades>";
+
+    /** Agrega una deducción después de las percepciones. */
+    private static String conDeduccion(String xml, String tipo) {
+        return xml.replace("</nomina12:Percepciones>", "</nomina12:Percepciones><nomina12:Deducciones TotalOtrasDeducciones=\"10.00\"><nomina12:Deduccion TipoDeduccion=\""
+                + tipo + "\" Clave=\"" + tipo + "\" Concepto=\"X\" Importe=\"10.00\"/></nomina12:Deducciones>");
+    }
+
+    /** Agrega el nodo Incapacidades al final del complemento. */
+    private static String conIncapacidades(String xml) {
+        return xml.replace("</nomina12:Nomina>", INCAPACIDADES + "</nomina12:Nomina>");
+    }
+
+    /** Agrega un otro pago, con su nodo hijo si se da. */
+    private static String conOtroPago(String xml, String tipo, String hijo) {
+        return xml.replace("</nomina12:Percepciones>", "</nomina12:Percepciones><nomina12:OtrosPagos><nomina12:OtroPago TipoOtroPago=\"" + tipo
+                + "\" Clave=\"" + tipo + "\" Concepto=\"X\" Importe=\"10.00\">" + hijo + "</nomina12:OtroPago></nomina12:OtrosPagos>");
+    }
+
     private static void assertRegla(List<String> errores, String regla) {
         assertEquals(errores.size(), 1, "errores: " + errores);
         assertTrue(errores.get(0).startsWith(regla + ":"), "errores: " + errores);
@@ -162,7 +189,7 @@ public class ReglasNominaRevisarTest {
 
     @Test
     public void nom75y110PercepcionConGravadoYExentoEnCero() throws IOException {
-        String xml = valida().replace("</nomina12:Percepciones>", percepcion("019", "0.00", "0.00"));
+        String xml = valida().replace("</nomina12:Percepciones>", percepcion("001", "0.00", "0.00"));
         assertRegla(ReglasNomina.revisar(xml), "NOM75/NOM110");
     }
 
@@ -204,5 +231,64 @@ public class ReglasNominaRevisarTest {
         assertTrue(texto.startsWith("El recibo no cumple las reglas del SAT: NOM33"), texto);
         assertEquals(texto.length(), 50);
         assertTrue(texto.endsWith("..."));
+    }
+
+    @Test
+    public void nom84HorasExtraSinNodo() throws IOException {
+        assertRegla(ReglasNomina.revisar(valida().replace("</nomina12:Percepciones>", percepcion("019", "100.00", "0.00"))), "NOM84");
+    }
+
+    @Test
+    public void nom85NodoHorasExtraEnOtraPercepcion() throws IOException {
+        assertRegla(ReglasNomina.revisar(valida().replace("</nomina12:Percepciones>", percepcionCon("001", HORAS_EXTRA))), "NOM85");
+    }
+
+    @Test
+    public void nom82AccionesSinNodo() throws IOException {
+        assertRegla(ReglasNomina.revisar(valida().replace("</nomina12:Percepciones>", percepcion("045", "100.00", "0.00"))), "NOM82");
+    }
+
+    @Test
+    public void nom83NodoAccionesEnOtraPercepcion() throws IOException {
+        assertRegla(ReglasNomina.revisar(valida().replace("</nomina12:Percepciones>", percepcionCon("001", ACCIONES))), "NOM83");
+    }
+
+    @Test
+    public void horasExtraYAccionesConSuNodoNoSonError() throws IOException {
+        String horas = valida().replace("</nomina12:Percepciones>", percepcionCon("019", HORAS_EXTRA));
+        String acciones = valida().replace("</nomina12:Percepciones>", percepcionCon("045", ACCIONES));
+        assertTrue(ReglasNomina.revisar(horas).isEmpty(), ReglasNomina.revisar(horas).toString());
+        assertTrue(ReglasNomina.revisar(acciones).isEmpty(), ReglasNomina.revisar(acciones).toString());
+    }
+
+    @Test
+    public void nom86IncapacidadSinNodo() throws IOException {
+        assertRegla(ReglasNomina.revisar(valida().replace("</nomina12:Percepciones>", percepcion("014", "0.00", "100.00"))), "NOM86");
+    }
+
+    @Test
+    public void nom94DeduccionPorIncapacidadSinNodo() throws IOException {
+        assertRegla(ReglasNomina.revisar(conDeduccion(valida(), "006")), "NOM94");
+    }
+
+    @Test
+    public void incapacidadConSuNodoNoEsError() throws IOException {
+        String percepcion = conIncapacidades(valida().replace("</nomina12:Percepciones>", percepcion("014", "0.00", "100.00")));
+        String deduccion = conIncapacidades(conDeduccion(valida(), "006"));
+        assertTrue(ReglasNomina.revisar(percepcion).isEmpty(), ReglasNomina.revisar(percepcion).toString());
+        assertTrue(ReglasNomina.revisar(deduccion).isEmpty(), ReglasNomina.revisar(deduccion).toString());
+    }
+
+    @Test
+    public void nom98CompensacionSinNodo() throws IOException {
+        assertRegla(ReglasNomina.revisar(conOtroPago(valida(), "004", "")), "NOM98");
+    }
+
+    @Test
+    public void compensacionConSuNodoYOtroPagoComunNoSonError() throws IOException {
+        String compensacion = conOtroPago(valida(), "004", "<nomina12:CompensacionSaldosAFavor SaldoAFavor=\"50.00\" Año=\"2025\" RemanenteSalFav=\"40.00\"/>");
+        String viaticos = conOtroPago(valida(), "003", "");
+        assertTrue(ReglasNomina.revisar(compensacion).isEmpty(), ReglasNomina.revisar(compensacion).toString());
+        assertTrue(ReglasNomina.revisar(viaticos).isEmpty(), ReglasNomina.revisar(viaticos).toString());
     }
 }

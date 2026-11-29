@@ -126,6 +126,7 @@ public final class ReglasNomina {
 
         boolean indemnizacion = false;
         boolean jubilacion = false;
+        boolean incapacidad = false;
         NodeList percepciones = nomina.getElementsByTagNameNS(NS_NOMINA, "Percepcion");
         for (int i = 0; i < percepciones.getLength(); i++) {
             Element p = (Element) percepciones.item(i);
@@ -140,8 +141,13 @@ public final class ReglasNomina {
             if ("038".equals(tipo) && exento != null && exento.signum() != 0) {
                 errores.add("NOM109: la percepción 038 debe llevar ImporteExento en cero.");
             }
+            revisarNodoDePercepcion(p, tipo, "019", "HorasExtra", "NOM84", "NOM85", errores);
+            revisarNodoDePercepcion(p, tipo, "045", "AccionesOTitulos", "NOM82", "NOM83", errores);
+            incapacidad |= "014".equals(tipo);
         }
         revisarNodosEspeciales(nomina, indemnizacion, jubilacion, errores);
+        revisarIncapacidades(nomina, incapacidad, errores);
+        revisarCompensacion(nomina, errores);
         // Acordado con el contador (docs/SAT/nomina-1.2/README.md): 022, 023 y 025 solo con régimen 13
         if (indemnizacion && !"13".equals(regimen)) {
             errores.add("Régimen 13: las percepciones 022, 023 y 025 (separación o indemnización) van con TipoRegimen 13, en su propio recibo.");
@@ -183,6 +189,49 @@ public final class ReglasNomina {
             errores.add("NOM79: con las percepciones 039 o 044 deben existir TotalJubilacionPensionRetiro y el nodo JubilacionPensionRetiro; el sistema todavía no los genera (CTR-15.8).");
         } else if (!jubilacion && (totalJubilacion || nodoJubilacion)) {
             errores.add("NOM79: TotalJubilacionPensionRetiro y el nodo JubilacionPensionRetiro solo van con las percepciones 039 o 044.");
+        }
+    }
+
+    /**
+     * NOM82 a NOM85: la percepción {@code clave} lleva el nodo {@code nodo} (HorasExtra con 019,
+     * AccionesOTitulos con 045) y ninguna otra percepción lo lleva. El sistema todavía no arma esos
+     * nodos, así que esos recibos se frenan antes del PAC.
+     */
+    private static void revisarNodoDePercepcion(Element percepcion, String tipo, String clave, String nodo,
+            String reglaFalta, String reglaSobra, List<String> errores) {
+        boolean conNodo = hijo(percepcion, nodo) != null;
+        if (clave.equals(tipo) && !conNodo) {
+            errores.add(reglaFalta + ": la percepción " + clave + " debe llevar el nodo " + nodo + ".");
+        } else if (!clave.equals(tipo) && conNodo) {
+            errores.add(reglaSobra + ": el nodo " + nodo + " solo va con la percepción " + clave + " (está en la " + tipo + ").");
+        }
+    }
+
+    /** NOM86 y NOM94: con la percepción 014 o la deducción 006 debe existir el nodo Incapacidades. */
+    private static void revisarIncapacidades(Element nomina, boolean percepcion014, List<String> errores) {
+        if (hijo(nomina, "Incapacidades") != null) {
+            return;
+        }
+        if (percepcion014) {
+            errores.add("NOM86: con la percepción 014 (incapacidad) debe existir el nodo Incapacidades.");
+        }
+        NodeList deducciones = nomina.getElementsByTagNameNS(NS_NOMINA, "Deduccion");
+        for (int i = 0; i < deducciones.getLength(); i++) {
+            if ("006".equals(((Element) deducciones.item(i)).getAttribute("TipoDeduccion"))) {
+                errores.add("NOM94: con la deducción 006 (descuento por incapacidad) debe existir el nodo Incapacidades.");
+                return;
+            }
+        }
+    }
+
+    /** NOM98: el otro pago 004 lleva el nodo CompensacionSaldosAFavor, que el sistema todavía no arma. */
+    private static void revisarCompensacion(Element nomina, List<String> errores) {
+        NodeList otrosPagos = nomina.getElementsByTagNameNS(NS_NOMINA, "OtroPago");
+        for (int i = 0; i < otrosPagos.getLength(); i++) {
+            Element otroPago = (Element) otrosPagos.item(i);
+            if ("004".equals(otroPago.getAttribute("TipoOtroPago")) && hijo(otroPago, "CompensacionSaldosAFavor") == null) {
+                errores.add("NOM98: el otro pago 004 (compensación de saldos a favor) debe llevar el nodo CompensacionSaldosAFavor.");
+            }
         }
     }
 
