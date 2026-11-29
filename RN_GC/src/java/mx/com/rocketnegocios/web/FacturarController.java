@@ -4266,7 +4266,7 @@ public class FacturarController implements Serializable {
             tipoCfdi.setValue(cfdisId.getTipoComprobante());
             rootElement.setAttributeNode(tipoCfdi);
             Attr lugarExp = doc.createAttribute("LugarExpedicion");
-            lugarExp.setValue(String.valueOf(cfdisId.getLugarExpedicion()));
+            lugarExp.setValue(mx.com.rocketnegocios.util.CodigoPostal.formatear(cfdisId.getLugarExpedicion()));
             rootElement.setAttributeNode(lugarExp);
 
             Attr cfdi = doc.createAttribute("xmlns:cfdi");
@@ -5016,7 +5016,7 @@ public class FacturarController implements Serializable {
             metodoPago.setValue(cfdisId.getMetodoPago());
             rootElement.setAttributeNode(metodoPago);
             Attr lugarExp = doc.createAttribute("LugarExpedicion");
-            lugarExp.setValue(String.valueOf(cfdisId.getLugarExpedicion()));
+            lugarExp.setValue(mx.com.rocketnegocios.util.CodigoPostal.formatear(cfdisId.getLugarExpedicion()));
             rootElement.setAttributeNode(lugarExp);
 
             Attr cfdi = doc.createAttribute("xmlns:cfdi");
@@ -6096,7 +6096,7 @@ public class FacturarController implements Serializable {
             comprobante.setValue("T");
             rootElement.setAttributeNode(comprobante);
             Attr lugar = doc.createAttribute("LugarExpedicion");
-            lugar.setValue(String.valueOf(cfdisId.getLugarExpedicion()));
+            lugar.setValue(mx.com.rocketnegocios.util.CodigoPostal.formatear(cfdisId.getLugarExpedicion()));
             rootElement.setAttributeNode(lugar);
             Attr xmlcfdi = doc.createAttribute("xmlns:cfdi");
             xmlcfdi.setValue("http://www.sat.gob.mx/cfd/4");
@@ -6149,7 +6149,7 @@ public class FacturarController implements Serializable {
             regimenReceptor.setValue(cfdisId.getClaveRegimenFiscal());
             receptor.setAttributeNode(regimenReceptor);
             Attr domicilioReceptor = doc.createAttribute("DomicilioFiscalReceptor");
-            domicilioReceptor.setValue(String.valueOf(cfdisId.getLugarExpedicion()));
+            domicilioReceptor.setValue(mx.com.rocketnegocios.util.CodigoPostal.formatear(cfdisId.getLugarExpedicion()));
             receptor.setAttributeNode(domicilioReceptor);
 
             Element conceptos = doc.createElement("cfdi:Conceptos");

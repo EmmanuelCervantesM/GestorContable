@@ -2574,7 +2574,7 @@ public class FacturarNominaController implements Serializable {
             tipoCfdi.setValue(cfdisId.getTipoComprobante());
             rootElement.setAttributeNode(tipoCfdi);
             Attr lugarExp = doc.createAttribute("LugarExpedicion");
-            lugarExp.setValue(String.valueOf(cfdisId.getLugarExpedicion()));
+            lugarExp.setValue(mx.com.rocketnegocios.util.CodigoPostal.formatear(cfdisId.getLugarExpedicion()));
             rootElement.setAttributeNode(lugarExp);
 
             Attr cfdi = doc.createAttribute("xmlns:cfdi");
@@ -2847,7 +2847,7 @@ public class FacturarNominaController implements Serializable {
             metodoPago.setValue(cfdisId.getMetodoPago());
             rootElement.setAttributeNode(metodoPago);
             Attr lugarExp = doc.createAttribute("LugarExpedicion");
-            lugarExp.setValue(String.valueOf(cfdisId.getLugarExpedicion()));
+            lugarExp.setValue(mx.com.rocketnegocios.util.CodigoPostal.formatear(cfdisId.getLugarExpedicion()));
             rootElement.setAttributeNode(lugarExp);
 
             Attr cfdi = doc.createAttribute("xmlns:cfdi");

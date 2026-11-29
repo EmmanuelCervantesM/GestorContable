@@ -1089,7 +1089,7 @@ public class RnGcCfdisLineasTblController implements Serializable {
             metodoPago.setValue(cfdiId.getMetodoPago());
             rootElement.setAttributeNode(metodoPago);
             Attr lugarExp = doc.createAttribute("LugarExpedicion");
-            lugarExp.setValue(String.valueOf(cfdiId.getLugarExpedicion()));
+            lugarExp.setValue(mx.com.rocketnegocios.util.CodigoPostal.formatear(cfdiId.getLugarExpedicion()));
             rootElement.setAttributeNode(lugarExp);
 
             Attr cfdi = doc.createAttribute("xmlns:cfdi");

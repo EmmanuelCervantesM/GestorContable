@@ -254,7 +254,7 @@ public class RegistroPublicoController implements Serializable {
                     new FacesMessage(FacesMessage.SEVERITY_WARN, "Completa nombre, correo y contraseña", ""));
             return null;
         }
-        if (codigoPostal < 10000 || codigoPostal > 99999) {
+        if (!mx.com.rocketnegocios.util.CodigoPostal.esValido(codigoPostal)) {
             FacesContext.getCurrentInstance().addMessage(null, new FacesMessage(FacesMessage.SEVERITY_ERROR, "El código postal debe tener 5 dígitos", ""));
             return null;
         }

@@ -1711,7 +1711,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             tipoCfdi.setValue("N");
             rootElement.setAttributeNode(tipoCfdi);
             Attr lugarExp = doc.createAttribute("LugarExpedicion");
-            lugarExp.setValue(String.valueOf(cfdisId.getLugarExpedicion()));
+            lugarExp.setValue(mx.com.rocketnegocios.util.CodigoPostal.formatear(cfdisId.getLugarExpedicion()));
             rootElement.setAttributeNode(lugarExp);
 
             System.out.println("Datos del emisor");
