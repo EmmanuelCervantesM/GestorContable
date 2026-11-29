@@ -49,6 +49,42 @@ public final class ReglasNomina {
     }
 
     /**
+     * Tipo de trabajador que corresponde al TipoRegimen, según el cliente («Información nómina
+     * 12092026»): del 02 al 04, 12 y 13, los datos obligatorios son los de sueldos y salarios
+     * ({@code "Salariado"}); del 05 al 11 y 99, los de asimilados ({@code "Asimilado"}). Regresa
+     * {@code null} si la clave no es una de esas. Son los datos del alta del trabajador; el XML sigue
+     * las reglas del SAT (NOM43 y NOM58).
+     */
+    public static String tipoTrabajadorPorRegimen(String claveRegimen) {
+        int clave;
+        try {
+            clave = claveRegimen == null ? -1 : Integer.parseInt(claveRegimen.trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+        if ((clave >= 2 && clave <= 4) || clave == 12 || clave == 13) {
+            return "Salariado";
+        }
+        if ((clave >= 5 && clave <= 11) || clave == 99) {
+            return "Asimilado";
+        }
+        return null;
+    }
+
+    /**
+     * Revisa que el tipo de trabajador (Salariado o Asimilado) corresponda al régimen, para que se
+     * pidan los datos obligatorios que dice el cliente. Regresa el mensaje de error o {@code null}.
+     */
+    public static String revisarTipoTrabajador(String tipoEmpleado, String claveRegimen) {
+        String esperado = tipoTrabajadorPorRegimen(claveRegimen);
+        if (esperado == null || esperado.equalsIgnoreCase(tipoEmpleado == null ? "" : tipoEmpleado.trim())) {
+            return null;
+        }
+        return "Con el régimen " + claveRegimen.trim() + " el trabajador debe ser «" + esperado
+                + "»: del 02 al 04, 12 y 13 se piden los datos de sueldos y salarios; del 05 al 11 y 99, los de asimilados.";
+    }
+
+    /**
      * Indica si el texto tiene forma de RFC. Sirve para rechazar la plantilla de nómina cuando en
      * D2 («REGISTRO PATRONAL», el del IMSS, como {@code F1318728103}) se capturó el RFC.
      */

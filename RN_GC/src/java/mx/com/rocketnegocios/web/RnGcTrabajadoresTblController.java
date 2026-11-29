@@ -202,6 +202,13 @@ public class RnGcTrabajadoresTblController implements Serializable {
             setEmbeddableKeys();
             try {
                 if (persistAction != PersistAction.DELETE) {
+                    // Datos obligatorios según el régimen (cliente, «Información nómina 12092026»).
+                    String errorTipo = mx.com.rocketnegocios.util.ReglasNomina.revisarTipoTrabajador(selected.getTipoEmpleado(), selected.getTipoPersona());
+                    if (errorTipo != null) {
+                        JsfUtil.addErrorMessage(errorTipo);
+                        FacesContext.getCurrentInstance().validationFailed();
+                        return;
+                    }
                     selected.setNombreCompleto((selected.getNombre() + " " + selected.getApPaterno() + " " + selected.getApMaterno()).toUpperCase());
                     getFacade().edit(selected);
                 } else {
@@ -365,6 +372,15 @@ public class RnGcTrabajadoresTblController implements Serializable {
 
                 if (!sysAsim.equalsIgnoreCase("Salariado") && !sysAsim.equalsIgnoreCase("Asimilado")) {
                     rechazarFila(rechazos, filaExcel, "el tipo de trabajador debe ser 'Salariado' o 'Asimilado' (valor: '" + sysAsim + "').");
+                    continue;
+                }
+                // Datos obligatorios según el régimen (cliente, «Información nómina 12092026»).
+                RnGcNomTiporegimenTbl regimenDeLaFila = regimenFiscal == null || regimenFiscal.trim().isEmpty()
+                        ? null : ejbFacadeRegimen.obternerRegimenByDescripcion(regimenFiscal);
+                String errorTipo = regimenDeLaFila == null ? null
+                        : mx.com.rocketnegocios.util.ReglasNomina.revisarTipoTrabajador(sysAsim, regimenDeLaFila.getCveTipoRegimen());
+                if (errorTipo != null) {
+                    rechazarFila(rechazos, filaExcel, errorTipo);
                     continue;
                 }
 
