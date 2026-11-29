@@ -127,6 +127,7 @@ public final class ReglasNomina {
         boolean indemnizacion = false;
         boolean jubilacion = false;
         boolean incapacidad = false;
+        BigDecimal suma014 = BigDecimal.ZERO;
         List<String> otrasQueIndemnizacion = new ArrayList<>();
         NodeList percepciones = nomina.getElementsByTagNameNS(NS_NOMINA, "Percepcion");
         for (int i = 0; i < percepciones.getLength(); i++) {
@@ -147,10 +148,13 @@ public final class ReglasNomina {
             }
             revisarNodoDePercepcion(p, tipo, "019", "HorasExtra", "NOM84", "NOM85", errores);
             revisarNodoDePercepcion(p, tipo, "045", "AccionesOTitulos", "NOM82", "NOM83", errores);
-            incapacidad |= "014".equals(tipo);
+            if ("014".equals(tipo)) {
+                incapacidad = true;
+                suma014 = suma014.add(gravado == null ? BigDecimal.ZERO : gravado).add(exento == null ? BigDecimal.ZERO : exento);
+            }
         }
         revisarNodosEspeciales(nomina, indemnizacion, jubilacion, errores);
-        revisarIncapacidades(nomina, incapacidad, errores);
+        revisarIncapacidades(nomina, incapacidad, suma014, errores);
         revisarCompensacion(nomina, errores);
         // Acordado con el contador (docs/SAT/nomina-1.2/README.md): 022, 023 y 025 solo con régimen 13
         if (indemnizacion && !"13".equals(regimen)) {
@@ -222,20 +226,46 @@ public final class ReglasNomina {
         }
     }
 
-    /** NOM86 y NOM94: con la percepción 014 o la deducción 006 debe existir el nodo Incapacidades. */
-    private static void revisarIncapacidades(Element nomina, boolean percepcion014, List<String> errores) {
-        if (hijo(nomina, "Incapacidades") != null) {
+    /**
+     * NOM86 y NOM94: con la percepción 014 o la deducción 006 debe existir el nodo Incapacidades.
+     * Si existe, NOM87: la suma de ImporteMonetario es igual al gravado más el exento de la 014
+     * (también lo pide el cliente), y NOM95: el importe de la deducción 006 es igual a esa suma.
+     */
+    private static void revisarIncapacidades(Element nomina, boolean percepcion014, BigDecimal suma014, List<String> errores) {
+        Element deduccion006 = null;
+        NodeList deducciones = nomina.getElementsByTagNameNS(NS_NOMINA, "Deduccion");
+        for (int i = 0; i < deducciones.getLength() && deduccion006 == null; i++) {
+            if ("006".equals(((Element) deducciones.item(i)).getAttribute("TipoDeduccion"))) {
+                deduccion006 = (Element) deducciones.item(i);
+            }
+        }
+        if (hijo(nomina, "Incapacidades") == null) {
+            if (percepcion014) {
+                errores.add("NOM86: con la percepción 014 (incapacidad) debe existir el nodo Incapacidades.");
+            }
+            if (deduccion006 != null) {
+                errores.add("NOM94: con la deducción 006 (descuento por incapacidad) debe existir el nodo Incapacidades.");
+            }
             return;
         }
-        if (percepcion014) {
-            errores.add("NOM86: con la percepción 014 (incapacidad) debe existir el nodo Incapacidades.");
-        }
-        NodeList deducciones = nomina.getElementsByTagNameNS(NS_NOMINA, "Deduccion");
-        for (int i = 0; i < deducciones.getLength(); i++) {
-            if ("006".equals(((Element) deducciones.item(i)).getAttribute("TipoDeduccion"))) {
-                errores.add("NOM94: con la deducción 006 (descuento por incapacidad) debe existir el nodo Incapacidades.");
-                return;
+        BigDecimal sumaIncapacidades = BigDecimal.ZERO;
+        NodeList incapacidades = nomina.getElementsByTagNameNS(NS_NOMINA, "Incapacidad");
+        for (int i = 0; i < incapacidades.getLength(); i++) {
+            BigDecimal importe = numero(((Element) incapacidades.item(i)).getAttribute("ImporteMonetario"));
+            if (importe != null) {
+                sumaIncapacidades = sumaIncapacidades.add(importe);
             }
+        }
+        String suma = sumaIncapacidades.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString();
+        if (percepcion014 && sumaIncapacidades.compareTo(suma014) != 0) {
+            errores.add("NOM87: la suma de ImporteMonetario de las incapacidades (" + suma
+                    + ") debe ser igual al ImporteGravado más el ImporteExento de la percepción 014 ("
+                    + suma014.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString() + ").");
+        }
+        BigDecimal importe006 = deduccion006 == null ? null : numero(deduccion006.getAttribute("Importe"));
+        if (importe006 != null && importe006.compareTo(sumaIncapacidades) != 0) {
+            errores.add("NOM95: el importe de la deducción 006 (" + importe006.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString()
+                    + ") debe ser igual a la suma de ImporteMonetario de las incapacidades (" + suma + ").");
         }
     }
 

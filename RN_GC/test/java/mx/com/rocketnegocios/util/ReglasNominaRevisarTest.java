@@ -282,7 +282,7 @@ public class ReglasNominaRevisarTest {
 
     @Test
     public void incapacidadConSuNodoNoEsError() throws IOException {
-        String percepcion = conIncapacidades(valida().replace("</nomina12:Percepciones>", percepcion("014", "0.00", "100.00")));
+        String percepcion = conIncapacidades(valida().replace("</nomina12:Percepciones>", percepcion("014", "0.00", "10.00")));
         String deduccion = conIncapacidades(conDeduccion(valida(), "006"));
         assertTrue(ReglasNomina.revisar(percepcion).isEmpty(), ReglasNomina.revisar(percepcion).toString());
         assertTrue(ReglasNomina.revisar(deduccion).isEmpty(), ReglasNomina.revisar(deduccion).toString());
@@ -330,5 +330,34 @@ public class ReglasNominaRevisarTest {
     public void reciboOrdinarioSinRegimen13SigueSinErrores() throws IOException {
         String xml = valida().replace("</nomina12:Percepciones>", percepcion("002", "50.00", "0.00"));
         assertTrue(ReglasNomina.revisar(xml).isEmpty(), ReglasNomina.revisar(xml).toString());
+    }
+
+    @Test
+    public void nom87IncapacidadesNoSumanLaPercepcion014() throws IOException {
+        String xml = conIncapacidades(valida().replace("</nomina12:Percepciones>", percepcion("014", "0.00", "50.00")));
+        List<String> errores = ReglasNomina.revisar(xml);
+        assertRegla(errores, "NOM87");
+        assertTrue(errores.get(0).contains("10.00") && errores.get(0).contains("50.00"), errores.toString());
+    }
+
+    @Test
+    public void nom87CuentaGravadoMasExento() throws IOException {
+        String xml = conIncapacidades(valida().replace("</nomina12:Percepciones>", percepcion("014", "4.00", "6")));
+        assertTrue(ReglasNomina.revisar(xml).isEmpty(), ReglasNomina.revisar(xml).toString());
+    }
+
+    @Test
+    public void nom95DeduccionNoIgualALasIncapacidades() throws IOException {
+        String xml = conIncapacidades(conDeduccion(valida(), "006").replace("Importe=\"10.00\"/></nomina12:Deducciones>", "Importe=\"25.00\"/></nomina12:Deducciones>"));
+        List<String> errores = ReglasNomina.revisar(xml);
+        assertRegla(errores, "NOM95");
+        assertTrue(errores.get(0).contains("25.00") && errores.get(0).contains("10.00"), errores.toString());
+    }
+
+    @Test
+    public void incapacidadSinImporteNoSumaParaNom87YNom95() throws IOException {
+        String sinImporte = " ImporteMonetario=\"10.00\"";
+        String xml = conIncapacidades(conDeduccion(valida(), "006")).replace(sinImporte, "");
+        assertRegla(ReglasNomina.revisar(xml), "NOM95");
     }
 }
