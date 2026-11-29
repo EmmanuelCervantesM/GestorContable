@@ -399,6 +399,8 @@ public class RnGcTrabajadoresTblController implements Serializable {
                 if (!codigoPostal.isEmpty() && !mx.com.rocketnegocios.util.AltaTrabajador.codigoPostalValido(codigoPostal)) {
                     faltantes.add("Código postal (5 dígitos)");
                 }
+                // El formulario VBA del cliente pide el correo obligatorio.
+                validarObligatorio(faltantes, email, "Correo");
                 if (!email.isEmpty() && !mx.com.rocketnegocios.util.AltaTrabajador.correoValido(email)) {
                     faltantes.add("Correo (formato inválido)");
                 }

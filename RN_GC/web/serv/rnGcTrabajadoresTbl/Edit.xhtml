@@ -77,7 +77,7 @@
                         <p:inputNumber id="cuentaBancaria" value="#{rnGcTrabajadoresTblController.selected.cuentaBancaria}" title="Cuenta Bancaria" required="false" decimalPlaces="0" thousandSeparator=""/>
                         
                         <p:outputLabel value="Correo Electronico" for="email" />
-                        <p:inputText id="email" value="#{rnGcTrabajadoresTblController.selected.email1}" title="Correo electronico">
+                        <p:inputText id="email" value="#{rnGcTrabajadoresTblController.selected.email1}" title="Correo electronico" required="true">
                             <f:validateRegex pattern="^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$" />
                         </p:inputText>
                         
