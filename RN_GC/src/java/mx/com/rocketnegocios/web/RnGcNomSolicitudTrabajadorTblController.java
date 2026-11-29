@@ -113,6 +113,7 @@ import mx.com.rocketnegocios.entities.RnGcTrabajadoresTbl;
 import mx.com.rocketnegocios.entities.RnGcUsuariosTbl;
 import mx.com.rocketnegocios.util.CancelacionCfdi;
 import mx.com.rocketnegocios.util.TimbradoUtil;
+import mx.com.rocketnegocios.util.RespuestaPac;
 import mx.com.rocketnegocios.util.ReglasNomina;
 import mx.com.rocketnegocios.util.ValidadorXsd;
 import mx.com.rocketnegocios.util.UsuarioFirmado;
@@ -242,6 +243,12 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
     private boolean modoPrueba = false; // cambiar a false cuando quieras timbrado real
     /** R1: el último timbrado salió bien, pero no se pudo generar su PDF. */
     private boolean pdfPendiente = false;
+    /** F1: el PAC regresó un timbre que ya tenía («CFDI previamente timbrado»); no se cobra otra vez. */
+    private boolean timbrePrevio = false;
+    /** R5: estatus del recibo cuyo XML sellado se mandó al PAC sin obtener el timbre. */
+    static final String ESTATUS_PENDIENTE_PAC = "P";
+    /** R5: estatus del CFDI que guarda el XML sellado enviado, para reenviarlo igual. */
+    static final String CFDI_SIN_RESPUESTA = "Sin respuesta del PAC";
     /** A1: errores de esquema del último XML que no se mandó al PAC; null si no hubo. */
     private String errorXsd = null;
     /** Recibo que se va a cancelar, con el motivo y el UUID que lo sustituye (solo con 01). */
@@ -947,6 +954,61 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
     }
 
     /**
+     * R5, R8 y R17: el XML sellado se mandó al PAC y no regresó timbre. Puede haber timbrado, así que
+     * se guarda ese mismo XML en el CFDI («Sin respuesta del PAC») y el recibo queda con estatus "P":
+     * al volver a timbrarlo se reenvía igual, sin volver a sellar (F1, el PAC lo recuerda 100 días).
+     */
+    private void guardarPendiente(RnGcNomSolicitudTrabajadorTbl soliTrabajador, String xmlSellado, String motivo) {
+        String respuesta = "Sin timbre: " + motivo + ". Se reenviará el mismo XML.";
+        errorXsd = "No se recibió el timbre: " + motivo + ". Se guardó el XML enviado; vuelva a timbrar este recibo"
+                + " para reenviarlo igual (si ya estaba timbrado, el PAC regresa el mismo timbre y no lo cobra).";
+        Logger log = Logger.getLogger(RnGcNomSolicitudTrabajadorTblController.class.getName());
+        log.log(Level.SEVERE, "Recibo sin timbre ({0}). XML sellado enviado: {1}", new Object[]{motivo, xmlSellado});
+        try {
+            cfdisId.setXmlTrama(xmlSellado);
+            cfdisId.setEstatus(CFDI_SIN_RESPUESTA);
+            cfdisId.setRespuestaTimbrado(respuesta.length() > 250 ? respuesta.substring(0, 250) : respuesta);
+            cfdisId = cfdisFacade.refreshFromDB(cfdisId);
+            trabajadorCfdi.setSolicitudTrabajdorId(soliTrabajador);
+            trabajadorCfdi.setCfdiId(cfdisId);
+            trabajadorCfdi = trabajadorCfdiFacade.refreshFromDB(trabajadorCfdi);
+            soliTrabajador.setEstatus(ESTATUS_PENDIENTE_PAC);
+            ejbFacade.refreshFromDB(soliTrabajador);
+        } catch (Exception eGuardar) {
+            log.log(Level.SEVERE, "No se pudo guardar el XML sellado del recibo sin timbre", eGuardar);
+            errorXsd = "No se recibió el timbre (" + motivo + ") y no se pudo guardar el XML enviado. Antes de volver a"
+                    + " timbrar, avise a soporte: el XML enviado quedó en el log del servidor.";
+        }
+    }
+
+    /**
+     * R5: reenvía al PAC el XML sellado que quedó guardado sin timbre, sin volver a sellarlo. Usa el
+     * mismo CFDI, así que al timbrar se actualiza ese registro.
+     */
+    private boolean reenviarPendiente(RnGcNomSolicitudTrabajadorTbl soliTrabajador) throws Exception {
+        RnGcNomTrabajadorCfdisTbl liga = trabajadorCfdiFacade.obtenerXSoliTrabajdorId(soliTrabajador.getId());
+        if (liga == null || liga.getCfdiId() == null || liga.getCfdiId().getXmlTrama() == null
+                || liga.getCfdiId().getXmlTrama().trim().isEmpty()) {
+            errorXsd = "el recibo quedó sin timbre, pero no se encontró el XML enviado. Avise a soporte antes de volver a timbrarlo.";
+            return false;
+        }
+        cfdisId = liga.getCfdiId();
+        trabajadorCfdi = liga;
+        File enviado = new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Archivos/xmlTemp.xml"));
+        Files.write(enviado.toPath(), cfdisId.getXmlTrama().getBytes(StandardCharsets.UTF_8));
+        return timbra(enviado.getPath(), cadenaOriginalDe(enviado), soliTrabajador);
+    }
+
+    /** Cadena original del XML con la hoja del SAT (la misma que se usa al sellar). */
+    private String cadenaOriginalDe(File xml) throws Exception {
+        File xslt = new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Archivos/cadenaoriginal_4_0.xslt"));
+        ByteArrayOutputStream cadena = new ByteArrayOutputStream();
+        TransformerFactory.newInstance().newTransformer(new StreamSource(xslt))
+                .transform(new StreamSource(xml), new StreamResult(cadena));
+        return new String(cadena.toByteArray(), StandardCharsets.UTF_8);
+    }
+
+    /**
      * R6: el recibo ya se timbró, pero falló el guardado posterior (timbres, folio, CFDI, archivo).
      * Guarda lo esencial (el CFDI con su UUID y XML, su liga con el recibo y el archivo) y marca el
      * recibo con estatus "T" para que no se vuelva a timbrar. El XML timbrado siempre queda en el log
@@ -1164,36 +1226,35 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
               // A1: el error de esquema es de este trabajador; crearXML puede fallar antes de timbra.
               errorXsd = null;
               try {
-                if (cfdisId2.getSerie() != null) {
-                    cfdisId.setSerie(cfdisId2.getSerie());
+                // R5: un recibo "P" ya tiene su XML sellado (y su folio); se reenvía ese mismo.
+                boolean reenvio = ESTATUS_PENDIENTE_PAC.equals(soliTrabajador.getEstatus());
+                if (!reenvio) {
+                    if (cfdisId2.getSerie() != null) {
+                        cfdisId.setSerie(cfdisId2.getSerie());
+                    }
+                    if (cfdisId2.getFolio() != null) {
+                        cfdisId.setFolio(cfdisId2.getFolio() + folio1);
+                    }
+                    folio1 = folio1 + 1;
+                    cfdisId.setClaveRegimenFiscal(cfdisId2.getClaveRegimenFiscal());
+                    cfdisId.setCertificados_Id(cfdisId2.getCertificados_Id());
+                    cfdisId.setFechaExpedicion(cfdisId2.getFechaExpedicion());
+                    cfdisId.setLugarExpedicion(cfdisId2.getLugarExpedicion());
+                    cfdisId.setCondicionPago(cfdisId2.getCondicionPago());
                 }
-                if (cfdisId2.getFolio() != null) {
-                    cfdisId.setFolio(cfdisId2.getFolio() + folio1);
-                }
-                folio1 = folio1 + 1;
-                cfdisId.setClaveRegimenFiscal(cfdisId2.getClaveRegimenFiscal());
-                cfdisId.setCertificados_Id(cfdisId2.getCertificados_Id());
-                cfdisId.setFechaExpedicion(cfdisId2.getFechaExpedicion());
-                cfdisId.setLugarExpedicion(cfdisId2.getLugarExpedicion());
-                cfdisId.setCondicionPago(cfdisId2.getCondicionPago());
                 //File archivoXml = crearXML(soliTrabajador);
                 System.out.println("=== CONDICION CFDI ====");
-                if (crearXML(soliTrabajador)) {
+                boolean timbro = reenvio ? reenviarPendiente(soliTrabajador) : crearXML(soliTrabajador);
+                // El folio del XML sellado ya se usó si timbró o si quedó guardado para reenviarlo.
+                if (!reenvio && (timbro || ESTATUS_PENDIENTE_PAC.equals(soliTrabajador.getEstatus()))) {
+                    avanzarFolio();
+                }
+                if (timbro) {
                     System.out.println("Timbrado Correctamente");
-                    // R15: un timbre menos por recibo timbrado.
+                    // R15: un timbre menos por recibo timbrado; F1: el reenvío ya timbrado no se cobra.
                     RnGcTimbresTbl timbreCuenta = timbre != null && !timbre.isEmpty() ? timbre.get(0) : null;
-                    if (TimbradoUtil.descontarSiTimbro(timbreCuenta, true)) {
+                    if (TimbradoUtil.descontarSiTimbro(timbreCuenta, !timbrePrevio)) {
                         timbresFacade.edit(timbreCuenta);
-                    }
-                    if (cfdisId.getFolio() != null && cfdisId.getSerie() != null) {
-                        RnGcFolioserieTbl folioSerieLocal = new RnGcFolioserieTbl();
-                        folioSerieLocal = obtenerFolioPorUsuarioSerie(cfdisId.getSerie()).get(0);
-                        if (folioSerieLocal != null && folioSerieLocal.getFolio() != null) {
-                            folioSerieLocal.setFolio(folioSerieLocal.getFolio() + 1);
-                            folioSerieLocal.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
-                            folioSerieLocal.setUltimaFechaActualizacion(new Date());
-                            folioSerieFacade.edit(folioSerieLocal);
-                        }
                     }
                     if (cfdisId.getUuid() != null) {
                         cfdisId = cfdisFacade.refreshFromDB(cfdisId);
@@ -1264,6 +1325,20 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                     ex.printStackTrace();
                 }
             }
+        }
+    }
+
+    /** Sube en uno el folio de la serie del CFDI actual, si tiene serie y folio. */
+    private void avanzarFolio() {
+        if (cfdisId.getFolio() == null || cfdisId.getSerie() == null) {
+            return;
+        }
+        RnGcFolioserieTbl folioSerieLocal = obtenerFolioPorUsuarioSerie(cfdisId.getSerie()).get(0);
+        if (folioSerieLocal != null && folioSerieLocal.getFolio() != null) {
+            folioSerieLocal.setFolio(folioSerieLocal.getFolio() + 1);
+            folioSerieLocal.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
+            folioSerieLocal.setUltimaFechaActualizacion(new Date());
+            folioSerieFacade.edit(folioSerieLocal);
         }
     }
 
@@ -2245,6 +2320,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
         }
         boolean valorTimbra = false;
         pdfPendiente = false;
+        timbrePrevio = false;
         errorXsd = null;
         try {
             System.out.println("PARTE 1");
@@ -2284,14 +2360,34 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             //Sefactura sf = new Sefactura("https://www.sefactura.com.mx", "AFC060520V16", "AFC060520V16"); //Produccion
             System.out.println("PARTE 222");
             System.out.println("resultadoEmma: " + sf.toString());
-            RespuestaTimbrado rt = sf.timbrado(xml);
-            System.out.println("xmlTimbrado: " + rt.getXml());
+            // R5: si el PAC no responde, se reenvía una vez el mismo XML sellado (F1: si ya lo había
+            // timbrado, regresa el mismo timbre y no lo cobra). Si sigue sin responder, se guarda
+            // ese XML para reenviarlo igual en el siguiente intento, sin volver a sellar.
+            RespuestaTimbrado rt;
+            try {
+                rt = sf.timbrado(xml);
+            } catch (Exception sinRespuesta) {
+                Logger.getLogger(RnGcNomSolicitudTrabajadorTblController.class.getName()).log(Level.WARNING,
+                        "El PAC no respondió; se reenvía el mismo XML sellado", sinRespuesta);
+                try {
+                    rt = sf.timbrado(xml);
+                } catch (Exception otraVez) {
+                    guardarPendiente(solicitudTrabajador, xml, "el PAC no respondió (" + otraVez.getMessage() + ")");
+                    return false;
+                }
+            }
             System.out.println("PARTE 22");
             System.out.println("resultado: " + rt.getResultado());
-            if (rt.getResultado() != null && rt.getResultado().length() > 0) {
+            // R8: solo cuenta como timbrado si regresa un TimbreFiscalDigital con UUID válido.
+            RespuestaPac.Timbre timbre = RespuestaPac.leer(rt.getXml());
+            timbrePrevio = timbre != null && RespuestaPac.esPreviamenteTimbrado(rt.getResultado());
+            if (timbre == null && rt.getResultado() != null && rt.getResultado().length() > 0) {
                 System.out.println("Error al generar timbrado: " + rt.getResultado());
                 JsfUtil.addErrorMessage("Error " + rt.getResultado());
                 cfdisId.setRespuestaTimbrado(rt.getResultado());
+            } else if (timbre == null) {
+                // R8 y R17: sin error y sin timbre no se sabe si timbró; se guarda para reenviarlo igual.
+                guardarPendiente(solicitudTrabajador, xml, "el PAC respondió sin TimbreFiscalDigital");
             } else {
                 String selloSAT = " ";
                 String noCertSAT = " ";
@@ -2305,29 +2401,16 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                 FileOutputStream fos = new FileOutputStream(xmltimbrado);
                 fos.write(xmlTimbrado.getBytes("UTF-8"));
                 fos.close();
-                byte[] codQR = Base64.getDecoder().decode(rt.getCadenaCodigo());
-                System.out.println("ProbandoT2");
+                // R3: si el PAC no manda el QR, se arma con los datos del CFDI.
+                byte[] codQR = RespuestaPac.qr(rt.getCadenaCodigo(), timbre);
                 archivo.setArchivoQR(codQR);
-                byte[] xmlTimbradoB = new byte[(int) xmltimbrado.length()];
-                fis = new FileInputStream(xmltimbrado);
-                fis.read(xmlTimbradoB);
-                fis.close();
-                System.out.println("ProbandoT3");
-                DocumentBuilderFactory docFactory = DocumentBuilderFactory.newInstance();//obtener datos de XML Timbrado para  PDF
-                DocumentBuilder builder = docFactory.newDocumentBuilder();
-                Document doc = builder.parse(xmltimbrado);
-                NodeList items = doc.getElementsByTagName("tfd:TimbreFiscalDigital");
-                System.out.println("ProbandoT4");
-                for (int i = 0; i < items.getLength(); i++) {
-                    Element element = (Element) items.item(0);
-                    selloSAT = element.getAttribute("SelloSAT");
-                    noCertSAT = element.getAttribute("NoCertificadoSAT");
-                    fechaTimbrado = element.getAttribute("FechaTimbrado");
-                    Uuid = element.getAttribute("UUID");
-                    selloCFDI = element.getAttribute("SelloCFD");
-                    rfcProvCertif = element.getAttribute("RfcProvCertif");
-                    System.out.println("Probando5");
-                }
+                byte[] xmlTimbradoB = xmlTimbrado.getBytes("UTF-8");
+                selloSAT = timbre.getSelloSat();
+                noCertSAT = timbre.getNoCertificadoSat();
+                fechaTimbrado = timbre.getFechaTimbrado();
+                Uuid = timbre.getUuid();
+                selloCFDI = timbre.getSelloCfd();
+                rfcProvCertif = timbre.getRfcProvCertif();
                 cfdisId.setUuid(Uuid);
                 archivo.setArchivoXml(xmlTimbradoB);
                 //String nombreXml = cfdisId.getSerie() + "_" + cfdisId.getFolio() + ".xml";
