@@ -2099,6 +2099,9 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                 }
             }
 
+            // CTR-15.8: incapacidades de la plantilla (NOM86 y NOM94); va después de OtrosPagos.
+            mx.com.rocketnegocios.util.IncapacidadesNomina.agregar(doc, pagos, listaIncapacidad);
+
             ////
             File xslt = new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Archivos/cadenaoriginal_4_0.xslt"));
             StreamSource sourceXSL = new StreamSource(xslt);
