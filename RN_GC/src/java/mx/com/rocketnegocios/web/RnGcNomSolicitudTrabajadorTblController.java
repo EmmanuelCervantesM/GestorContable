@@ -1333,6 +1333,19 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
         }
     }
 
+    /**
+     * Manda el XML sellado al PAC, o al PAC simulado si está activa la propiedad
+     * {@code rn.gc.pac.simulado} (ver {@link mx.com.rocketnegocios.util.PacSimulado}).
+     */
+    private static RespuestaTimbrado pedirTimbre(Sefactura sf, String xmlSellado) throws Exception {
+        if (mx.com.rocketnegocios.util.PacSimulado.activo()) {
+            Logger.getLogger(RnGcNomSolicitudTrabajadorTblController.class.getName()).log(Level.WARNING,
+                    "PAC SIMULADO ({0}): el timbre no es real", mx.com.rocketnegocios.util.PacSimulado.escenario());
+            return mx.com.rocketnegocios.util.PacSimulado.timbrar(xmlSellado);
+        }
+        return sf.timbrado(xmlSellado);
+    }
+
     /** Sube en uno el folio de la serie del CFDI actual, si tiene serie y folio. */
     private void avanzarFolio() {
         if (cfdisId.getFolio() == null || cfdisId.getSerie() == null) {
@@ -2373,12 +2386,12 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             // ese XML para reenviarlo igual en el siguiente intento, sin volver a sellar.
             RespuestaTimbrado rt;
             try {
-                rt = sf.timbrado(xml);
+                rt = pedirTimbre(sf, xml);
             } catch (Exception sinRespuesta) {
                 Logger.getLogger(RnGcNomSolicitudTrabajadorTblController.class.getName()).log(Level.WARNING,
                         "El PAC no respondió; se reenvía el mismo XML sellado", sinRespuesta);
                 try {
-                    rt = sf.timbrado(xml);
+                    rt = pedirTimbre(sf, xml);
                 } catch (Exception otraVez) {
                     guardarPendiente(solicitudTrabajador, xml, "el PAC no respondió (" + otraVez.getMessage() + ")");
                     return false;
