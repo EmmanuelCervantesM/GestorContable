@@ -114,6 +114,7 @@ import mx.com.rocketnegocios.entities.RnGcUsuariosTbl;
 import mx.com.rocketnegocios.util.CancelacionCfdi;
 import mx.com.rocketnegocios.util.TimbradoUtil;
 import mx.com.rocketnegocios.util.RespuestaPac;
+import mx.com.rocketnegocios.util.SeparacionIndemnizacionNomina;
 import mx.com.rocketnegocios.util.ReglasNomina;
 import mx.com.rocketnegocios.util.ValidadorXsd;
 import mx.com.rocketnegocios.util.UsuarioFirmado;
@@ -242,6 +243,8 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
 
     /** R1: el último timbrado salió bien, pero no se pudo generar su PDF. */
     private boolean pdfPendiente = false;
+    /** CTR-15.8: aviso del exento de la indemnización (más de 90 UMA por año), o {@code null}. */
+    private String avisoIndemnizacion;
     /** F1: el PAC regresó un timbre que ya tenía («CFDI previamente timbrado»); no se cobra otra vez. */
     private boolean timbrePrevio = false;
     /** R5: estatus del recibo cuyo XML sellado se mandó al PAC sin obtener el timbre. */
@@ -1211,6 +1214,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             for (RnGcNomSolicitudTrabajadorTbl soliTrabajador : revision.getATimbrar()) {
               // A1: el error de esquema es de este trabajador; crearXML puede fallar antes de timbra.
               errorXsd = null;
+              avisoIndemnizacion = null;
               try {
                 // R5: un recibo "P" ya tiene su XML sellado (y su folio); se reenvía ese mismo.
                 boolean reenvio = ESTATUS_PENDIENTE_PAC.equals(soliTrabajador.getEstatus());
@@ -1237,6 +1241,9 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                 }
                 if (timbro) {
                     System.out.println("Timbrado Correctamente");
+                    if (avisoIndemnizacion != null) {
+                        errores.add(nombreTrabajador(soliTrabajador) + ": se timbró, pero " + avisoIndemnizacion);
+                    }
                     // R15: un timbre menos por recibo timbrado; F1: el reenvío ya timbrado no se cobra.
                     RnGcTimbresTbl timbreCuenta = timbre != null && !timbre.isEmpty() ? timbre.get(0) : null;
                     if (TimbradoUtil.descontarSiTimbro(timbreCuenta, !timbrePrevio)) {
@@ -1311,6 +1318,18 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                     ex.printStackTrace();
                 }
             }
+        }
+    }
+
+    /**
+     * Último sueldo mensual ordinario (art. 95 LISR) para SeparacionIndemnizacion: el salario base
+     * diario del trabajador por 30 días. Supuesto por confirmar con el contador (preg. 10).
+     */
+    private static java.math.BigDecimal ultimoSueldoMensual(RnGcTrabajadoresTbl trabajador) {
+        try {
+            return new java.math.BigDecimal(trabajador.getSalarioBase().trim()).multiply(new java.math.BigDecimal("30"));
+        } catch (RuntimeException e) {
+            return java.math.BigDecimal.ZERO;
         }
     }
 
@@ -2041,10 +2060,22 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             System.out.println("Datos de las percepciones");
             Element percepciones = doc.createElement("nomina12:Percepciones");
             pagos.appendChild(percepciones);
-            Attr totalSueldo = doc.createAttribute("TotalSueldos");
-            //totalSueldo.setValue(String.valueOf(solicitudTrabajador.getTotalPercepciones().doubleValue()));
-            totalSueldo.setValue(String.valueOf(totalSumPercepciones));
-            percepciones.setAttributeNode(totalSueldo);
+            // CTR-15.8: con 022, 023 o 025 los sueldos y la indemnización van en totales separados
+            // (NOM70, NOM71 y NOM77) y se agrega el nodo SeparacionIndemnizacion (NOM78).
+            SeparacionIndemnizacionNomina.Calculo separacion = SeparacionIndemnizacionNomina.calcular(listaPercepciones,
+                    solicitudTrabajador.getTrabajadorId().getFechaInicio(), solicitudTrabajador.getFechaPago(),
+                    ultimoSueldoMensual(solicitudTrabajador.getTrabajadorId()));
+            avisoIndemnizacion = separacion.getAviso();
+            if (!separacion.hayIndemnizacion()) {
+                Attr totalSueldo = doc.createAttribute("TotalSueldos");
+                totalSueldo.setValue(String.valueOf(totalSumPercepciones));
+                percepciones.setAttributeNode(totalSueldo);
+            } else {
+                if (separacion.haySueldos()) {
+                    percepciones.setAttribute("TotalSueldos", separacion.getTotalSueldos().toPlainString());
+                }
+                percepciones.setAttribute("TotalSeparacionIndemnizacion", separacion.getTotalPagado().toPlainString());
+            }
             Attr totalGravado = doc.createAttribute("TotalGravado");
             totalGravado.setValue(totalGravado(listaPercepciones));
             percepciones.setAttributeNode(totalGravado);
@@ -2077,6 +2108,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                 imporGravado.setValue(String.valueOf(percepcion.getTotalGravado().doubleValue()));
                 percep.setAttributeNode(imporGravado);
             }
+            SeparacionIndemnizacionNomina.agregar(doc, percepciones, separacion);
 
             System.out.println("Datos de las deducciones");
             Element deducciones = doc.createElement("nomina12:Deducciones");

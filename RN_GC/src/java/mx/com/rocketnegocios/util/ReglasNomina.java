@@ -236,7 +236,7 @@ public final class ReglasNomina {
         boolean conIndemnizacion = percepciones != null && percepciones.hasAttribute("TotalSeparacionIndemnizacion")
                 && hijo(percepciones, "SeparacionIndemnizacion") != null;
         if (indemnizacion && !conIndemnizacion) {
-            errores.add("NOM78: con las percepciones 022, 023 o 025 deben existir TotalSeparacionIndemnizacion y el nodo SeparacionIndemnizacion; el sistema todavía no los genera (CTR-15.8).");
+            errores.add("NOM78: con las percepciones 022, 023 o 025 deben existir TotalSeparacionIndemnizacion y el nodo SeparacionIndemnizacion (revise que la plantilla traiga la fecha de inicio y el salario base del trabajador).");
         }
         boolean totalJubilacion = percepciones != null && percepciones.hasAttribute("TotalJubilacionPensionRetiro");
         boolean nodoJubilacion = percepciones != null && hijo(percepciones, "JubilacionPensionRetiro") != null;
