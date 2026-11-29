@@ -35,6 +35,19 @@ public class ReglasNominaRevisarTest {
                 .replace("TipoContrato=\"01\"", "TipoContrato=\"09\"").replace("TipoRegimen=\"02\"", "TipoRegimen=\"09\"");
     }
 
+    private static final String SUELDO = "<nomina12:Percepcion TipoPercepcion=\"001\" Clave=\"001\" Concepto=\"Sueldo\" ImporteGravado=\"1000.00\" ImporteExento=\"0.00\"/>";
+
+    /** Recibo de indemnización: régimen 13, contrato 09, nómina E con periodicidad 99 y solo la percepción dada. */
+    private static String finiquito(String tipo) throws IOException {
+        String xml = asimilado().replace("TipoRegimen=\"09\"", "TipoRegimen=\"13\"")
+                .replace("TipoNomina=\"O\"", "TipoNomina=\"E\"").replace("PeriodicidadPago=\"04\"", "PeriodicidadPago=\"99\"")
+                .replace(SUELDO, "").replace("</nomina12:Percepciones>", percepcion(tipo, "100.00", "0.00"));
+        if (!xml.contains("TipoPercepcion=\"" + tipo + "\"")) {
+            throw new IllegalStateException("no se armó el finiquito");
+        }
+        return xml;
+    }
+
     private static String percepcion(String tipo, String gravado, String exento) {
         return "<nomina12:Percepcion TipoPercepcion=\"" + tipo + "\" Clave=\"" + tipo + "\" Concepto=\"X\" ImporteGravado=\""
                 + gravado + "\" ImporteExento=\"" + exento + "\"/></nomina12:Percepciones>";
@@ -133,17 +146,13 @@ public class ReglasNominaRevisarTest {
 
     @Test
     public void regimen13ConContrato09NoEsError() throws IOException {
-        String xml = asimilado().replace("TipoRegimen=\"09\"", "TipoRegimen=\"13\"")
-                .replace("</nomina12:Percepciones>", percepcion("022", "100.00", "0.00"));
-        xml = conIndemnizacion(xml);
+        String xml = conIndemnizacion(finiquito("022"));
         assertTrue(ReglasNomina.revisar(xml).isEmpty(), ReglasNomina.revisar(xml).toString());
     }
 
     @Test
     public void nom78IndemnizacionSinNodo() throws IOException {
-        String xml = asimilado().replace("TipoRegimen=\"09\"", "TipoRegimen=\"13\"")
-                .replace("</nomina12:Percepciones>", percepcion("025", "100.00", "0.00"));
-        assertRegla(ReglasNomina.revisar(xml), "NOM78");
+        assertRegla(ReglasNomina.revisar(finiquito("025")), "NOM78");
     }
 
     @Test
@@ -290,5 +299,36 @@ public class ReglasNominaRevisarTest {
         String viaticos = conOtroPago(valida(), "003", "");
         assertTrue(ReglasNomina.revisar(compensacion).isEmpty(), ReglasNomina.revisar(compensacion).toString());
         assertTrue(ReglasNomina.revisar(viaticos).isEmpty(), ReglasNomina.revisar(viaticos).toString());
+    }
+
+    @Test
+    public void regimen13SoloConPercepcionesDeIndemnizacion() throws IOException {
+        String xml = conIndemnizacion(finiquito("023")).replace("</nomina12:Percepciones>", SUELDO + "</nomina12:Percepciones>");
+        List<String> errores = ReglasNomina.revisar(xml);
+        assertRegla(errores, "Régimen 13");
+        assertTrue(errores.get(0).contains("solo van las percepciones 022, 023 o 025 (hay 001)"), errores.toString());
+    }
+
+    @Test
+    public void regimen13SinPercepcionDeIndemnizacion() throws IOException {
+        String xml = finiquito("022").replace("TipoPercepcion=\"022\" Clave=\"022\"", "TipoPercepcion=\"001\" Clave=\"001\"");
+        List<String> errores = ReglasNomina.revisar(xml);
+        assertRegla(errores, "Régimen 13");
+        assertTrue(errores.get(0).contains("(hay 001)"), errores.toString());
+    }
+
+    @Test
+    public void regimen13ConNominaOrdinaria() throws IOException {
+        String xml = conIndemnizacion(finiquito("022")).replace("TipoNomina=\"E\"", "TipoNomina=\"O\"")
+                .replace("PeriodicidadPago=\"99\"", "PeriodicidadPago=\"04\"");
+        List<String> errores = ReglasNomina.revisar(xml);
+        assertRegla(errores, "Régimen 13");
+        assertTrue(errores.get(0).contains("TipoNomina E"), errores.toString());
+    }
+
+    @Test
+    public void reciboOrdinarioSinRegimen13SigueSinErrores() throws IOException {
+        String xml = valida().replace("</nomina12:Percepciones>", percepcion("002", "50.00", "0.00"));
+        assertTrue(ReglasNomina.revisar(xml).isEmpty(), ReglasNomina.revisar(xml).toString());
     }
 }

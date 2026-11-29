@@ -127,6 +127,7 @@ public final class ReglasNomina {
         boolean indemnizacion = false;
         boolean jubilacion = false;
         boolean incapacidad = false;
+        List<String> otrasQueIndemnizacion = new ArrayList<>();
         NodeList percepciones = nomina.getElementsByTagNameNS(NS_NOMINA, "Percepcion");
         for (int i = 0; i < percepciones.getLength(); i++) {
             Element p = (Element) percepciones.item(i);
@@ -134,6 +135,9 @@ public final class ReglasNomina {
             BigDecimal gravado = numero(p.getAttribute("ImporteGravado"));
             BigDecimal exento = numero(p.getAttribute("ImporteExento"));
             indemnizacion |= INDEMNIZACION.contains(tipo);
+            if (!INDEMNIZACION.contains(tipo) && !otrasQueIndemnizacion.contains(tipo)) {
+                otrasQueIndemnizacion.add(tipo);
+            }
             jubilacion |= JUBILACION.contains(tipo);
             if (gravado != null && exento != null && gravado.signum() == 0 && exento.signum() == 0) {
                 errores.add("NOM75/NOM110: la percepción " + tipo + " tiene ImporteGravado e ImporteExento en cero.");
@@ -151,6 +155,17 @@ public final class ReglasNomina {
         // Acordado con el contador (docs/SAT/nomina-1.2/README.md): 022, 023 y 025 solo con régimen 13
         if (indemnizacion && !"13".equals(regimen)) {
             errores.add("Régimen 13: las percepciones 022, 023 y 025 (separación o indemnización) van con TipoRegimen 13, en su propio recibo.");
+        }
+        // N8: el régimen 13 lleva solo esas percepciones (preg. 10) y va en nómina E (tabla del cliente, 26/11/2026).
+        if ("13".equals(regimen)) {
+            if (!otrasQueIndemnizacion.isEmpty() || !indemnizacion) {
+                errores.add("Régimen 13: con TipoRegimen 13 solo van las percepciones 022, 023 o 025 (hay "
+                        + (otrasQueIndemnizacion.isEmpty() ? "ninguna" : String.join(", ", otrasQueIndemnizacion))
+                        + "); el sueldo u otras percepciones van en otro recibo.");
+            }
+            if (!"E".equals(tipoNomina)) {
+                errores.add("Régimen 13: con TipoRegimen 13 la nómina debe ser extraordinaria (TipoNomina E).");
+            }
         }
 
         BigDecimal dias = numero(nomina.getAttribute("NumDiasPagados"));
