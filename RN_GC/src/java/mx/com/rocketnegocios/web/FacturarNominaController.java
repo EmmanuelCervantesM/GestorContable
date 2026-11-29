@@ -1077,9 +1077,11 @@ public class FacturarNominaController implements Serializable {
         List<String> listaCodigos = new ArrayList<>();
         usuario = usuariosFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario());
         listaDirUsuario = dirUsuarioFacade.obtenerDireccionesporUsuario(usuario);
-        listaCodigos.add(usuario.getCodigoPostal() + " - " + usuario.getProveedorId());
+        listaCodigos.add(mx.com.rocketnegocios.util.CodigoPostal.opcion(usuario.getCodigoPostal(), usuario.getProveedorId()));
         for (int i = 0; i < listaDirUsuario.size(); i++) {
-            listaCodigos.add(listaDirUsuario.get(i).getCodigoPostal() + " - " + listaDirUsuario.get(i).getTipo());
+            if (listaDirUsuario.get(i).getCodigoPostal() != null) {
+                listaCodigos.add(mx.com.rocketnegocios.util.CodigoPostal.opcion(listaDirUsuario.get(i).getCodigoPostal(), listaDirUsuario.get(i).getTipo()));
+            }
         }
         return listaCodigos;
     }

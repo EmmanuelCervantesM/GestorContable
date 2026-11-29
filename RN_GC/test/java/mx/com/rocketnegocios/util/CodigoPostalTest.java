@@ -27,4 +27,12 @@ public class CodigoPostalTest {
         assertFalse(CodigoPostal.esValido(999));
         assertFalse(CodigoPostal.esValido(100000));
     }
+
+    // S10: la opción de la lista de lugares de expedición empieza con los 5 dígitos que las pantallas cortan con substring(0,5).
+    @Test
+    public void s10LaOpcionEmpiezaConCincoDigitos() {
+        assertEquals(CodigoPostal.opcion(6060, "Matriz"), "06060 - Matriz");
+        assertEquals(CodigoPostal.opcion(6060, null).substring(0, 5), "06060");
+        assertEquals(CodigoPostal.opcion(90110, "Sucursal"), "90110 - Sucursal");
+    }
 }
