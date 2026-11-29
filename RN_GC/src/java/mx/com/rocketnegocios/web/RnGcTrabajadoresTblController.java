@@ -327,7 +327,8 @@ public class RnGcTrabajadoresTblController implements Serializable {
                 String salarioBase = getCellValue(row.getCell(9)).trim();
                 String salarioDiarioIntegrado = getCellValue(row.getCell(10)).trim();
                 String entidadFederativa = getCellValue(row.getCell(11)).trim();
-                String codigoPostal = getCellValue(row.getCell(12)).trim();
+                // Una celda numérica pierde el cero inicial (06600 queda 6600).
+                String codigoPostal = mx.com.rocketnegocios.util.AltaTrabajador.completarCodigoPostal(getCellValue(row.getCell(12)).trim());
                 String regimenContratacion = getCellValue(row.getCell(13)).trim();
                 String riesgoPuesto = getCellValue(row.getCell(14)).trim();
                 String tipoContrato = getCellValue(row.getCell(15)).trim();
@@ -394,6 +395,19 @@ public class RnGcTrabajadoresTblController implements Serializable {
                 validarObligatorio(faltantes, regimenFiscal, "Régimen fiscal");
                 validarObligatorio(faltantes, entidadFederativa, "Entidad federativa");
                 validarObligatorio(faltantes, codigoPostal, "Código postal");
+                // N6: formato que pide el formulario VBA del .xlsm del cliente.
+                if (!codigoPostal.isEmpty() && !mx.com.rocketnegocios.util.AltaTrabajador.codigoPostalValido(codigoPostal)) {
+                    faltantes.add("Código postal (5 dígitos)");
+                }
+                if (!email.isEmpty() && !mx.com.rocketnegocios.util.AltaTrabajador.correoValido(email)) {
+                    faltantes.add("Correo (formato inválido)");
+                }
+                if (!salarioBase.isEmpty() && !mx.com.rocketnegocios.util.AltaTrabajador.importeValido(salarioBase)) {
+                    faltantes.add("Salario base (número con 2 decimales como máximo)");
+                }
+                if (!salarioDiarioIntegrado.isEmpty() && !mx.com.rocketnegocios.util.AltaTrabajador.importeValido(salarioDiarioIntegrado)) {
+                    faltantes.add("Salario diario integrado (número con 2 decimales como máximo)");
+                }
                 validarObligatorio(faltantes, regimenContratacion, "Régimen de contratación");
                 validarObligatorio(faltantes, tipoContrato, "Tipo de contrato");
 
