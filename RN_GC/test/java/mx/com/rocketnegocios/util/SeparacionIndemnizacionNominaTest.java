@@ -81,6 +81,26 @@ public class SeparacionIndemnizacionNominaTest {
     }
 
     @Test
+    public void totalPercepcionesSumaGravadoYExentoDeTodas() {
+        // NOM37: TotalPercepciones = TotalSueldos + TotalSeparacionIndemnizacion + TotalJubilacionPensionRetiro,
+        // y cada uno es gravado más exento. El finiquito de prueba del 29/11 salía con 40,000 en vez de 60,000.
+        List<RnGcNomSolicitudesLineasTbl> lineas = Arrays.asList(
+                percepcion("001", "1000.00", "0.00"), percepcion("002", "1500.00", "2000.50"), percepcion("025", "40000.00", "20000.00"));
+        assertEquals(SeparacionIndemnizacionNomina.totalPercepciones(lineas), new BigDecimal("64500.50"));
+        assertEquals(SeparacionIndemnizacionNomina.totalPercepciones(null), new BigDecimal("0.00"));
+    }
+
+    @Test
+    public void totalSueldosIncluyeElExentoSinIndemnizacion() throws Exception {
+        // Aguinaldo con parte exenta: TotalSueldos también lleva el exento (NOM37).
+        SeparacionIndemnizacionNomina.Calculo c = SeparacionIndemnizacionNomina.calcular(
+                Arrays.asList(percepcion("001", "1000.00", "0.00"), percepcion("002", "1500.00", "2000.50")),
+                fecha("2020-03-01"), fecha("2026-03-01"), BigDecimal.ONE);
+        assertEquals(c.getTotalSueldos(), new BigDecimal("4500.50"));
+        assertTrue(c.haySueldos());
+    }
+
+    @Test
     public void sinIndemnizacionNoHayCalculo() throws Exception {
         SeparacionIndemnizacionNomina.Calculo c = SeparacionIndemnizacionNomina.calcular(
                 Arrays.asList(percepcion("001", "1000.00", "0.00")), fecha("2020-03-01"), fecha("2026-03-01"), BigDecimal.ONE);

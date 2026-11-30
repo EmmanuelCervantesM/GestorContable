@@ -158,6 +158,24 @@ public final class SeparacionIndemnizacionNomina {
         return c;
     }
 
+    /**
+     * Nomina.TotalPercepciones (NOM37): gravado más exento de todas las percepciones, que es la suma
+     * de TotalSueldos, TotalSeparacionIndemnizacion y TotalJubilacionPensionRetiro. Con 2 decimales.
+     */
+    public static BigDecimal totalPercepciones(List<RnGcNomSolicitudesLineasTbl> percepciones) {
+        BigDecimal total = BigDecimal.ZERO;
+        if (percepciones != null) {
+            for (RnGcNomSolicitudesLineasTbl linea : percepciones) {
+                if (linea == null) {
+                    continue;
+                }
+                total = total.add(linea.getTotalGravado() == null ? BigDecimal.ZERO : linea.getTotalGravado())
+                        .add(linea.getTotalExento() == null ? BigDecimal.ZERO : linea.getTotalExento());
+            }
+        }
+        return dos(total);
+    }
+
     /** Agrega el nodo al final de {@code percepciones} (después de los nodos Percepcion, como pide el XSD). */
     public static void agregar(Document doc, Element percepciones, Calculo c) {
         if (c == null || !c.indemnizacion) {

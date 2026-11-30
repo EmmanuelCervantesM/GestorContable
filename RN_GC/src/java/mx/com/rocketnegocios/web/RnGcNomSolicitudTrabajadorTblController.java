@@ -1625,7 +1625,9 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             listaOtrosPagos = new ArrayList<>();
             listaIncapacidad = new ArrayList<>();
 
-            BigDecimal totalSumPercepciones = solicitudLineasFacade.obtenerTotalPercepciones(solicitudTrabajador.getId());
+            // NOM37: gravado más exento de cada percepción (antes solo se sumaba el gravado).
+            BigDecimal totalSumPercepciones = SeparacionIndemnizacionNomina.totalPercepciones(
+                    solicitudLineasFacade.obtenerPercepcionesConTipoRegistro(solicitudTrabajador.getId()));
             System.out.println("Total percepciones: " + totalSumPercepciones);  // Ej: 1234.50
 
             BigDecimal totalSumDeducciones = solicitudLineasFacade.obtenerTotalDeducciones(solicitudTrabajador.getId());
@@ -2079,14 +2081,11 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                     solicitudTrabajador.getTrabajadorId().getFechaInicio(), solicitudTrabajador.getFechaPago(),
                     ultimoSueldoMensual(solicitudTrabajador.getTrabajadorId()));
             avisoIndemnizacion = separacion.getAviso();
-            if (!separacion.hayIndemnizacion()) {
-                Attr totalSueldo = doc.createAttribute("TotalSueldos");
-                totalSueldo.setValue(String.valueOf(totalSumPercepciones));
-                percepciones.setAttributeNode(totalSueldo);
-            } else {
-                if (separacion.haySueldos()) {
-                    percepciones.setAttribute("TotalSueldos", separacion.getTotalSueldos().toPlainString());
-                }
+            // NOM37: TotalSueldos lleva gravado más exento de las percepciones que no son 022, 023, 025, 039 ni 044.
+            if (separacion.haySueldos()) {
+                percepciones.setAttribute("TotalSueldos", separacion.getTotalSueldos().toPlainString());
+            }
+            if (separacion.hayIndemnizacion()) {
                 percepciones.setAttribute("TotalSeparacionIndemnizacion", separacion.getTotalPagado().toPlainString());
             }
             Attr totalGravado = doc.createAttribute("TotalGravado");
