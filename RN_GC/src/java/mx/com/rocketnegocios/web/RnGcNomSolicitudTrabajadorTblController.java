@@ -250,7 +250,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
     /** R5: estatus del recibo cuyo XML sellado se mandó al PAC sin obtener el timbre. */
     static final String ESTATUS_PENDIENTE_PAC = "P";
     /** R5: estatus del CFDI que guarda el XML sellado enviado, para reenviarlo igual. */
-    static final String CFDI_SIN_RESPUESTA = "Sin respuesta del PAC";
+    static final String CFDI_SIN_RESPUESTA = "Sin respuesta PAC"; // cabe en estatus varchar(20)
     /** A1: errores de esquema del último XML que no se mandó al PAC; null si no hubo. */
     private String errorXsd = null;
     /** Recibo que se va a cancelar, con el motivo y el UUID que lo sustituye (solo con 01). */
@@ -957,7 +957,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
 
     /**
      * R5, R8 y R17: el XML sellado se mandó al PAC y no regresó timbre. Puede haber timbrado, así que
-     * se guarda ese mismo XML en el CFDI («Sin respuesta del PAC») y el recibo queda con estatus "P":
+     * se guarda ese mismo XML en el CFDI («Sin respuesta PAC») y el recibo queda con estatus "P":
      * al volver a timbrarlo se reenvía igual, sin volver a sellar (F1, el PAC lo recuerda 100 días).
      */
     private void guardarPendiente(RnGcNomSolicitudTrabajadorTbl soliTrabajador, String xmlSellado, String motivo) {

@@ -5,6 +5,7 @@
  */
 package mx.com.rocketnegocios.beans;
 
+import java.util.List;
 import javax.ejb.Stateless;
 import javax.persistence.EntityManager;
 import javax.persistence.NoResultException;
@@ -49,19 +50,23 @@ public class RnGcNomTrabajadorCfdisTblFacade extends AbstractFacade<RnGcNomTraba
         return trabajadorCfdi;
     }
 
+    /**
+     * CFDI más reciente del recibo, buscado por el id del recibo. La consulta compara el id (no la
+     * entidad): la consulta con nombre espera el recibo completo y fallaba con un {@code int}.
+     */
     public RnGcNomTrabajadorCfdisTbl obtenerXSoliTrabajdorId(int soliTrabajadorID) {
-
         try {
-            return em.createNamedQuery(
-                    "RnGcNomTrabajadorCfdisTbl.findBysolicitudTrabajdorId",
+            List<RnGcNomTrabajadorCfdisTbl> ligas = em.createQuery(
+                    "SELECT r FROM RnGcNomTrabajadorCfdisTbl r WHERE r.solicitudTrabajdorId.id = :id ORDER BY r.id DESC",
                     RnGcNomTrabajadorCfdisTbl.class)
-                    .setParameter("solicitudTrabajdorId", soliTrabajadorID)
-                    .getSingleResult();
-
-        } catch (NoResultException ex) {
-            System.out.println("No se encontraron CFDI para la solicitud: " + soliTrabajadorID);
-            return null;
-
+                    .setParameter("id", soliTrabajadorID)
+                    .setMaxResults(1)
+                    .getResultList();
+            if (ligas.isEmpty()) {
+                System.out.println("No se encontraron CFDI para la solicitud: " + soliTrabajadorID);
+                return null;
+            }
+            return ligas.get(0);
         } catch (Exception e) {
             e.printStackTrace();
             return null;
