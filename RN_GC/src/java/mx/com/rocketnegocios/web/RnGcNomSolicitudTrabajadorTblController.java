@@ -2404,7 +2404,8 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             timbrePrevio = timbre != null && RespuestaPac.esPreviamenteTimbrado(rt.getResultado());
             if (timbre == null && rt.getResultado() != null && rt.getResultado().length() > 0) {
                 System.out.println("Error al generar timbrado: " + rt.getResultado());
-                JsfUtil.addErrorMessage("Error " + rt.getResultado());
+                // Un solo mensaje por recibo, con el nombre del trabajador y la respuesta del PAC.
+                errorXsd = "el PAC rechazó el recibo (" + rt.getResultado() + "). No se gastó timbre; corrija y vuelva a timbrar.";
                 cfdisId.setRespuestaTimbrado(rt.getResultado());
             } else if (timbre == null) {
                 // R8 y R17: sin error y sin timbre no se sabe si timbró; se guarda para reenviarlo igual.

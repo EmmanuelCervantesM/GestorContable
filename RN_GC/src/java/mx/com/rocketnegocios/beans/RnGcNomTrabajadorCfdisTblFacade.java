@@ -10,6 +10,7 @@ import javax.ejb.Stateless;
 import javax.persistence.EntityManager;
 import javax.persistence.NoResultException;
 import javax.persistence.PersistenceContext;
+import javax.persistence.TypedQuery;
 import mx.com.rocketnegocios.entities.RnGcNomSolicitudTrabajadorTbl;
 import mx.com.rocketnegocios.entities.RnGcNomTrabajadorCfdisTbl;
 
@@ -56,12 +57,7 @@ public class RnGcNomTrabajadorCfdisTblFacade extends AbstractFacade<RnGcNomTraba
      */
     public RnGcNomTrabajadorCfdisTbl obtenerXSoliTrabajdorId(int soliTrabajadorID) {
         try {
-            List<RnGcNomTrabajadorCfdisTbl> ligas = em.createQuery(
-                    "SELECT r FROM RnGcNomTrabajadorCfdisTbl r WHERE r.solicitudTrabajdorId.id = :id ORDER BY r.id DESC",
-                    RnGcNomTrabajadorCfdisTbl.class)
-                    .setParameter("id", soliTrabajadorID)
-                    .setMaxResults(1)
-                    .getResultList();
+            List<RnGcNomTrabajadorCfdisTbl> ligas = ligasPorIdRecibo(em, soliTrabajadorID).getResultList();
             if (ligas.isEmpty()) {
                 System.out.println("No se encontraron CFDI para la solicitud: " + soliTrabajadorID);
                 return null;
@@ -71,6 +67,17 @@ public class RnGcNomTrabajadorCfdisTblFacade extends AbstractFacade<RnGcNomTraba
             e.printStackTrace();
             return null;
         }
+    }
+
+    /** Consulta de {@link #obtenerXSoliTrabajdorId}; su parámetro {@code id} es el id del recibo. */
+    static final String JPQL_LIGA_POR_ID_RECIBO
+            = "SELECT r FROM RnGcNomTrabajadorCfdisTbl r WHERE r.solicitudTrabajdorId.id = :id ORDER BY r.id DESC";
+
+    /** La liga más reciente del recibo con ese id. */
+    static TypedQuery<RnGcNomTrabajadorCfdisTbl> ligasPorIdRecibo(EntityManager em, int idRecibo) {
+        return em.createQuery(JPQL_LIGA_POR_ID_RECIBO, RnGcNomTrabajadorCfdisTbl.class)
+                .setParameter("id", idRecibo)
+                .setMaxResults(1);
     }
 
 }
