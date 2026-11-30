@@ -2631,7 +2631,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
         parametros.put("RegimenFiscal", cfdisId.getClaveRegimenFiscal());
         parametros.put("NoSerie_CSD", cfdisId.getSerie());
         parametros.put("Folio_Fiscal", cfdisId.getFolio());
-        parametros.put("CodigoPostal", cfdisId.getLugarExpedicion());
+        parametros.put("CodigoPostal", String.format("%05d", cfdisId.getLugarExpedicion())); // 06060, no 6060
         parametros.put("FechaHora_Emision", new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss").format(cfdisId.getFechaExpedicion()));
         parametros.put("QR", imagenqr);
         parametros.put("Logo", imagenLogo);
@@ -2708,8 +2708,8 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
         }
         System.out.println("Generando PDF - Parte 5");
         parametros.put("EfectoComprobante", "N - Nomina");
-        parametros.put("Uso_CFDI", "P01 - Por definir");
-        parametros.put("FormaPago", "99 - Por definir");
+        parametros.put("Uso_CFDI", "CN01 - Nómina"); // mismo UsoCFDI que el XML
+        parametros.put("FormaPago", null); // el XML de nómina no lleva FormaPago (crearXML lo omite con TipoComprobante N)
         parametros.put("MetodoPago", "PUE - Pago en una sola exhibicion");
         parametros.put("moneda", "MXN - Peso Mexicano");
         parametros.put("listaPercepciones", listaPercepciones);
@@ -2888,7 +2888,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                     System.out.println("Parte Media 0");
                     parametros.put("NoSerie_CSD", cfdisId.getSerie());
                     parametros.put("Folio_Fiscal", cfdisId.getFolio());
-                    parametros.put("CodigoPostal", cfdisId.getLugarExpedicion());
+                    parametros.put("CodigoPostal", String.format("%05d", cfdisId.getLugarExpedicion())); // 06060, no 6060
                     parametros.put("FechaHora_Emision", new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss").format(cfdisId.getFechaExpedicion()));
                     parametros.put("QR", imagenqr);
                     parametros.put("Logo", imagenLogo);
@@ -2964,8 +2964,8 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                         }
                     }
                     parametros.put("EfectoComprobante", "N - Nomina");
-                    parametros.put("Uso_CFDI", "P01 - Por definir");
-                    parametros.put("FormaPago", "99 - Por definir");
+                    parametros.put("Uso_CFDI", "CN01 - Nómina"); // mismo UsoCFDI que el XML
+                    parametros.put("FormaPago", null); // el XML de nómina no lleva FormaPago (crearXML lo omite con TipoComprobante N)
                     parametros.put("MetodoPago", "PUE - Pago en una sola exhibicion");
                     parametros.put("moneda", "MXN - Peso Mexicano");
                     System.out.println("Parte Media 109");
