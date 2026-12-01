@@ -1350,15 +1350,4 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
         }
         em.flush();
     }
-    //elimina varias cuentas en una sola transacción si una falla no se elimina ninguna
-    public void eliminarVarias(List<Integer> ids) {
-        for (Integer id : ids) {
-            RnGcCatalogoCuentasTbl c = em.find(RnGcCatalogoCuentasTbl.class, id);
-            if (c != null) {
-                em.remove(c);
-            }
-        }
-        em.flush();
-    }
-
 }

@@ -2459,87 +2459,10 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
         }
         return null;
     }
-    
-    // ================== ELIMINAR VARIAS CUENTAS (CTR17) ==================
-    private List<RnGcCatalogoCuentasTbl> seleccionadas = new ArrayList<>();
-
-    public List<RnGcCatalogoCuentasTbl> getSeleccionadas() {
-        return seleccionadas;
+    //Explica con un ejemplo cómo debe empezar la cuenta según su código agrupador
+    static String mensajeFamiliaIncorrecta(String numero, String codigo) {
+        String familia = codigo.split("\\.")[0];
+        String ejemplo = codigo.contains(".") ? familia + "-1" : familia;
+        return "Con el código agrupador " + codigo + ", el número de cuenta debe empezar con " + familia + ". Por ejemplo: " + ejemplo + " (se guarda como " + normalizarNumeroCuenta(ejemplo) + ")." + " Escribiste " + numero + ".";
     }
-
-    public void setSeleccionadas(List<RnGcCatalogoCuentasTbl> seleccionadas) {
-        this.seleccionadas = seleccionadas;
-    }
-
-    //ver y Editar trabajan con una sola cuenta solo se activan si hay exactamente una marcada 
-    public void cambioSeleccion() {
-        selected = (seleccionadas != null && seleccionadas.size() == 1) ? seleccionadas.get(0) : null;
-    }
-
-    //elimina todas las marcadas en una sola transacción o se eliminan todas o ninguna
-    public void eliminarSeleccionadas() {
-        if (seleccionadas == null || seleccionadas.isEmpty()) {
-            JsfUtil.addErrorMessage("Selecciona al menos una cuenta.");
-            return;
-        }
-        RnGcUsuariosTbl user = usuarioFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario());
-        List<RnGcCatalogoCuentasTbl> todas = ejbFacade.obtenerListaCuentas(user);
-        Set<String> marcadas = new HashSet<>();
-        for (RnGcCatalogoCuentasTbl c : seleccionadas) {
-            marcadas.add(c.getNumeroCuenta());
-        }
-
-        List<String> problemas = new ArrayList<>();
-        for (RnGcCatalogoCuentasTbl c : seleccionadas) {
-            long movimientos = ejbFacade.contarMovimientos(c);
-            if (movimientos > 0) {
-                problemas.add(c.getNumeroCuenta() + " tiene " + movimientos + " movimiento(s) en pólizas");
-                continue;
-            }
-            String prefijo = c.getNumeroCuenta() + "-";
-            if (todas != null) {
-                for (RnGcCatalogoCuentasTbl t : todas) {
-                    if (t.getNumeroCuenta() != null && t.getNumeroCuenta().startsWith(prefijo)
-                            && !marcadas.contains(t.getNumeroCuenta())) {
-                        problemas.add(c.getNumeroCuenta() + " tiene la subcuenta " + t.getNumeroCuenta() + " que no está marcada");
-                        break;
-                    }
-                }
-            }
-        }
-        if (!problemas.isEmpty()) {
-            String detalle = String.join("; ", problemas.subList(0, Math.min(10, problemas.size())));
-            if (problemas.size() > 10) {
-                detalle += "; y " + (problemas.size() - 10) + " más";
-            }
-            JsfUtil.addErrorMessage("No se eliminó ninguna cuenta. " + detalle + ".");
-            return;
-        }
-
-        // De la más profunda a la más general
-        List<RnGcCatalogoCuentasTbl> orden = new ArrayList<>(seleccionadas);
-        orden.sort(Comparator.comparingInt((RnGcCatalogoCuentasTbl c) -> {
-            Integer n = calcularNivelCuenta(c.getNumeroCuenta());
-            return n == null ? 0 : n;
-        }).reversed());
-        List<Integer> ids = new ArrayList<>();
-        for (RnGcCatalogoCuentasTbl c : orden) {
-            ids.add(c.getId());
-        }
-        try {
-            ejbFacade.eliminarVarias(ids);
-            JsfUtil.addSuccessMessage("Se eliminaron " + ids.size() + " cuenta(s).");
-            seleccionadas.clear();
-            selected = null;
-            items = null;
-        } catch (EJBException ex) {
-            Logger.getLogger(getClass().getName()).log(Level.SEVERE, "Error al eliminar cuentas", ex);
-            Throwable causa = ex;
-            while (causa.getCause() != null) {
-                causa = causa.getCause();
-            }
-            JsfUtil.addErrorMessage("No se eliminó ninguna cuenta. Detalle: " + causa.getMessage());
-        }
-    }
-
 }
