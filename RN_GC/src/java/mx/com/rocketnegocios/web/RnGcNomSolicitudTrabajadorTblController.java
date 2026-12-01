@@ -545,7 +545,6 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
     public void prepararEdicionPercepcionesDeducciones() {
         System.out.println("Cargando deducciones...");
         cargarLineas(); // ✅ Asegura que cargas los datos antes de clonar
-        ultimoSueldoOriginal = selected != null ? selected.getUltimoSueldoMensOrd() : null;
         System.out.println(".../Iniciando..");
         // Clonar listas actuales
         this.percepcionesOriginal = new ArrayList<>();
@@ -672,6 +671,8 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
 
     public void setSelected(RnGcNomSolicitudTrabajadorTbl selected) {
         this.selected = selected;
+        // Aquí y no en prepararEdicion...: el actionListener del lápiz corre antes que este action.
+        ultimoSueldoOriginal = selected != null ? selected.getUltimoSueldoMensOrd() : null;
         cargarPercepcionesYDeducciones();
     }
 
