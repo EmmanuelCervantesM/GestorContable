@@ -160,8 +160,8 @@ public final class SeparacionIndemnizacionNomina {
 
     /**
      * UltimoSueldoMensOrd (art. 95 LISR): el capturado en el recibo si es mayor que 0; si no, el salario
-     * base diario × 30. No se fija un factor: unos contadores usan 30 y otros 30.4 (pregunta 10 del
-     * contador, 01/12/2026). Con 2 decimales; 0.00 si el salario no es un número.
+     * base diario × 30. No se fija un factor: se puede usar 30, 30.4 o el sueldo real del último mes.
+     * Con 2 decimales; 0.00 si el salario no es un número.
      */
     public static BigDecimal ultimoSueldoMensOrd(BigDecimal capturado, String salarioBaseDiario) {
         if (capturado != null && capturado.signum() > 0) {

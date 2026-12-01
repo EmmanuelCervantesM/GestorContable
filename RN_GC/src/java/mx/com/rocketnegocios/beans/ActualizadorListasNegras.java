@@ -47,7 +47,7 @@ public class ActualizadorListasNegras {
     private static final Logger LOG = Logger.getLogger(ActualizadorListasNegras.class.getName());
 
     public static final int USUARIO_SISTEMA = 0;
-    /** v2.36 preg. 30: se reintenta hasta 3 veces y al 3er fallo se avisa al administrador. */
+    /** Se reintenta hasta 3 veces y al 3er fallo se avisa al administrador. */
     public static final int MAX_INTENTOS = 3;
     static final int DIAS_POR_PASADA = 15;
     /** Un listado nuevo con menos de esta fracción de los registros vigentes no se carga. */

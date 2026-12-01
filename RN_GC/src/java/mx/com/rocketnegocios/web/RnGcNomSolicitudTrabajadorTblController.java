@@ -1334,7 +1334,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
 
     /**
      * Último sueldo mensual ordinario (art. 95 LISR) para SeparacionIndemnizacion: el capturado en el
-     * recibo o, si está vacío, el salario base diario × 30 (pregunta 10 del contador).
+     * recibo o, si está vacío, el salario base diario × 30.
      */
     private static java.math.BigDecimal ultimoSueldoMensual(RnGcNomSolicitudTrabajadorTbl recibo) {
         return SeparacionIndemnizacionNomina.ultimoSueldoMensOrd(recibo.getUltimoSueldoMensOrd(),

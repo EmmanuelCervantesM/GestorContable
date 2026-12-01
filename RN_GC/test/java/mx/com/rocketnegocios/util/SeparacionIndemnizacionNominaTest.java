@@ -148,7 +148,7 @@ public class SeparacionIndemnizacionNominaTest {
 
     @Test
     public void ultimoSueldoUsaElCapturadoOSalarioPorTreinta() {
-        // Pregunta 10 del contador (01/12/2026): se propone salario × 30 y el usuario lo puede cambiar.
+        // Se propone salario × 30 y el usuario lo puede cambiar.
         assertEquals(SeparacionIndemnizacionNomina.ultimoSueldoMensOrd(null, "500.00"), new BigDecimal("15000.00"));
         assertEquals(SeparacionIndemnizacionNomina.ultimoSueldoMensOrd(BigDecimal.ZERO, " 500 "), new BigDecimal("15000.00"));
         assertEquals(SeparacionIndemnizacionNomina.ultimoSueldoMensOrd(new BigDecimal("15200.00"), "500.00"),

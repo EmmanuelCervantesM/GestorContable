@@ -14,7 +14,7 @@
         </ui:define>
 
         <ui:define name="body">
-            <!-- CTR-12 (v2.36 preg. 30): revisiones automáticas que fallaron 3 veces seguidas -->
+            <!-- CTR-12: revisiones automáticas que fallaron 3 veces seguidas -->
             <h:panelGroup layout="block" rendered="#{not empty rnGcListaNegraTblController.revisionesAgotadas}"
                           style="border:2px solid #d32f2f;background:#fdecea;color:#b71c1c;padding:8px 12px;margin-bottom:10px">
                 <strong>La actualización automática de listas negras falló 3 veces seguidas y ya no se reintenta sola:</strong>

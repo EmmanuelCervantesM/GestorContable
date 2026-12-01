@@ -21,7 +21,7 @@ import mx.com.rocketnegocios.entities.RnGcListaNegraRevisionTbl;
  * CTR-12: al terminar una revisión (carga del CSV, DOF o cruce con CFDI) manda un solo correo
  * resumen a cada usuario que recibió avisos nuevos. Los avisos ya van al contribuyente que
  * tiene al cliente o proveedor (el que factura) y a su despacho, cada uno con su renglón, así
- * que a cada uno le llega su propio resumen. No se guarda bitácora del envío (v2.36 preg. 7):
+ * que a cada uno le llega su propio resumen. No se guarda bitácora del envío:
  * si un correo falla solo se registra en el log del servidor; los avisos siguen en pantalla.
  */
 @Stateless

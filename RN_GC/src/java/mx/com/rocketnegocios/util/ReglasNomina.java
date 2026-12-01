@@ -192,11 +192,11 @@ public final class ReglasNomina {
         revisarNodosEspeciales(nomina, indemnizacion, jubilacion, errores);
         revisarIncapacidades(nomina, incapacidad, suma014, errores);
         revisarCompensacion(nomina, errores);
-        // Acordado con el contador (docs/SAT/nomina-1.2/README.md): 022, 023 y 025 solo con régimen 13
+        // Guía de llenado de nómina (c_TipoRegimen): 022, 023 y 025 solo con régimen 13
         if (indemnizacion && !"13".equals(regimen)) {
             errores.add("Régimen 13: las percepciones 022, 023 y 025 (separación o indemnización) van con TipoRegimen 13, en su propio recibo.");
         }
-        // N8: el régimen 13 lleva solo esas percepciones (preg. 10) y va en nómina E (tabla del cliente, 26/11/2026).
+        // El régimen 13 lleva solo esas percepciones y va en nómina E (reglas de indemnización del cliente).
         if ("13".equals(regimen)) {
             if (!otrasQueIndemnizacion.isEmpty() || !indemnizacion) {
                 errores.add("Régimen 13: con TipoRegimen 13 solo van las percepciones 022, 023 o 025 (hay "
