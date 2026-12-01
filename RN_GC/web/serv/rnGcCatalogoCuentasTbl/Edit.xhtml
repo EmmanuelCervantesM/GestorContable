@@ -20,7 +20,7 @@
                             <p:ajax event="blur" update="descripcionCuenta, msg" listener="#{rnGcCatalogoCuentasTblController.validarDescripcion()}"/>
                         </p:inputText>
                         <p:outputLabel value="Nivel de cuenta: *" for="nivel" />
-                        <p:inputText id="nivel" value="#{rnGcCatalogoCuentasTblController.selected.adicional2}" title="nivel" style="width:350px"/>
+                        <p:inputText id="nivel" value="#{rnGcCatalogoCuentasTblController.selected.adicional2}" title="nivel" style="width:350px" readonly="true"/>
                         <p:outputLabel value="#{bundle.CreateRnGcCatalogoCuentasTblLabel_codigoAgrupadorSatId} *" for="codigoAgrupadorSatId" />
                         <p:selectOneMenu id="codigoAgrupadorSatId" value="#{rnGcCatalogoCuentasTblController.selected.codigoAgrupadorSatId}" 
                                          filter="true" filterMatchMode="contains" style="width:350px" panelStyle="width:350px">

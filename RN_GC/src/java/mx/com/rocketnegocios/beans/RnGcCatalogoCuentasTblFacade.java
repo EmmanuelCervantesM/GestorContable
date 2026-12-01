@@ -7,11 +7,7 @@ package mx.com.rocketnegocios.beans;
 
 import javax.annotation.security.PermitAll;
 import java.math.BigDecimal;
-import java.util.ArrayList;
-import java.util.Calendar;
-import java.util.Collections;
-import java.util.Date;
-import java.util.List;
+
 import javax.ejb.Stateless;
 import javax.persistence.EntityManager;
 import javax.persistence.NoResultException;
@@ -1343,4 +1339,26 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
         }
         return lista; 
     }
+    
+    /**
+     * Guarda varias cuentas en una sola transacción.
+     * Si una falla, se revierte todo y no queda ninguna guardada.
+     */
+    public void crearVarias(List<RnGcCatalogoCuentasTbl> cuentas) {
+        for (RnGcCatalogoCuentasTbl c : cuentas) {
+            em.persist(c);
+        }
+        em.flush();
+    }
+    //elimina varias cuentas en una sola transacción si una falla no se elimina ninguna
+    public void eliminarVarias(List<Integer> ids) {
+        for (Integer id : ids) {
+            RnGcCatalogoCuentasTbl c = em.find(RnGcCatalogoCuentasTbl.class, id);
+            if (c != null) {
+                em.remove(c);
+            }
+        }
+        em.flush();
+    }
+
 }

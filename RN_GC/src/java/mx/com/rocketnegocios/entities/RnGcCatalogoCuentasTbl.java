@@ -14,6 +14,7 @@ import javax.persistence.JoinColumn;
 import javax.persistence.ManyToOne;
 import javax.persistence.NamedQueries;
 import javax.persistence.NamedQuery;
+import javax.persistence.OneToMany;
 import javax.persistence.PrePersist;
 import javax.persistence.PreUpdate;
 import javax.persistence.Table;
@@ -22,6 +23,7 @@ import javax.persistence.TemporalType;
 import javax.persistence.Transient;
 import javax.validation.constraints.Size;
 import javax.xml.bind.annotation.XmlTransient;
+
 
 @Entity
 @Table(name = "rn_gc_catalogo_cuentas_tbl")
@@ -134,6 +136,7 @@ public class RnGcCatalogoCuentasTbl implements Serializable {
     @ManyToOne(optional = false)
     
     private RnGcCodigoAgrupadorSatTbl codigoAgrupadorSatId;
+    @OneToMany(mappedBy = "catalogoCuentasId")
     private Collection<RnGcPolizaLineasTbl> rnGcPolizaLineasTblCollection;
 
     // ===== CONSTRUCTORES =====

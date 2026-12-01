@@ -119,11 +119,10 @@
                                                             } else {
                                                                 PF('PeriodoNoActivoDialogo').show();
                                                             }"/>
-                            <p:commandButton value="Exportar en excel" ajax="false" actionListener="#{rnGcCatalogoCuentasTblController.exportarExcel(ActionEvent)}"/>
-                            <p:commandButton value="Exportar en pdf" ajax="false" actionListener="#{rnGcCatalogoCuentasTblController.exportarPdf()}">
-                                <p:fileDownload value="#{rnGcCatalogoCuentasTblController.downLoadFile}" />
+                                                      <p:commandButton value="Exportar en XML" ajax="false" icon="fa fa-arrow-down"
+                                             actionListener="#{rnGcCatalogoCuentasTblController.catalogoCuentasXML()}">
+                                <p:fileDownload value="#{rnGcCatalogoCuentasTblController.downLoadFile1}"/>
                             </p:commandButton>
-                            <p:commandButton value="Exportar en XML" ajax="false" icon="fa fa-arrow-down"><p:fileDownload value="#{rnGcCatalogoCuentasTblController.downLoadFile}"/></p:commandButton> 
                             <p:commandButton value="Descargar Plantilla" ajax="false" actionListener="#{rnGcCatalogoCuentasTblController.decargarPlantilla1()}">
                                 <p:fileDownload value="#{rnGcCatalogoCuentasTblController.downLoadFileP}" />
                             </p:commandButton>

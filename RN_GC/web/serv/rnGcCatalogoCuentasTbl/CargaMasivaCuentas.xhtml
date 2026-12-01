@@ -10,346 +10,148 @@
 
 <ui:composition>
 
-  <!-- =========================================
-       0) GROWL GLOBAL EN SU PROPIO FORM
-       ========================================= -->
+  <!-- Mensajes de la carga masiva -->
   <h:form id="GrowlForm">
-    <p:growl id="msgg" life="6000" showDetail="true" />
+    <p:growl id="msgg" life="8000" showDetail="true" />
   </h:form>
 
-  <!-- =========================================
-       0.1) JS DE PROGRESO FALSO
-       ========================================= -->
-  <h:outputScript target="body">
-  var __fakePBTimer = null;
-  function startFakeProgress(totalMs) {
-    try {
-      var stepMs = 200;
-      var steps = Math.max(1, Math.floor(totalMs / stepMs));
-      var val = 0;
-      if (PF('ProgDlg')) PF('ProgDlg').show();
-      if (PF('fakePB')) PF('fakePB').setValue(0);
-      __fakePBTimer = setInterval(function() {
-        val += Math.ceil(100 / steps);
-        if (val >= 100) { val = 100; }
-        if (PF('fakePB')) PF('fakePB').setValue(val);
-        if (val >= 100) {
-          clearInterval(__fakePBTimer);
-          __fakePBTimer = null;
-        }
-      }, stepMs);
-    } catch(e) { console &amp;&amp; console.warn(e); }
-  }
-  function stopFakeProgress(afterFn) {
-    try {
-      if (__fakePBTimer) { clearInterval(__fakePBTimer); __fakePBTimer = null; }
-      if (PF('fakePB')) PF('fakePB').setValue(100);
-      setTimeout(function(){
-        if (PF('ProgDlg')) PF('ProgDlg').hide();
-        if (typeof afterFn === 'function') afterFn();
-      }, 250);
-    } catch(e) { console &amp;&amp; console.warn(e); }
-  }
-</h:outputScript>
-
-
-  <!-- =========================================
-       1) DIÁLOGO: PROGRESO
-       ========================================= -->
-  <p:dialog id="ProgressDlg"
-            widgetVar="ProgDlg"
-            header="Procesando..."
+  <!-- Espera mientras el servidor trabaja -->
+  <p:dialog id="ProcesandoCargaDlg"
+            widgetVar="ProcesandoCargaDlg"
+            header="Procesando"
             modal="true" resizable="false"
             closable="false" draggable="false"
-            appendTo="@(body)" width="420">
-    <h:panelGroup layout="block" style="padding:8px">
-      <p:progressBar id="pb"
-                     widgetVar="fakePB"
-                     value="0"
-                     labelTemplate="{value}%"
-                     displayOnly="true"
-                     style="width:100%" />
-      <h:outputText value="Por favor espera mientras procesamos tu archivo..." />
+            appendTo="@(body)" width="360">
+    <h:panelGroup layout="block" style="padding:12px; text-align:center">
+      <i class="fa fa-spinner fa-spin fa-2x"></i>
+      <p>Espera un momento...</p>
     </h:panelGroup>
   </p:dialog>
 
-  <!-- =========================================
-       2) DIÁLOGO: CARGA / PREVALIDAR
-       ========================================= -->
+  <!-- 1) Subir archivo -->
   <p:dialog id="CargaMasivaDlg"
             widgetVar="CargaMasivaDialog"
-            header="Carga de Cuentas"
+            header="Carga masiva de cuentas"
             modal="true" resizable="false"
             appendTo="@(body)" width="620">
     <h:form id="UploadForm" enctype="multipart/form-data">
-      <p:panel header="Contabilidad - Cargar Cuentas">
-        <p:fileUpload id="uploader1"
-                      mode="advanced"
-                      styleClass="p-d-block p-mb-4"
-                      label="Buscar Archivo"
-                      cancelLabel="Cancelar"
-                      uploadLabel="Prevalidar"
-                      fileLimit="1"
-                      multiple="false"
-                      dragDropSupport="false"
-                      sequential="true"
-                      allowTypes="/(\.|\/)(xlsx)$/"
-                      accept=".xlsx"
-                      fileUploadListener="#{rnGcCatalogoCuentasTblController.leerxls}"
-                      process="@this"
-                      update=":GuardadoDlg :CuentasDlg :GrowlForm:msgg :RnGcCatalogoCuentasTblListForm:datalist"
-                      onstart="startFakeProgress(10000);"
-                      oncomplete="stopFakeProgress(function(){ if (PF('GuardadoDlg')) PF('GuardadoDlg').show(); if (PF('CuentasDialog')) PF('CuentasDialog').show(); });" />
-        <h:panelGroup layout="block" style="margin-top:6px">
-        </h:panelGroup>
-      </p:panel>
+      <h:panelGroup layout="block" style="margin-bottom:8px">
+        <h:outputText value="Usa el archivo de &quot;Descargar Plantilla&quot; y llena la hoja Cuentas. Primero se revisa todo el archivo; no se guarda nada hasta que confirmes." />
+      </h:panelGroup>
+      <p:fileUpload id="uploader1"
+                    mode="advanced"
+                    label="Buscar archivo"
+                    cancelLabel="Cancelar"
+                    uploadLabel="Revisar archivo"
+                    fileLimit="1"
+                    multiple="false"
+                    dragDropSupport="false"
+                    allowTypes="/(\.|\/)(xlsx)$/"
+                    accept=".xlsx"
+                    sizeLimit="5242880"
+                    invalidFileMessage="Solo se aceptan archivos .xlsx"
+                    invalidSizeMessage="El archivo no debe pasar de 5 MB"
+                    fileLimitMessage="Solo se puede subir un archivo"
+                    fileUploadListener="#{rnGcCatalogoCuentasTblController.leerxls}"
+                    process="@this"
+                    update=":ResultadoCargaForm :GrowlForm:msgg"
+                    onstart="PF('ProcesandoCargaDlg').show();"
+                    oncomplete="PF('ProcesandoCargaDlg').hide();" />
     </h:form>
   </p:dialog>
 
-  <!-- =========================================
-       3) DIÁLOGO: GUARDADO CORRECTO (PREVÁLIDAS)
-       ========================================= -->
-  <p:dialog id="GuardadoDlg"
-            widgetVar="GuardadoDlg"
-            header="Registros válidos (Guardado Correcto)"
+  <!-- 2) Resultado de la revisión -->
+  <p:dialog id="ResultadoCargaDlg"
+            widgetVar="ResultadoCargaDlg"
+            header="Resultado de la revisión"
             modal="true" resizable="false"
-            appendTo="@(body)" width="980">
-    <h:form id="GuardadoForm">
-      <h:panelGroup layout="block" style="margin-bottom:8px">
-        <h:outputText
-          value="Leídas: #{rnGcCatalogoCuentasTblController.totalLeidas}  |  Válidas: #{rnGcCatalogoCuentasTblController.totPrevalidas}  |  Rechazadas: #{rnGcCatalogoCuentasTblController.totRechazadas}" />
+            appendTo="@(body)" width="1050">
+    <h:form id="ResultadoCargaForm">
+
+      <h:panelGroup layout="block" style="margin-bottom:8px; font-weight:bold">
+        <h:outputText value="Leídas: #{rnGcCatalogoCuentasTblController.totalLeidas}  |  Válidas: #{rnGcCatalogoCuentasTblController.totPrevalidas}  |  Con errores: #{rnGcCatalogoCuentasTblController.totRechazadas}" />
       </h:panelGroup>
 
-      <!-- Tabla EDITABLE y con selección múltiple -->
-      <p:dataTable id="tablaPrevalidas"
-                   value="#{rnGcCatalogoCuentasTblController.prevalidas}"
-                   var="c"
-                   rowKey="#{c.numeroCuenta}"
-                   selectionMode="multiple"
-                   selection="#{rnGcCatalogoCuentasTblController.selectedPrevalidas}"
-                   rows="10"
-                   paginator="true"
-                   paginatorPosition="bottom"
-                   emptyMessage="No hay registros válidos."
-                   editable="true"
-                   editMode="cell"
-                   disabled="#{!rnGcCatalogoCuentasTblController.editar}">
-        <p:column selectionMode="multiple" style="width:40px;text-align:center" />
+      <p:tabView id="tabsCarga">
 
-        <p:column headerText="Cuenta" style="min-width:120px">
-          <p:cellEditor>
-            <f:facet name="output"><h:outputText value="#{c.numeroCuenta}" /></f:facet>
-            <f:facet name="input"><p:inputText value="#{c.numeroCuenta}" /></f:facet>
-          </p:cellEditor>
-        </p:column>
+        <p:tab title="Válidas (#{rnGcCatalogoCuentasTblController.totPrevalidas})">
+          <p:dataTable id="tablaPrevalidas"
+                       value="#{rnGcCatalogoCuentasTblController.prevalidas}"
+                       var="c"
+                       rows="10" paginator="true" paginatorPosition="bottom"
+                       rowsPerPageTemplate="10,25,50"
+                       emptyMessage="No hay cuentas válidas.">
+            <p:column headerText="Cuenta" style="width:120px"><h:outputText value="#{c.numeroCuenta}" /></p:column>
+            <p:column headerText="Descripción"><h:outputText value="#{c.descripcionCuenta}" /></p:column>
+            <p:column headerText="Nivel" style="width:50px; text-align:center"><h:outputText value="#{c.adicional2}" /></p:column>
+            <p:column headerText="Cód. agrupador" style="width:100px"><h:outputText value="#{c.codigoAgrupadorSatId.codigoAgrupador}" /></p:column>
+            <p:column headerText="Nat." style="width:45px; text-align:center"><h:outputText value="#{c.naturaleza}" /></p:column>
+            <p:column headerText="Tipo" style="width:45px; text-align:center"><h:outputText value="#{c.tipo}" /></p:column>
+            <p:column headerText="Subtipo" style="width:60px; text-align:center"><h:outputText value="#{c.subtipo}" /></p:column>
+            <p:column headerText="DIOT" style="width:50px; text-align:center"><h:outputText value="#{c.adicional1 eq 'TRUE' ? 'SI' : 'NO'}" /></p:column>
+            <p:column headerText="RFC" style="width:120px"><h:outputText value="#{c.rfc}" /></p:column>
+            <p:column headerText="Saldo inicial" style="width:110px; text-align:right">
+              <h:outputText value="#{c.saldoInicial}"><f:convertNumber pattern="#,##0.00" /></h:outputText>
+            </p:column>
+          </p:dataTable>
+        </p:tab>
 
-        <p:column headerText="Descripción" style="min-width:220px">
-          <p:cellEditor>
-            <f:facet name="output"><h:outputText value="#{c.descripcionCuenta}" /></f:facet>
-            <f:facet name="input"><p:inputText value="#{c.descripcionCuenta}" /></f:facet>
-          </p:cellEditor>
-        </p:column>
+        <p:tab title="Con errores (#{rnGcCatalogoCuentasTblController.totRechazadas})">
+          <h:panelGroup layout="block" style="margin-bottom:6px">
+            <h:outputText value="Estas filas no se guardan. Corrígelas en tu Excel y vuelve a subir solo esas cuentas." />
+          </h:panelGroup>
+          <p:dataTable id="tablaRechazadas"
+                       value="#{rnGcCatalogoCuentasTblController.filasRechazadas}"
+                       var="r"
+                       rows="10" paginator="true" paginatorPosition="bottom"
+                       rowsPerPageTemplate="10,25,50"
+                       emptyMessage="Ninguna fila con errores.">
+            <p:column headerText="Fila" style="width:50px; text-align:center"><h:outputText value="#{r.fila}" /></p:column>
+            <p:column headerText="Cuenta" style="width:120px"><h:outputText value="#{r.cuenta.numeroCuenta}" /></p:column>
+            <p:column headerText="Descripción" style="width:220px"><h:outputText value="#{r.cuenta.descripcionCuenta}" /></p:column>
+            <p:column headerText="Errores">
+              <ui:repeat value="#{r.errores}" var="e">
+                <div style="color:#b00020">• #{e}</div>
+              </ui:repeat>
+            </p:column>
+          </p:dataTable>
+        </p:tab>
 
-        <p:column headerText="Nivel" style="width:100px">
-          <p:cellEditor>
-            <f:facet name="output"><h:outputText value="#{c.adicional2}" /></f:facet>
-            <f:facet name="input"><p:inputText value="#{c.adicional2}" /></f:facet>
-          </p:cellEditor>
-        </p:column>
+      </p:tabView>
 
-        <p:column headerText="Naturaleza" style="width:140px">
-          <p:cellEditor>
-            <f:facet name="output"><h:outputText value="#{c.naturaleza}" /></f:facet>
-            <f:facet name="input"><p:inputText value="#{c.naturaleza}" /></f:facet>
-          </p:cellEditor>
-        </p:column>
-
-        <p:column headerText="Tipo" style="width:100px">
-          <p:cellEditor>
-            <f:facet name="output"><h:outputText value="#{c.tipo}" /></f:facet>
-            <f:facet name="input"><p:inputText value="#{c.tipo}" /></f:facet>
-          </p:cellEditor>
-        </p:column>
-
-        <p:column headerText="Subtipo" style="width:110px">
-          <p:cellEditor>
-            <f:facet name="output"><h:outputText value="#{c.subtipo}" /></f:facet>
-            <f:facet name="input"><p:inputText value="#{c.subtipo}" /></f:facet>
-          </p:cellEditor>
-        </p:column>
-
-        <p:column headerText="RFC" style="min-width:160px">
-          <p:cellEditor>
-            <f:facet name="output"><h:outputText value="#{c.rfc}" /></f:facet>
-            <f:facet name="input"><p:inputText value="#{c.rfc}" /></f:facet>
-          </p:cellEditor>
-        </p:column>
-      </p:dataTable>
-
-      <!-- Botones debajo de la tabla -->
       <div style="display:flex; gap:8px; margin-top:12px; flex-wrap:wrap">
-        <!-- EDITAR -->
-        <p:commandButton value="#{rnGcCatalogoCuentasTblController.editar ? 'Desactivar edición' : 'Editar'}"
-                         icon="ui-icon-pencil"
-                         actionListener="#{rnGcCatalogoCuentasTblController.toggleEditar}"
-                         process="@this"
-                         update=":GuardadoForm:tablaPrevalidas" />
-
-        <!-- ELIMINAR seleccionadas -->
-        <p:commandButton value="Eliminar seleccionadas"
-                         icon="ui-icon-trash"
-                         actionListener="#{rnGcCatalogoCuentasTblController.eliminarSeleccion}"
-                         process="@this"
-                         update=":GuardadoForm:tablaPrevalidas :GrowlForm:msgg" />
-
-        <!-- GUARDAR (con confirmación) -->
-        <p:commandButton id="btnGuardarPrevalidas"
-                         value="Confirmar y guardar"
+        <p:commandButton id="btnGuardarCarga"
+                         value="Guardar #{rnGcCatalogoCuentasTblController.totPrevalidas} cuentas válidas"
                          icon="ui-icon-disk"
+                         disabled="#{rnGcCatalogoCuentasTblController.totPrevalidas == 0}"
                          actionListener="#{rnGcCatalogoCuentasTblController.guardarCorrecto}"
                          process="@this"
-                         update=":RnGcCatalogoCuentasTblListForm:datalist :GrowlForm:msgg"
-                         onstart="startFakeProgress(8000);"
-                         oncomplete="stopFakeProgress(function(){ PF('GuardadoDlg').hide(); });">
-          <p:confirm header="Confirmación"
-                     message="¿Seguro que deseas guardar los registros seleccionados?"
+                         update="@form :RnGcCatalogoCuentasTblListForm:datalist :GrowlForm:msgg"
+                         onstart="PF('ProcesandoCargaDlg').show();"
+                         oncomplete="PF('ProcesandoCargaDlg').hide();">
+          <p:confirm header="Confirmar"
+                     message="Se guardarán solo las cuentas válidas. Las que tienen errores no se guardan. ¿Continuar?"
                      icon="ui-icon-alert" />
         </p:commandButton>
 
-        <!-- CANCELAR (con confirmación) -->
-        <p:commandButton id="btnCancelarPrevalidas"
+        <p:commandButton id="btnCancelarCarga"
                          value="Cancelar"
                          icon="ui-icon-close"
                          actionListener="#{rnGcCatalogoCuentasTblController.cancelarCarga}"
                          process="@this"
-                         update=":GuardadoForm :RechazadasForm :GrowlForm:msgg"
-                         oncomplete="PF('GuardadoDlg').hide(); PF('CuentasDialog').hide();">
-          <p:confirm header="Cancelar proceso"
-                     message="¿Deseas cancelar el registro del catálogo? Se perderán los datos prevalidados."
+                         update="@form :GrowlForm:msgg"
+                         oncomplete="PF('ResultadoCargaDlg').hide();">
+          <p:confirm header="Cancelar carga"
+                     message="Se descartará la revisión y no se guardará ninguna cuenta. ¿Continuar?"
                      icon="ui-icon-alert" />
         </p:commandButton>
       </div>
 
-      <!-- ConfirmDialog global -->
       <p:confirmDialog global="true" showEffect="fade" hideEffect="fade" appendTo="@(body)">
         <p:commandButton value="Sí" type="button" styleClass="ui-confirmdialog-yes" icon="ui-icon-check" />
-        <p:commandButton value="No" type="button"  styleClass="ui-confirmdialog-no"  icon="ui-icon-close" />
+        <p:commandButton value="No" type="button" styleClass="ui-confirmdialog-no" icon="ui-icon-close" />
       </p:confirmDialog>
 
-    </h:form>
-  </p:dialog>
-
-  <!-- =========================================
-       4) DIÁLOGO: RECHAZADAS (EDITABLES)
-       ========================================= -->
-  <p:dialog id="CuentasDlg"
-            widgetVar="CuentasDialog"
-            header="Registros rechazados"
-            modal="true" resizable="false"
-            appendTo="@(body)" width="980">
-    <h:form id="RechazadasForm">
-      <p:scrollPanel mode="native" style="height: 450px">
-        <p:panel header="Estas cuentas no se pudieron registrar:">
-          <p:dataTable id="tablaRechazadas"
-                       value="#{rnGcCatalogoCuentasTblController.rechazadas}"
-                       var="r"
-                       rows="10"
-                       paginator="true"
-                       paginatorPosition="bottom"
-                       emptyMessage="Sin rechazadas."
-                       editable="true"
-                       editMode="cell">
-            <p:column headerText="Número Cuenta">
-              <p:cellEditor>
-                <f:facet name="output"><h:outputText value="#{r.numeroCuenta}" /></f:facet>
-                <f:facet name="input"><p:inputText value="#{r.numeroCuenta}" /></f:facet>
-              </p:cellEditor>
-            </p:column>
-
-            <p:column headerText="Descripción">
-              <p:cellEditor>
-                <f:facet name="output"><h:outputText value="#{r.descripcionCuenta}" /></f:facet>
-                <f:facet name="input"><p:inputText value="#{r.descripcionCuenta}" /></f:facet>
-              </p:cellEditor>
-            </p:column>
-
-            <p:column headerText="Nivel">
-              <p:cellEditor>
-                <f:facet name="output"><h:outputText value="#{r.adicional2}" /></f:facet>
-                <f:facet name="input"><p:inputText value="#{r.adicional2}" /></f:facet>
-              </p:cellEditor>
-            </p:column>
-
-            <p:column headerText="Naturaleza">
-              <p:cellEditor>
-                <f:facet name="output"><h:outputText value="#{r.naturaleza}" /></f:facet>
-                <f:facet name="input"><p:inputText value="#{r.naturaleza}" /></f:facet>
-              </p:cellEditor>
-            </p:column>
-
-            <p:column headerText="Tipo">
-              <p:cellEditor>
-                <f:facet name="output"><h:outputText value="#{r.tipo}" /></f:facet>
-                <f:facet name="input"><p:inputText value="#{r.tipo}" /></f:facet>
-              </p:cellEditor>
-            </p:column>
-
-            <p:column headerText="Subtipo">
-              <p:cellEditor>
-                <f:facet name="output"><h:outputText value="#{r.subtipo}" /></f:facet>
-                <f:facet name="input"><p:inputText value="#{r.subtipo}" /></f:facet>
-              </p:cellEditor>
-            </p:column>
-
-            <p:column headerText="RFC">
-              <p:cellEditor>
-                <f:facet name="output"><h:outputText value="#{r.rfc}" /></f:facet>
-                <f:facet name="input"><p:inputText value="#{r.rfc}" /></f:facet>
-              </p:cellEditor>
-            </p:column>
-               <p:column headerText="Descripción / Motivo">
-        <p:cellEditor>
-            <f:facet name="output">
-                <h:outputText value="#{r.adicional1}" />
-            </f:facet>
-            <f:facet name="input">
-                <p:inputText value="#{r.adicional1}" />
-            </f:facet>
-        </p:cellEditor>
-    </p:column>
-
-    <!-- NUEVO: SALDO CUENTA (archivo) -->
-    <p:column headerText="Saldo cuenta (archivo)">
-        <h:outputText value="#{r.saldoInicial}">
-            <f:convertNumber type="currency" currencySymbol="$" />
-        </h:outputText>
-    </p:column>
-          </p:dataTable>
-
-          <div style="display:flex; gap:8px; margin-top:12px; flex-wrap:wrap">
-            <!-- REVALIDAR TODO -->
-            <p:commandButton value="Revalidar todo"
-                             icon="ui-icon-refresh"
-                             actionListener="#{rnGcCatalogoCuentasTblController.revalidarRechazadas}"
-                             process="@this"
-                             update=":RechazadasForm:tablaRechazadas :GuardadoForm:tablaPrevalidas :GrowlForm:msgg" />
-
-            <!-- MOVER seleccionadas a válidos (si manejas selección en backing) -->
-            <p:commandButton value="Mover seleccionadas a válidos"
-                             icon="ui-icon-arrowthick-1-e"
-                             actionListener="#{rnGcCatalogoCuentasTblController.moverRechazadasAValidas}"
-                             process="@this"
-                             update=":RechazadasForm:tablaRechazadas :GuardadoForm:tablaPrevalidas :GrowlForm:msgg" />
-
-            <!-- CERRAR -->
-            <p:commandButton id="cerrarRechazadas"
-                             type="button"
-                             icon="ui-icon-close"
-                             value="Cerrar"
-                             onclick="PF('CuentasDialog').hide();" />
-          </div>
-        </p:panel>
-      </p:scrollPanel>
     </h:form>
   </p:dialog>
 
