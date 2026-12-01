@@ -212,6 +212,8 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
     private List<RnGcNomSolicitudesLineasTbl> listaIncapacidad;
     private List<RnGcNomSolicitudesLineasTbl> listaOtrosPagos;
     private List<RnGcNomSolicitudesLineasTbl> percepcionesOriginal;
+    /** Valor del último sueldo mensual antes de editar, para Cancelar. */
+    private java.math.BigDecimal ultimoSueldoOriginal;
     private List<RnGcNomSolicitudesLineasTbl> deduccionesOriginal;
     private List<RnGcNomSolicitudesLineasTbl> incapacidadOriginal;
     private List<RnGcNomSolicitudesLineasTbl> otrosPagosOriginal;
@@ -543,6 +545,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
     public void prepararEdicionPercepcionesDeducciones() {
         System.out.println("Cargando deducciones...");
         cargarLineas(); // ✅ Asegura que cargas los datos antes de clonar
+        ultimoSueldoOriginal = selected != null ? selected.getUltimoSueldoMensOrd() : null;
         System.out.println(".../Iniciando..");
         // Clonar listas actuales
         this.percepcionesOriginal = new ArrayList<>();
@@ -577,6 +580,9 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
         this.listaDeducciones = deduccionesOriginal != null ? new ArrayList<>(deduccionesOriginal) : new ArrayList<>();
         this.listaIncapacidad = listaIncapacidad != null ? new ArrayList<>(incapacidadOriginal) : new ArrayList<>();
         this.listaOtrosPagos = listaOtrosPagos != null ? new ArrayList<>(otrosPagosOriginal) : new ArrayList<>();
+        if (selected != null) {
+            selected.setUltimoSueldoMensOrd(ultimoSueldoOriginal);
+        }
         percepcionesEliminadas.clear();
         deduccionesEliminadas.clear();
         incapacidadEliminadas.clear();
@@ -651,6 +657,9 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
         }
         for (RnGcNomSolicitudesLineasTbl o : listaOtrosPagos) {
             solicitudLineasFacade.edit(o);
+        }
+        if (selected != null && selected.getId() != null) {
+            getFacade().edit(selected); // último sueldo mensual ordinario (indemnización)
         }
         JsfUtil.addSuccessMessage("Percepciones y deducciones actualizadas.");
 
@@ -1323,15 +1332,18 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
     }
 
     /**
-     * Último sueldo mensual ordinario (art. 95 LISR) para SeparacionIndemnizacion: el salario base
-     * diario del trabajador por 30 días. Supuesto por confirmar con el contador (preg. 10).
+     * Último sueldo mensual ordinario (art. 95 LISR) para SeparacionIndemnizacion: el capturado en el
+     * recibo o, si está vacío, el salario base diario × 30 (pregunta 10 del contador).
      */
-    private static java.math.BigDecimal ultimoSueldoMensual(RnGcTrabajadoresTbl trabajador) {
-        try {
-            return new java.math.BigDecimal(trabajador.getSalarioBase().trim()).multiply(new java.math.BigDecimal("30"));
-        } catch (RuntimeException e) {
-            return java.math.BigDecimal.ZERO;
-        }
+    private static java.math.BigDecimal ultimoSueldoMensual(RnGcNomSolicitudTrabajadorTbl recibo) {
+        return SeparacionIndemnizacionNomina.ultimoSueldoMensOrd(recibo.getUltimoSueldoMensOrd(),
+                recibo.getTrabajadorId() == null ? null : recibo.getTrabajadorId().getSalarioBase());
+    }
+
+    /** Lo que se usará si el campo del recibo seleccionado se deja vacío: salario base × 30. */
+    public java.math.BigDecimal getUltimoSueldoPropuesto() {
+        return SeparacionIndemnizacionNomina.ultimoSueldoMensOrd(null,
+                selected == null || selected.getTrabajadorId() == null ? null : selected.getTrabajadorId().getSalarioBase());
     }
 
     /**
@@ -2094,7 +2106,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             // (NOM70, NOM71 y NOM77) y se agrega el nodo SeparacionIndemnizacion (NOM78).
             SeparacionIndemnizacionNomina.Calculo separacion = SeparacionIndemnizacionNomina.calcular(listaPercepciones,
                     solicitudTrabajador.getTrabajadorId().getFechaInicio(), solicitudTrabajador.getFechaPago(),
-                    ultimoSueldoMensual(solicitudTrabajador.getTrabajadorId()));
+                    ultimoSueldoMensual(solicitudTrabajador));
             avisoIndemnizacion = separacion.getAviso();
             // NOM37: TotalSueldos lleva gravado más exento de las percepciones que no son 022, 023, 025, 039 ni 044.
             if (separacion.haySueldos()) {

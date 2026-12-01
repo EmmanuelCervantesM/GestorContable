@@ -87,6 +87,9 @@ public class RnGcNomSolicitudTrabajadorTbl implements Serializable {
     private BigDecimal totalDeducciones;
     @Column(name = "importeNeto")
     private BigDecimal importeNeto;
+    /** Último sueldo mensual ordinario del recibo de indemnización; null = salario base × 30. */
+    @Column(name = "ultimoSueldoMensOrd")
+    private BigDecimal ultimoSueldoMensOrd;
     @Basic(optional = false)
     @NotNull
     @Size(min = 1, max = 1)
@@ -201,6 +204,14 @@ public class RnGcNomSolicitudTrabajadorTbl implements Serializable {
 
     public void setImporteNeto(BigDecimal importeNeto) {
         this.importeNeto = importeNeto;
+    }
+
+    public BigDecimal getUltimoSueldoMensOrd() {
+        return ultimoSueldoMensOrd;
+    }
+
+    public void setUltimoSueldoMensOrd(BigDecimal ultimoSueldoMensOrd) {
+        this.ultimoSueldoMensOrd = ultimoSueldoMensOrd;
     }
 
     public String getEstatus() {

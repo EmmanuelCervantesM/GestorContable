@@ -494,6 +494,17 @@
 
                     </p:dataTable>
 
+                    <!-- Pregunta 10 del contador: solo se usa en el recibo de indemnización (022, 023 o 025). -->
+                    <h3>Indemnización</h3>
+                    <h:panelGrid columns="2" cellpadding="4">
+                        <p:outputLabel for="ultimoSueldoMensOrd" value="Último sueldo mensual ordinario (art. 95 LISR)"/>
+                        <p:inputNumber id="ultimoSueldoMensOrd" value="#{rnGcNomSolicitudTrabajadorTblController.selected.ultimoSueldoMensOrd}"
+                                       decimalSeparator="." decimalPlaces="2" thousandSeparator="" minValue="0"/>
+                        <h:outputText value=""/>
+                        <h:outputText style="font-size: 0.9em; color: #555"
+                                      value="Vacío: salario base × 30 = #{rnGcNomSolicitudTrabajadorTblController.ultimoSueldoPropuesto}. Se puede poner otro, por ejemplo con 30.4 días."/>
+                    </h:panelGrid>
+
                     <p:commandButton value="Guardar cambios" icon="ui-icon-check"
                                      actionListener="#{rnGcNomSolicitudTrabajadorTblController.guardarLineasEditadas}"
                                      update="@form"
