@@ -3845,6 +3845,7 @@ public class FacturarController implements Serializable {
         }
         prodSer.setObjetoImpId(producServicio.getObjetoImpId());
         prodSer.setPeligroso(producServicio.getPeligroso());
+        prodSer.setEsFlete(producServicio.isEsFlete());
         prodSer.setPeso(producServicio.getPeso());
         prodSer.setTipofactor(producServicio.getTipofactor());
         prodSer.setTipoImpuesto(producServicio.getTipoImpuesto());
@@ -3914,6 +3915,32 @@ public class FacturarController implements Serializable {
             lineas.setTipoTasa4(producServicio.getTipoTasa4());
             System.out.println(lineas.getTipoImpuesto4() + " | " + lineas.getImpuesto4()
                     + " | " + lineas.getTipoFactor4() + " | " + lineas.getTipoTasa4());
+        }
+        sugerirRetencionFlete();
+    }
+
+    /**
+     * Flete facturado a una persona moral: sugiere la retención del 4% de IVA (y 1.25% de ISR si el
+     * emisor es RESICO persona física) en los impuestos adicionales libres. Solo es sugerencia: el
+     * usuario la puede quitar o poner en 0.
+     */
+    private void sugerirRetencionFlete() {
+        if (producServicio == null || !producServicio.isEsFlete()) {
+            return;
+        }
+        List<mx.com.rocketnegocios.util.RetencionFlete.Sugerencia> sugerencias = mx.com.rocketnegocios.util.RetencionFlete.sugerir(true,
+                personas != null ? personas.getTipoPersonaSat() : null,
+                personas != null ? personas.getRfc() : null,
+                cfdisId != null ? cfdisId.getClaveRegimenFiscal() : null,
+                objetoImpDeLinea(lineas));
+        if (sugerencias.isEmpty()) {
+            return;
+        }
+        int sinLugar = mx.com.rocketnegocios.util.RetencionFlete.aplicar(lineas, sugerencias);
+        if (sinLugar > 0) {
+            JsfUtil.addWarningMessage("Flete: no hay impuestos adicionales libres para la retención sugerida; agrégala a mano si aplica.");
+        } else {
+            JsfUtil.addSuccessMessage("Flete: se sugirió la retención en «Impuestos Adicionales». La puedes quitar o poner en 0.");
         }
     }
 

@@ -875,7 +875,7 @@
                                                    itemValue="#{prodServItem}"/>
                                 </p:selectOneMenu>
                                 <!-- Solo se procesa el producto elegido: con @form, los obligatorios vacíos del concepto impedían buscarlo -->
-                                <p:commandButton value="Buscar Producto/Servicio" process="@this buscarProducto" actionListener="#{facturarContoller.buscarProdServ()}" update="CfdisLineasTblCreateForm"/>
+                                <p:commandButton value="Buscar Producto/Servicio" process="@this buscarProducto" actionListener="#{facturarContoller.buscarProdServ()}" update="CfdisLineasTblCreateForm :growl"/>
                                 <p:commandButton value="Guardar Edición" actionListener="#{facturarContoller.guardarProdEditado()}" update="CfdisLineasTblCreateForm"/>
                                 <p:commandButton value="Guardar Nuevo" actionListener="#{facturarContoller.guardarProdNuevo()}" update="CfdisLineasTblCreateForm"/>
                             </h:panelGrid>

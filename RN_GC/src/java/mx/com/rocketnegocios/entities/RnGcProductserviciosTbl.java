@@ -162,6 +162,9 @@ public class RnGcProductserviciosTbl implements Serializable {
     private double peso;
     @Column(name = "peligroso")
     private String peligroso;
+    /** Servicio de autotransporte de bienes: al facturarlo se sugieren las retenciones del flete. */
+    @Column(name = "esFlete")
+    private boolean esFlete;
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "productoId")
     private Collection<RnGcCfdisLineasTbl> rnGcCfdisLineasTblCollection;
     @JoinColumn(name = "objetoImpId", referencedColumnName = "Id")
@@ -487,6 +490,14 @@ public class RnGcProductserviciosTbl implements Serializable {
 
     public void setRnGcCfdisLineasTblCollection(Collection<RnGcCfdisLineasTbl> rnGcCfdisLineasTblCollection) {
         this.rnGcCfdisLineasTblCollection = rnGcCfdisLineasTblCollection;
+    }
+
+    public boolean isEsFlete() {
+        return esFlete;
+    }
+
+    public void setEsFlete(boolean esFlete) {
+        this.esFlete = esFlete;
     }
 
     public RnGcObjetoimpuestoTbl getObjetoImpId() {
