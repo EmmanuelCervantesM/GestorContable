@@ -3875,6 +3875,8 @@ public class FacturarController implements Serializable {
     }
 
     public void setearLineas() {
+        // Si antes se eligió un flete en este concepto, su retención sugerida no debe quedarse.
+        mx.com.rocketnegocios.util.RetencionFlete.quitarSugeridas(lineas);
         lineas.setClaveProdServ(producServicio.getClaveProductServ());
         lineas.setNoIdentificacion(producServicio.getNoIdentificacion());
         lineas.setClaveUnidad(producServicio.getClaveUnidad());
@@ -3932,6 +3934,7 @@ public class FacturarController implements Serializable {
                 personas != null ? personas.getTipoPersonaSat() : null,
                 personas != null ? personas.getRfc() : null,
                 cfdisId != null ? cfdisId.getClaveRegimenFiscal() : null,
+                cfdisId != null ? cfdisId.getRfcEmisor() : null,
                 objetoImpDeLinea(lineas));
         if (sugerencias.isEmpty()) {
             return;

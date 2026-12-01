@@ -12,8 +12,8 @@ import mx.com.rocketnegocios.entities.RnGcCfdisLineasTbl;
  * <li>IVA 4%: lo retiene la persona moral que recibe el servicio de autotransporte terrestre de bienes,
  * lo preste una persona física o una moral (art. 1-A, fr. II, inc. c) LIVA). Entre personas físicas no
  * hay retención.</li>
- * <li>ISR 1.25%: además, cuando el transportista es persona física del RESICO (régimen 626) y paga una
- * persona moral (art. 113-J LISR).</li>
+ * <li>ISR 1.25%: además, cuando el transportista es persona física del RESICO (régimen 626 con RFC de 13
+ * caracteres) y paga una persona moral (art. 113-J LISR). El 626 también existe para personas morales.</li>
  * </ul>
  *
  * <p>Solo se sugiere: el usuario puede quitar la retención o ponerla en 0, y nunca frena el timbrado.
@@ -60,10 +60,11 @@ public final class RetencionFlete {
      * @param tipoPersonaReceptor "Fisica" o "Moral" del cliente que paga; si falta, se deduce del RFC
      * @param rfcReceptor RFC del cliente (12 caracteres = persona moral)
      * @param regimenEmisor clave del régimen fiscal del emisor
+     * @param rfcEmisor RFC del emisor (13 caracteres = persona física)
      * @param objetoImp clave de ObjetoImp del concepto; null se toma como 02
      */
     public static List<Sugerencia> sugerir(boolean esFlete, String tipoPersonaReceptor, String rfcReceptor,
-            String regimenEmisor, String objetoImp) {
+            String regimenEmisor, String rfcEmisor, String objetoImp) {
         if (!esFlete || !esPersonaMoral(tipoPersonaReceptor, rfcReceptor)) {
             return Collections.emptyList();
         }
@@ -73,7 +74,9 @@ public final class RetencionFlete {
             sugerencias.add(new Sugerencia(IVA, TASA_IVA));
         }
         boolean declaraIsr = "02".equals(objeto) || "06".equals(objeto) || "07".equals(objeto) || "08".equals(objeto);
-        if (declaraIsr && REGIMEN_RESICO_PF.equals(regimenEmisor == null ? null : regimenEmisor.trim())) {
+        boolean emisorPersonaFisica = rfcEmisor != null && rfcEmisor.trim().length() == 13;
+        if (declaraIsr && emisorPersonaFisica
+                && REGIMEN_RESICO_PF.equals(regimenEmisor == null ? null : regimenEmisor.trim())) {
             sugerencias.add(new Sugerencia(ISR, TASA_ISR_RESICO));
         }
         return sugerencias;
@@ -119,6 +122,41 @@ public final class RetencionFlete {
             }
         }
         return sinLugar;
+    }
+
+    /**
+     * Quita de los slots 2 a 4 las retenciones que coinciden con una sugerencia (Retención, Tasa, IVA 4% o
+     * ISR 1.25%), para que no se queden al cambiar de producto en el mismo concepto.
+     */
+    public static void quitarSugeridas(RnGcCfdisLineasTbl l) {
+        if (esSugerida(l.getTipoImpuesto2(), l.getImpuesto2(), l.getTipoFactor2(), l.getTipoTasa2())) {
+            l.setTipoImpuesto2(null);
+            l.setImpuesto2(null);
+            l.setTipoFactor2(null);
+            l.setTipoTasa2(null);
+            l.setImporteImpuesto2(null);
+        }
+        if (esSugerida(l.getTipoImpuesto3(), l.getImpuesto3(), l.getTipoFactor3(), l.getTipoTasa3())) {
+            l.setTipoImpuesto3(null);
+            l.setImpuesto3(null);
+            l.setTipoFactor3(null);
+            l.setTipoTasa3(null);
+            l.setImporteImpuesto3(null);
+        }
+        if (esSugerida(l.getTipoImpuesto4(), l.getImpuesto4(), l.getTipoFactor4(), l.getTipoTasa4())) {
+            l.setTipoImpuesto4(null);
+            l.setImpuesto4(null);
+            l.setTipoFactor4(null);
+            l.setTipoTasa4(null);
+            l.setImporteImpuesto4(null);
+        }
+    }
+
+    private static boolean esSugerida(String tipo, String impuesto, String factor, Double tasa) {
+        if (!RETENCION.equals(tipo) || !"Tasa".equals(factor) || tasa == null) {
+            return false;
+        }
+        return (IVA.equals(impuesto) && tasa == TASA_IVA) || (ISR.equals(impuesto) && tasa == TASA_ISR_RESICO);
     }
 
     private static boolean yaTieneRetencion(RnGcCfdisLineasTbl l, String impuesto) {
