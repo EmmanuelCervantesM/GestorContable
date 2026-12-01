@@ -115,6 +115,7 @@ import mx.com.rocketnegocios.util.CancelacionCfdi;
 import mx.com.rocketnegocios.util.TimbradoUtil;
 import mx.com.rocketnegocios.util.RespuestaPac;
 import mx.com.rocketnegocios.util.SeparacionIndemnizacionNomina;
+import mx.com.rocketnegocios.util.SubsidioEmpleoNomina;
 import mx.com.rocketnegocios.util.ReglasNomina;
 import mx.com.rocketnegocios.util.ValidadorXsd;
 import mx.com.rocketnegocios.util.UsuarioFirmado;
@@ -1630,10 +1631,21 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                     solicitudLineasFacade.obtenerPercepcionesConTipoRegistro(solicitudTrabajador.getId()));
             System.out.println("Total percepciones: " + totalSumPercepciones);  // Ej: 1234.50
 
-            BigDecimal totalSumDeducciones = solicitudLineasFacade.obtenerTotalDeducciones(solicitudTrabajador.getId());
+            // Subsidio para el empleo (SAT): OtroPago 002 en 0 y el subsidio causado restado del ISR.
+            listaOtrosPagos = solicitudLineasFacade.obtenerOtrosPagosConTipoRegistro(solicitudTrabajador.getId());
+            if (listaOtrosPagos == null) {
+                listaOtrosPagos = new ArrayList<>();
+            }
+            // Copia local para el XML: el campo listaDeducciones lo guarda guardarLineas() y no debe
+            // llevar el ISR ajustado.
+            listaDeducciones = solicitudLineasFacade.obtenerDeduccionesConTipoRegistro(solicitudTrabajador.getId());
+            List<RnGcNomSolicitudesLineasTbl> deduccionesXml = SubsidioEmpleoNomina.deducciones(
+                    listaDeducciones, SubsidioEmpleoNomina.subsidioCausado(listaOtrosPagos));
+
+            BigDecimal totalSumDeducciones = SubsidioEmpleoNomina.totalDeducciones(deduccionesXml);
             System.out.println("Total deducciones: " + totalSumDeducciones);  // Ej: 1234.50
 
-            BigDecimal totalSumOtrosPagos = solicitudLineasFacade.obtenerTotalOtrosPagos(solicitudTrabajador.getId());
+            BigDecimal totalSumOtrosPagos = SubsidioEmpleoNomina.totalOtrosPagos(listaOtrosPagos);
             System.out.println("Total otros pagos: " + totalSumOtrosPagos);  // Ej: 1234.50
 
             BigDecimal totalSumIncapacida = solicitudLineasFacade.obtenerTotalIncapacidad(solicitudTrabajador.getId());
@@ -1694,15 +1706,12 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                 System.out.println("No hay percepciones.");
             }
             System.out.println("Paso 1.");
-            listaDeducciones = solicitudLineasFacade.obtenerDeduccionesConTipoRegistro(solicitudTrabajador.getId());
-            System.out.println("Paso 2.");
-            listaOtrosPagos = solicitudLineasFacade.obtenerOtrosPagosConTipoRegistro(solicitudTrabajador.getId());
-            System.out.println("Paso 3.");
             listaIncapacidad = solicitudLineasFacade.obtenerIncapacidadConTipoRegistro(solicitudTrabajador.getId());
             System.out.println("Paso 4.");
-            cfdisId.setImporte(solicitudTrabajador.getImporteNeto().doubleValue());
-            cfdisId.setSaldoPagado(solicitudTrabajador.getImporteNeto().doubleValue());
-            cfdisId.setSaldoInsoluto(solicitudTrabajador.getImporteNeto().doubleValue());
+            // El importe del CFDI es el Total del XML (con el subsidio aplicado contra el ISR).
+            cfdisId.setImporte(valorUnitarioTotal.doubleValue());
+            cfdisId.setSaldoPagado(valorUnitarioTotal.doubleValue());
+            cfdisId.setSaldoInsoluto(valorUnitarioTotal.doubleValue());
             cfdisId.setRfcReceptor(solicitudTrabajador.getTrabajadorId().getRfc());
             cfdisId.setNombreReceptor(solicitudTrabajador.getTrabajadorId().getNombreCompleto());
             System.out.println("Paso Final.");
@@ -1784,7 +1793,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             moneda.setValue(cfdisId.getMoneda());
             rootElement.setAttributeNode(moneda);
             Attr total = doc.createAttribute("Total");
-            cfdisId.setImporteLetra(importeLetra(solicitudTrabajador.getImporteNeto()));
+            cfdisId.setImporteLetra(importeLetra(valorUnitarioTotal));
             // Modificando
             //total.setValue(String.valueOf(solicitudTrabajador.getImporteNeto().doubleValue()));
 
@@ -1792,9 +1801,11 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             total.setValue(valorUnitarioTotal.toString());
 
             rootElement.setAttributeNode(total);
-            Attr descuentoTotal = doc.createAttribute("Descuento");
-            descuentoTotal.setValue(String.valueOf(solicitudTrabajador.getTotalDeducciones().doubleValue()));
-            rootElement.setAttributeNode(descuentoTotal);
+            if (!deduccionesXml.isEmpty()) { // igual a TotalDeducciones (NOM22)
+                Attr descuentoTotal = doc.createAttribute("Descuento");
+                descuentoTotal.setValue(totalSumDeducciones.toPlainString());
+                rootElement.setAttributeNode(descuentoTotal);
+            }
 
             Attr exportacion = doc.createAttribute("Exportacion");
             exportacion.setValue(String.valueOf("01"));
@@ -1879,9 +1890,11 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             Attr importe = doc.createAttribute("Importe");
             importe.setValue(valorUnitario.toString());
             concepto.setAttributeNode(importe);
-            Attr descuento = doc.createAttribute("Descuento");
-            descuento.setValue(String.valueOf(solicitudTrabajador.getTotalDeducciones().doubleValue()));
-            concepto.setAttributeNode(descuento);
+            if (!deduccionesXml.isEmpty()) { // NOM22
+                Attr descuento = doc.createAttribute("Descuento");
+                descuento.setValue(totalSumDeducciones.toPlainString());
+                concepto.setAttributeNode(descuento);
+            }
 
             // Checar el ObjetoImpuesto
             Attr objetoImpuesto = doc.createAttribute("ObjetoImp");
@@ -1918,14 +1931,16 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             //totalPercepcion.setValue(String.valueOf(solicitudTrabajador.getTotalPercepciones().doubleValue()));
             totalPercepcion.setValue(String.valueOf(totalSumPercepciones));
             pagos.setAttributeNode(totalPercepcion);
-            Attr totalDeduccion = doc.createAttribute("TotalDeducciones");
-            //totalDeduccion.setValue(String.valueOf(solicitudTrabajador.getTotalDeducciones().doubleValue()));
-            totalDeduccion.setValue(String.valueOf(totalSumDeducciones));
-            pagos.setAttributeNode(totalDeduccion);
+            if (!deduccionesXml.isEmpty()) { // NOM38
+                Attr totalDeduccion = doc.createAttribute("TotalDeducciones");
+                totalDeduccion.setValue(totalSumDeducciones.toPlainString());
+                pagos.setAttributeNode(totalDeduccion);
+            }
 
-            if (totalSumOtrosPagos != null && totalSumOtrosPagos.compareTo(BigDecimal.ZERO) > 0) {
+            // NOM40: con nodo OtrosPagos va TotalOtrosPagos, aunque sea 0.00 (solo el subsidio).
+            if (!listaOtrosPagos.isEmpty()) {
                 Attr totalOtrosPagos = doc.createAttribute("TotalOtrosPagos");
-                totalOtrosPagos.setValue(String.valueOf(totalSumOtrosPagos));
+                totalOtrosPagos.setValue(totalSumOtrosPagos.toPlainString());
                 pagos.setAttributeNode(totalOtrosPagos);
             }
 
@@ -2123,47 +2138,50 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             SeparacionIndemnizacionNomina.agregar(doc, percepciones, separacion);
 
             System.out.println("Datos de las deducciones");
-            Element deducciones = doc.createElement("nomina12:Deducciones");
-            pagos.appendChild(deducciones);
-            Attr totOtraDeduc = doc.createAttribute("TotalOtrasDeducciones");
-            totOtraDeduc.setValue(totalOtraDeduccion(listaDeducciones));
-            deducciones.setAttributeNode(totOtraDeduc);
-            Double retenidos = null;
-            retenidos = Double.parseDouble(totalRetenido(listaDeducciones));
-            if (retenidos != null && retenidos > 0.0) {
-                Attr totalRetenido = doc.createAttribute("TotalImpuestosRetenidos");
-                totalRetenido.setValue(retenidos.toString());
-                deducciones.setAttributeNode(totalRetenido);
-            }
-            for (RnGcNomSolicitudesLineasTbl deduccion : listaDeducciones) {
-                Element deduc = doc.createElement("nomina12:Deduccion");
-                deducciones.appendChild(deduc);
-                Attr tipoDeduccion = doc.createAttribute("TipoDeduccion");
-                tipoDeduccion.setValue(stripAccents(deduccion.getDeduccionId().getCveTipoDeduccion()));
-                deduc.setAttributeNode(tipoDeduccion);
-                Attr concep = doc.createAttribute("Concepto");
-                concep.setValue(stripAccents(deduccion.getTipoConcepto()));
-                deduc.setAttributeNode(concep);
-                Attr importeDeduc = doc.createAttribute("Importe");
-                importeDeduc.setValue(String.valueOf(deduccion.getTotalGravado().doubleValue()));
-                deduc.setAttributeNode(importeDeduc);
-                Attr clave = doc.createAttribute("Clave");
-
-                if ("001".equals(deduccion.getDeduccionId().getCveTipoDeduccion())) {
-                    clave.setValue("IMSS");
-                } else if ("002".equals(deduccion.getDeduccionId().getCveTipoDeduccion())) {
-                    clave.setValue("ISR_Sueldos");
-                } else if ("003".equals(deduccion.getDeduccionId().getCveTipoDeduccion())) {
-                    clave.setValue("Retencion_RCV");
-                } else {
-                    clave.setValue(String.valueOf(deduccion.getDeduccionId().getCveTipoDeduccion()));
+            // NOM38: sin deducciones (por ejemplo, el subsidio cubrió todo el ISR) no va el nodo.
+            if (!deduccionesXml.isEmpty()) {
+                Element deducciones = doc.createElement("nomina12:Deducciones");
+                pagos.appendChild(deducciones);
+                Attr totOtraDeduc = doc.createAttribute("TotalOtrasDeducciones");
+                totOtraDeduc.setValue(totalOtraDeduccion(deduccionesXml));
+                deducciones.setAttributeNode(totOtraDeduc);
+                Double retenidos = null;
+                retenidos = Double.parseDouble(totalRetenido(deduccionesXml));
+                if (retenidos != null && retenidos > 0.0) {
+                    Attr totalRetenido = doc.createAttribute("TotalImpuestosRetenidos");
+                    totalRetenido.setValue(retenidos.toString());
+                    deducciones.setAttributeNode(totalRetenido);
                 }
+                for (RnGcNomSolicitudesLineasTbl deduccion : deduccionesXml) {
+                    Element deduc = doc.createElement("nomina12:Deduccion");
+                    deducciones.appendChild(deduc);
+                    Attr tipoDeduccion = doc.createAttribute("TipoDeduccion");
+                    tipoDeduccion.setValue(stripAccents(deduccion.getDeduccionId().getCveTipoDeduccion()));
+                    deduc.setAttributeNode(tipoDeduccion);
+                    Attr concep = doc.createAttribute("Concepto");
+                    concep.setValue(stripAccents(deduccion.getTipoConcepto()));
+                    deduc.setAttributeNode(concep);
+                    Attr importeDeduc = doc.createAttribute("Importe");
+                    importeDeduc.setValue(String.valueOf(deduccion.getTotalGravado().doubleValue()));
+                    deduc.setAttributeNode(importeDeduc);
+                    Attr clave = doc.createAttribute("Clave");
 
-                deduc.setAttributeNode(clave);
+                    if ("001".equals(deduccion.getDeduccionId().getCveTipoDeduccion())) {
+                        clave.setValue("IMSS");
+                    } else if ("002".equals(deduccion.getDeduccionId().getCveTipoDeduccion())) {
+                        clave.setValue("ISR_Sueldos");
+                    } else if ("003".equals(deduccion.getDeduccionId().getCveTipoDeduccion())) {
+                        clave.setValue("Retencion_RCV");
+                    } else {
+                        clave.setValue(String.valueOf(deduccion.getDeduccionId().getCveTipoDeduccion()));
+                    }
+
+                    deduc.setAttributeNode(clave);
+                }
             }
 
             System.out.println("Datos de otros pagos");
-            if (totalSumOtrosPagos != null && totalSumOtrosPagos.compareTo(BigDecimal.ZERO) > 0) {
+            if (!listaOtrosPagos.isEmpty()) {
                 Element otrosPagos = doc.createElement("nomina12:OtrosPagos");
                 pagos.appendChild(otrosPagos);
                 System.out.print("Paso a otros pagos");
@@ -2181,7 +2199,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                     otroPago.setAttributeNode(conceptoOtroPago);
                     System.out.print("Paso 3");
                     Attr importeOtroPago = doc.createAttribute("Importe");
-                    importeOtroPago.setValue(String.valueOf(otroPagos.getTotalGravado().doubleValue()));
+                    importeOtroPago.setValue(SubsidioEmpleoNomina.importeOtroPago(otroPagos).toPlainString());
                     otroPago.setAttributeNode(importeOtroPago);
                     System.out.print("Paso 4");
                     Attr claveOtroPago = doc.createAttribute("Clave");
@@ -2198,7 +2216,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                         otroPago.appendChild(subsidioAlEmpleo);
 
                         Attr subsidioCausado = doc.createAttribute("SubsidioCausado");
-                        subsidioCausado.setValue(String.valueOf(otroPagos.getTotalGravado().doubleValue()));
+                        subsidioCausado.setValue(otroPagos.getTotalGravado().setScale(2, RoundingMode.HALF_UP).toPlainString());
                         subsidioAlEmpleo.setAttributeNode(subsidioCausado);
                     }
                 }
@@ -2618,10 +2636,18 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
         tipoContrato = tipoContratoFacade.obtenerXId(soliTrsbajador.getTrabajadorId().getTipoContratoId());
         estado = estadoFacade.obtenerXId(soliTrsbajador.getTrabajadorId().getEntidadFederativaId().getId());
         listaPercepciones = solicitudLineasFacade.obtenerPercepciones(soliTrsbajador.getId());
+        // Los mismos importes que el XML: subsidio aplicado contra el ISR y OtroPago 002 en 0.
+        List<RnGcNomSolicitudesLineasTbl> otrosPagosPdf = solicitudLineasFacade.obtenerOtrosPagosConTipoRegistro(soliTrsbajador.getId());
         listaDeducciones = solicitudLineasFacade.obtenerDeducciones(soliTrsbajador.getId());
-        cfdisId.setImporte(soliTrsbajador.getImporteNeto().doubleValue());
-        cfdisId.setSaldoPagado(soliTrsbajador.getImporteNeto().doubleValue());
-        cfdisId.setSaldoInsoluto(soliTrsbajador.getImporteNeto().doubleValue());
+        List<RnGcNomSolicitudesLineasTbl> deduccionesPdf = SubsidioEmpleoNomina.deducciones(
+                listaDeducciones, SubsidioEmpleoNomina.subsidioCausado(otrosPagosPdf));
+        BigDecimal subtotalPdf = SeparacionIndemnizacionNomina.totalPercepciones(listaPercepciones)
+                .add(SubsidioEmpleoNomina.totalOtrosPagos(otrosPagosPdf)).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal descuentoPdf = SubsidioEmpleoNomina.totalDeducciones(deduccionesPdf);
+        BigDecimal totalPdf = subtotalPdf.subtract(descuentoPdf);
+        cfdisId.setImporte(totalPdf.doubleValue());
+        cfdisId.setSaldoPagado(totalPdf.doubleValue());
+        cfdisId.setSaldoInsoluto(totalPdf.doubleValue());
         System.out.println("Generando PDF - Parte 3");
         Map<String, Object> parametros = new HashMap<String, Object>();
         parametros.put("Nombre_Emisor", cfdisId.getNombreEmisor());
@@ -2713,12 +2739,12 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
         parametros.put("MetodoPago", "PUE - Pago en una sola exhibicion");
         parametros.put("moneda", "MXN - Peso Mexicano");
         parametros.put("listaPercepciones", listaPercepciones);
-        parametros.put("listaDeducciones", listaDeducciones);
-        parametros.put("valorUnitario", soliTrsbajador.getTotalPercepciones());
-        parametros.put("importe", soliTrsbajador.getTotalPercepciones());
-        parametros.put("descuento", soliTrsbajador.getTotalDeducciones());
-        parametros.put("Subtotal", soliTrsbajador.getTotalPercepciones());
-        parametros.put("Total", soliTrsbajador.getImporteNeto());
+        parametros.put("listaDeducciones", deduccionesPdf);
+        parametros.put("valorUnitario", subtotalPdf);
+        parametros.put("importe", subtotalPdf);
+        parametros.put("descuento", descuentoPdf);
+        parametros.put("Subtotal", subtotalPdf);
+        parametros.put("Total", totalPdf);
         parametros.put("CURP_Receptor", soliTrsbajador.getTrabajadorId().getCurp());
         parametros.put("NSS_Receptor", soliTrsbajador.getTrabajadorId().getNss());
         parametros.put("puesto", soliTrsbajador.getTrabajadorId().getPuesto());
@@ -2732,7 +2758,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
         System.out.println("Generando PDF - Parte medio");
         parametros.put("claveFederativa", estado.getCveEstado());
         parametros.put("N_empleado", soliTrsbajador.getTrabajadorId().getNoTrabajador());
-        parametros.put("importeLetra", importeLetra(soliTrsbajador.getImporteNeto()));
+        parametros.put("importeLetra", importeLetra(totalPdf));
         parametros.put("tipoNomina", soliTrsbajador.getSolicitudId().getPeriodoNominaId().getNominaId().getTipoNominaId().getCveTipoNomina() + " - " + soliTrsbajador.getSolicitudId().getPeriodoNominaId().getNominaId().getTipoNominaId().getDescripcion());
         parametros.put("fechaInicialPago", solicitud.getPeriodoNominaId().getFechaInicio());
         parametros.put("diasPagados", soliTrsbajador.getDiasPagados());
@@ -2741,9 +2767,9 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
         // D2 de la plantilla (se guarda en rfc); D3, guardado en registroPatronal, es la razón social
         parametros.put("registroPatronal", tipoContrato != null && ReglasNomina.llevaRegistroPatronal(tipoContrato.getCveTipoContrato()) ? solicitud.getRfc() : null);
         parametros.put("fechaInicioLaboral", soliTrsbajador.getTrabajadorId().getFechaInicio());
-        parametros.put("totalPercepciones", String.valueOf(soliTrsbajador.getTotalPercepciones().doubleValue()));
-        parametros.put("totalDeducciones", String.valueOf(soliTrsbajador.getTotalDeducciones().doubleValue()));
-        parametros.put("importeNeto", String.valueOf(soliTrsbajador.getImporteNeto().doubleValue()));
+        parametros.put("totalPercepciones", String.valueOf(subtotalPdf.doubleValue()));
+        parametros.put("totalDeducciones", String.valueOf(descuentoPdf.doubleValue()));
+        parametros.put("importeNeto", String.valueOf(totalPdf.doubleValue()));
         parametros.put("Uuid", Uuid);
         parametros.put("rfcProvCertif", rfcProvCertif);
         parametros.put("noCertificadoSAT", noCertSAT);
