@@ -76,8 +76,8 @@ public final class ListaNegraCsv {
         }
 
         /**
-         * RFC que vienen más de una vez (episodios distintos): se queda solo el episodio
-         * que empezó al último y los demás se informan aquí.
+         * Episodios de un RFC que vienen más de una vez y no se muestran: se queda el del último
+         * movimiento y los demás se informan aquí (los abiertos se guardan aparte, CTR-12.2).
          */
         public List<String> getRepetidos() {
             return repetidos;
@@ -145,8 +145,7 @@ public final class ListaNegraCsv {
                     + " lleva " + tipo.getColumnasCsv() + ". Revise que eligió la lista correcta.";
             return r;
         }
-        Map<String, RnGcListaNegraTbl> porRfc = new LinkedHashMap<>();
-        Map<String, Integer> registroDe = new LinkedHashMap<>();
+        Map<String, List<Episodio>> porRfc = new LinkedHashMap<>();
         for (int i = encabezado + 1; i < registros.size(); i++) {
             List<String> reg = registros.get(i);
             int fila = i + 1;
@@ -167,48 +166,82 @@ public final class ListaNegraCsv {
                 continue;
             }
             RnGcListaNegraTbl nueva = tipo == TipoListaNegra.LISTA_69B ? mapear69B(rfc, reg) : mapear69BBis(rfc, reg);
-            RnGcListaNegraTbl previa = porRfc.get(rfc);
-            if (previa == null) {
-                porRfc.put(rfc, nueva);
-                registroDe.put(rfc, fila);
-            } else if (masReciente(nueva, previa)) {
-                r.repetidos.add("RFC " + rfc + ": se tomó el registro " + fila + " (" + nueva.getSituacionContribuyente()
-                        + ") en lugar del " + registroDe.get(rfc) + " (" + previa.getSituacionContribuyente() + ").");
-                porRfc.put(rfc, nueva);
-                registroDe.put(rfc, fila);
-            } else {
-                r.repetidos.add("RFC " + rfc + ": se tomó el registro " + registroDe.get(rfc) + " (" + previa.getSituacionContribuyente()
-                        + ") en lugar del " + fila + " (" + nueva.getSituacionContribuyente() + ").");
-            }
+            porRfc.computeIfAbsent(rfc, k -> new ArrayList<>()).add(new Episodio(fila, reg.get(0), nueva));
         }
-        r.filas.addAll(porRfc.values());
+        for (Map.Entry<String, List<Episodio>> e : porRfc.entrySet()) {
+            r.filas.add(elegir(e.getKey(), e.getValue(), r.repetidos));
+        }
         return r;
     }
 
+    /** Un renglón del CSV: su número de registro en el archivo, la columna «No» y sus datos. */
+    private static final class Episodio {
+
+        final int fila;
+        final String no;
+        final RnGcListaNegraTbl ln;
+
+        Episodio(int fila, String no, RnGcListaNegraTbl ln) {
+            this.fila = fila;
+            this.no = no;
+            this.ln = ln;
+        }
+    }
+
     /**
-     * Entre dos episodios del mismo RFC, el vigente es el que empezó al último (la
-     * fecha más antigua de su renglón). Si empatan, gana el estado más grave.
+     * CTR-12.2: de los episodios de un RFC se muestra el del último movimiento; los demás se
+     * informan en {@code repetidos} y los que siguen en Presunto o Definitivo se guardan en el
+     * elegido como episodios abiertos, del movimiento más nuevo al más viejo.
+     */
+    private static RnGcListaNegraTbl elegir(String rfc, List<Episodio> episodios, List<String> repetidos) {
+        Episodio elegido = episodios.get(0);
+        for (Episodio e : episodios) {
+            if (masReciente(e.ln, elegido.ln)) {
+                elegido = e;
+            }
+        }
+        List<Episodio> otros = new ArrayList<>();
+        for (Episodio e : episodios) {
+            if (e != elegido) {
+                otros.add(e);
+                repetidos.add("RFC " + rfc + ": se tomó el registro " + elegido.fila + " (" + elegido.ln.getSituacionContribuyente()
+                        + ") en lugar del " + e.fila + " (" + e.ln.getSituacionContribuyente() + ").");
+            }
+        }
+        otros.sort((a, b) -> masReciente(a.ln, b.ln) ? -1 : masReciente(b.ln, a.ln) ? 1 : 0);
+        List<EpisodioAbierto> abiertos = new ArrayList<>();
+        for (Episodio e : otros) {
+            EpisodioAbierto abierto = EpisodioAbierto.de(e.no, e.ln);
+            if (abierto != null) {
+                abiertos.add(abierto);
+            }
+        }
+        elegido.ln.setEpisodiosAbiertos(EpisodioAbierto.aTexto(abiertos));
+        return elegido.ln;
+    }
+
+    /**
+     * CTR-12.2: entre dos episodios del mismo RFC se muestra el del último movimiento (la fecha
+     * más nueva de cualquiera de sus publicaciones, en el SAT o en el DOF). Si empatan, gana el
+     * estado más grave.
      */
     static boolean masReciente(RnGcListaNegraTbl a, RnGcListaNegraTbl b) {
-        int cmp = Long.compare(inicio(a), inicio(b));
+        int cmp = Long.compare(ultimoMovimiento(a), ultimoMovimiento(b));
         if (cmp != 0) {
             return cmp > 0;
         }
         return gravedad(a.getSituacionContribuyente()) > gravedad(b.getSituacionContribuyente());
     }
 
-    private static long inicio(RnGcListaNegraTbl ln) {
-        long min = Long.MAX_VALUE;
+    private static long ultimoMovimiento(RnGcListaNegraTbl ln) {
+        long max = 0;
         for (String f : new String[]{ln.getPublicacionSATpresuntos(), ln.getPublicacionDOFpresuntos(),
             ln.getPublicacionSATdesvirtuados(), ln.getPublicacionDOFdesvirtuados(),
             ln.getPublicacionSATdefinitivos(), ln.getPublicacionDOFdefinitivos(),
             ln.getPublicacionSATsentencia(), ln.getPublicacionDOFsentencia()}) {
-            long t = fecha(f);
-            if (t > 0 && t < min) {
-                min = t;
-            }
+            max = Math.max(max, fecha(f));
         }
-        return min == Long.MAX_VALUE ? 0 : min;
+        return max;
     }
 
     /**

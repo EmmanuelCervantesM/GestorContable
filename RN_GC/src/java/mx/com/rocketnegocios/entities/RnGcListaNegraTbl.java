@@ -147,6 +147,9 @@ public class RnGcListaNegraTbl implements Serializable {
     @Column(name = "noApareceDesde")
     @Temporal(TemporalType.TIMESTAMP)
     private Date noApareceDesde;
+    // CTR-12.2: otros episodios del RFC que siguen en Presunto o Definitivo (ver EpisodioAbierto); null si no hay
+    @Column(name = "episodiosAbiertos")
+    private String episodiosAbiertos;
     @NotNull
 
     public RnGcListaNegraTbl() {
@@ -399,6 +402,14 @@ public class RnGcListaNegraTbl implements Serializable {
 
     public void setNoApareceDesde(Date noApareceDesde) {
         this.noApareceDesde = noApareceDesde;
+    }
+
+    public String getEpisodiosAbiertos() {
+        return episodiosAbiertos;
+    }
+
+    public void setEpisodiosAbiertos(String episodiosAbiertos) {
+        this.episodiosAbiertos = episodiosAbiertos;
     }
 
     @Override

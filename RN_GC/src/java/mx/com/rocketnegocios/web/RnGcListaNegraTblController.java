@@ -438,7 +438,7 @@ public class RnGcListaNegraTblController implements Serializable {
                     + resumirLista(lectura.getErrores()));
         }
         if (!lectura.getRepetidos().isEmpty()) {
-            JsfUtil.addWarningMessage(lectura.getRepetidos().size() + " RFC venían repetidos; se tomó el episodio más reciente. "
+            JsfUtil.addWarningMessage(lectura.getRepetidos().size() + " renglones repiten un RFC; se tomó el episodio con el último movimiento y los que siguen abiertos se muestran como aviso. "
                     + resumirLista(lectura.getRepetidos()));
         }
     }
