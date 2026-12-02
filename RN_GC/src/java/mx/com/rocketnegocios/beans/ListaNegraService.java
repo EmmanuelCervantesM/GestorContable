@@ -540,11 +540,13 @@ public class ListaNegraService {
     /**
      * Decide qué hacer con una fila del archivo cuyo RFC ya estaba guardado (ver
      * {@link #comparar}, que también corrige la fila). Si el registro estaba marcado como "no
-     * aparece", quitarle la marca es un cambio aunque los datos vengan iguales.
+     * aparece", quitarle la marca es un cambio aunque los datos vengan iguales; también lo es que
+     * cambien sus episodios abiertos (CTR-12.2).
      */
     static Accion accion(RnGcListaNegraTbl fila, RnGcListaNegraTbl actual) {
         Comparacion c = comparar(fila, actual);
-        if (actual.getNoApareceDesde() != null || c == Comparacion.DISTINTO) {
+        if (actual.getNoApareceDesde() != null || c == Comparacion.DISTINTO
+                || !texto(fila.getEpisodiosAbiertos()).equals(texto(actual.getEpisodiosAbiertos()))) {
             return Accion.ACTUALIZAR;
         }
         return c == Comparacion.IGUAL ? Accion.SIN_CAMBIOS : Accion.CORREGIR;
@@ -735,10 +737,16 @@ public class ListaNegraService {
         return true;
     }
 
-    private static void copiarDatos(RnGcListaNegraTbl de, RnGcListaNegraTbl a) {
+    /**
+     * Copia los datos de la fila del archivo al registro guardado. Los episodios abiertos
+     * (CTR-12.2) van aparte de {@link #CAMPOS}: si el archivo ya no los trae se borran, porque
+     * el episodio se resolvió.
+     */
+    static void copiarDatos(RnGcListaNegraTbl de, RnGcListaNegraTbl a) {
         for (Campo c : CAMPOS) {
             c.escribir.accept(a, c.leer.apply(de));
         }
+        a.setEpisodiosAbiertos(de.getEpisodiosAbiertos());
     }
 
     /**
