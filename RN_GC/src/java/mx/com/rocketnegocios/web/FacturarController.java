@@ -1864,12 +1864,11 @@ public class FacturarController implements Serializable {
         if (itemsFactura == null) {
             this.itemsFactura = new ArrayList<>();
         }
-        if (itemsFactura != null) {
-            if (cfdisId.getTipoComprobante() != null) {
-                if (!cfdisId.getTipoComprobante().equals("P")) {
-                    itemsFactura = cfdisLineas;
-                }
-            }
+        // Los conceptos se muestran en cuanto se agregan, aunque todavía no se haya
+        // elegido el tipo de comprobante en «Editar»; antes la tabla salía vacía
+        // mientras los totales sí los contaban.
+        if (!"P".equals(cfdisId.getTipoComprobante()) && cfdisLineas != null) {
+            itemsFactura = cfdisLineas;
         }
         if (cfdisId.getTipoComprobante() != null) {
             if (cfdisId.getTipoComprobante().equals("P")) {
