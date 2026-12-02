@@ -2,7 +2,10 @@ package mx.com.rocketnegocios.util.listanegra;
 
 import java.io.Serializable;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
+import java.util.List;
 import java.util.TimeZone;
 import mx.com.rocketnegocios.entities.RnGcListaNegraTbl;
 
@@ -20,6 +23,29 @@ public class CoincidenciaListaNegra implements Serializable {
     private Integer idPersona;
     private String tipoPersona;
     private String nombrePersona;
+    private List<Abierto> abiertos = Collections.emptyList();
+
+    /** CTR-12.2: un episodio abierto del mismo RFC con su liga al DOF ({@code null} si no se pudo armar). */
+    public static class Abierto implements Serializable {
+
+        private static final long serialVersionUID = 1L;
+
+        private final EpisodioAbierto episodio;
+        private final EnlaceDof enlace;
+
+        public Abierto(EpisodioAbierto episodio, EnlaceDof enlace) {
+            this.episodio = episodio;
+            this.enlace = enlace;
+        }
+
+        public EpisodioAbierto getEpisodio() {
+            return episodio;
+        }
+
+        public EnlaceDof getEnlace() {
+            return enlace;
+        }
+    }
 
     public CoincidenciaListaNegra(RnGcListaNegraTbl registro, EnlaceDof entrada, EnlaceDof salida) {
         this.registro = registro;
@@ -114,6 +140,51 @@ public class CoincidenciaListaNegra implements Serializable {
 
     public String getNombrePersona() {
         return nombrePersona;
+    }
+
+    /** CTR-12.2: otros episodios del RFC que siguen en Presunto o Definitivo. */
+    public List<Abierto> getAbiertos() {
+        return abiertos;
+    }
+
+    public boolean isTieneAbiertos() {
+        return !abiertos.isEmpty();
+    }
+
+    /** «Tiene 2 episodios abiertos: Definitivo (oficio …) y Presunto (oficio …)»; vacío si no hay. */
+    public String getAvisoAbiertos() {
+        List<EpisodioAbierto> episodios = new ArrayList<>();
+        for (Abierto a : abiertos) {
+            episodios.add(a.getEpisodio());
+        }
+        return EpisodioAbierto.aviso(episodios);
+    }
+
+    /**
+     * El estado mostrado ya no es vigente (p. ej. Sentencia Favorable) pero hay episodios
+     * abiertos: al timbrar a mano se muestran como «todavía no tienen resolución» y el usuario
+     * decide. Si el estado es vigente, manda la revisión de siempre.
+     */
+    public boolean isAbiertosSinResolucion() {
+        return !isVigente() && isTieneAbiertos();
+    }
+
+    /** CTR-12.2: las coincidencias cuyo estado ya no es vigente pero tienen episodios abiertos. */
+    public static List<CoincidenciaListaNegra> sinResolucion(List<CoincidenciaListaNegra> coincidencias) {
+        List<CoincidenciaListaNegra> sin = new ArrayList<>();
+        if (coincidencias != null) {
+            for (CoincidenciaListaNegra c : coincidencias) {
+                if (c.isAbiertosSinResolucion()) {
+                    sin.add(c);
+                }
+            }
+        }
+        return sin;
+    }
+
+    public CoincidenciaListaNegra conAbiertos(List<Abierto> abiertos) {
+        this.abiertos = abiertos == null ? Collections.<Abierto>emptyList() : abiertos;
+        return this;
     }
 
     public CoincidenciaListaNegra conPersona(Integer idPersona, String tipoPersona, String nombrePersona) {

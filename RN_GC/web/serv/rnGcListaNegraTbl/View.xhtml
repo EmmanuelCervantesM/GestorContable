@@ -76,6 +76,29 @@
                             </table>
                         </ui:fragment>
 
+                        <ui:fragment rendered="#{not empty ln.episodiosAbiertos}">
+                            <h4 style="margin:12px 0 4px;color:#b26a00">#{rnGcListaNegraTblController.avisoAbiertosDe(ln)}</h4>
+                            <p style="margin:0 0 6px">Otros renglones del mismo RFC en el listado del SAT que todavía no tienen resolución.</p>
+                            <table class="ui-widget" style="width:100%;border-collapse:collapse" border="1" cellpadding="4">
+                                <tr class="ui-widget-header">
+                                    <th>No. en el listado</th><th>Situación</th><th>Oficio SAT</th><th>Publicación DOF</th><th>DOF</th>
+                                </tr>
+                                <ui:repeat value="#{rnGcListaNegraTblController.abiertosDe(ln)}" var="a">
+                                    <tr>
+                                        <td>#{a.episodio.no}</td>
+                                        <td>#{a.episodio.situacion}</td>
+                                        <td>#{a.episodio.oficio}</td>
+                                        <td>#{empty a.episodio.fechaDof ? 'Pendiente' : a.episodio.fechaDof}</td>
+                                        <td>
+                                            <h:outputLink value="#{a.enlace.url}" target="_blank" rendered="#{not empty a.enlace}">
+                                                <h:outputText value="#{a.enlace.directo ? 'Ver nota del DOF' : 'Ver índice del DOF del día'}"/>
+                                            </h:outputLink>
+                                        </td>
+                                    </tr>
+                                </ui:repeat>
+                            </table>
+                        </ui:fragment>
+
                         <ui:fragment rendered="#{es49}">
                             <p:panelGrid columns="2">
                                 <h:outputText value="Oficio de publicación"/>

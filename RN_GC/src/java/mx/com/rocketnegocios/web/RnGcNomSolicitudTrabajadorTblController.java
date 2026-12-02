@@ -1376,18 +1376,26 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
 
     /** Recibos del lote cuyo trabajador está en una lista; los muestra el diálogo de confirmación. */
     private List<String> alertaLoteListaNegra = new ArrayList<>();
+    /** CTR-12.2: cuenta o trabajadores con episodios abiertos sin resolución; los muestra el mismo diálogo. */
+    private List<CoincidenciaListaNegra> sinResolucionLoteListaNegra = new ArrayList<>();
 
     public List<String> getAlertaLoteListaNegra() {
         return alertaLoteListaNegra;
     }
 
+    public List<CoincidenciaListaNegra> getSinResolucionLoteListaNegra() {
+        return sinResolucionLoteListaNegra;
+    }
+
     /**
      * CTR-12, botón "Facturar" de "Timbrar Nómina" (manual). Si el RFC de la cuenta está como
      * Presunto o Definitivo, se bloquea. Si algún trabajador lo está, lista esos recibos y pregunta
-     * "¿Timbrar de todas formas?". Si no hay nada, la página dispara el timbrado (callback "continuar").
+     * "¿Timbrar de todas formas?". También pregunta si la cuenta o un trabajador ya no está vigente
+     * pero tiene episodios abiertos sin resolución (CTR-12.2). Si no hay nada, la página dispara el timbrado (callback "continuar").
      */
     public void revisarAntesDeTimbrarLote() {
         alertaLoteListaNegra = new ArrayList<>();
+        sinResolucionLoteListaNegra = new ArrayList<>();
         if (seleccionados == null || seleccionados.isEmpty()) {
             org.primefaces.PrimeFaces.current().ajax().addCallbackParam("continuar", true);
             return;
@@ -1399,11 +1407,12 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             }
             return;
         }
-        if (revision.getEnLista().isEmpty()) {
+        if (revision.getEnLista().isEmpty() && revision.getSinResolucion().isEmpty()) {
             org.primefaces.PrimeFaces.current().ajax().addCallbackParam("continuar", true);
             return;
         }
         alertaLoteListaNegra = revision.getEnLista();
+        sinResolucionLoteListaNegra = revision.getSinResolucion();
         org.primefaces.PrimeFaces.current().ajax().update("ConfirmarTimbradoNominaListaNegraForm");
         org.primefaces.PrimeFaces.current().executeScript("PF('ConfirmarTimbradoNominaListaNegraDialog').show()");
     }
@@ -1449,13 +1458,21 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
         List<T> aTimbrar = new ArrayList<>();
         List<String> avisos = new ArrayList<>();
         List<String> enLista = new ArrayList<>();
+        List<CoincidenciaListaNegra> sinResolucion = new ArrayList<>();
         String bloqueo = FacturarController.mensajeBloqueo(rfcEmisor, coincidenciasEmisor);
         if (bloqueo != null) {
             avisos.add("No se timbró ningún recibo. " + bloqueo);
-            return new RevisionListaNegraLote<>(true, aTimbrar, avisos, enLista);
+            return new RevisionListaNegraLote<>(true, aTimbrar, avisos, enLista, sinResolucion);
+        }
+        for (CoincidenciaListaNegra c : CoincidenciaListaNegra.sinResolucion(coincidenciasEmisor)) {
+            sinResolucion.add(c.conPersona(null, "Cuenta que timbra", rfcEmisor));
         }
         for (T recibo : recibos) {
-            List<CoincidenciaListaNegra> vigentes = FacturarController.vigentes(coincidencias.apply(recibo));
+            List<CoincidenciaListaNegra> delTrabajador = coincidencias.apply(recibo);
+            for (CoincidenciaListaNegra c : CoincidenciaListaNegra.sinResolucion(delTrabajador)) {
+                sinResolucion.add(c.conPersona(null, "Trabajador", nombre.apply(recibo)));
+            }
+            List<CoincidenciaListaNegra> vigentes = FacturarController.vigentes(delTrabajador);
             if (vigentes.isEmpty()) {
                 aTimbrar.add(recibo);
                 continue;
@@ -1472,7 +1489,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                 aTimbrar.add(recibo);
             }
         }
-        return new RevisionListaNegraLote<>(false, aTimbrar, avisos, enLista);
+        return new RevisionListaNegraLote<>(false, aTimbrar, avisos, enLista, sinResolucion);
     }
 
     /** Resultado de revisar el lote: recibos que se timbran, avisos de los que no y recibos en lista. */
@@ -1482,12 +1499,23 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
         private final List<T> aTimbrar;
         private final List<String> avisos;
         private final List<String> enLista;
+        private final List<CoincidenciaListaNegra> sinResolucion;
 
-        RevisionListaNegraLote(boolean emisorVigente, List<T> aTimbrar, List<String> avisos, List<String> enLista) {
+        RevisionListaNegraLote(boolean emisorVigente, List<T> aTimbrar, List<String> avisos, List<String> enLista,
+                List<CoincidenciaListaNegra> sinResolucion) {
             this.emisorVigente = emisorVigente;
             this.aTimbrar = aTimbrar;
             this.avisos = avisos;
             this.enLista = enLista;
+            this.sinResolucion = sinResolucion;
+        }
+
+        /**
+         * CTR-12.2: la cuenta o los trabajadores cuyo estado ya no es vigente pero tienen episodios
+         * abiertos; al timbrar a mano se muestran para que el usuario decida. No detienen el timbrado.
+         */
+        List<CoincidenciaListaNegra> getSinResolucion() {
+            return sinResolucion;
         }
 
         /** Recibos cuyo trabajador está como Presunto o Definitivo (nombre, RFC, lista y situación). */

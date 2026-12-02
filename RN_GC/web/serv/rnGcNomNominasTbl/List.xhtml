@@ -586,14 +586,24 @@
 
             <!-- CTR-12: confirmación antes de timbrar recibos de trabajadores en listas negras -->
             <p:dialog id="ConfirmarTimbradoNominaListaNegraDlg" widgetVar="ConfirmarTimbradoNominaListaNegraDialog" modal="true" resizable="false"
-                      appendTo="@(body)" header="Atención: trabajadores en listas negras" width="700">
+                      appendTo="@(body)" header="Atención: listas negras" width="900">
                 <h:form id="ConfirmarTimbradoNominaListaNegraForm">
-                    <p style="margin-top:0">Estos recibos son de trabajadores cuyo RFC está en las listas negras del SAT:</p>
-                    <ul>
-                        <ui:repeat value="#{rnGcNomSolicitudTrabajadorTblController.alertaLoteListaNegra}" var="r">
-                            <li>#{r}</li>
-                        </ui:repeat>
-                    </ul>
+                    <ui:fragment rendered="#{not empty rnGcNomSolicitudTrabajadorTblController.alertaLoteListaNegra}">
+                        <p style="margin-top:0">Estos recibos son de trabajadores cuyo RFC está en las listas negras del SAT:</p>
+                        <ul>
+                            <ui:repeat value="#{rnGcNomSolicitudTrabajadorTblController.alertaLoteListaNegra}" var="r">
+                                <li>#{r}</li>
+                            </ui:repeat>
+                        </ul>
+                    </ui:fragment>
+                    <ui:fragment rendered="#{not empty rnGcNomSolicitudTrabajadorTblController.sinResolucionLoteListaNegra}">
+                        <p style="margin-top:0">Estos RFC ya no están vigentes en la lista, pero tienen otros episodios que todavía no tienen resolución:</p>
+                        <ui:include src="/serv/rnGcListaNegraTbl/SemaforoListaNegra.xhtml">
+                            <ui:param name="coincidencias" value="#{rnGcNomSolicitudTrabajadorTblController.sinResolucionLoteListaNegra}"/>
+                            <ui:param name="mostrarPersona" value="#{true}"/>
+                            <ui:param name="etiquetaPersona" value="Cuenta / trabajador"/>
+                        </ui:include>
+                    </ui:fragment>
                     <p>¿Timbrar de todas formas?</p>
                     <p:commandButton value="Timbrar de todas formas" type="button" icon="fa fa-check" style="margin-top:10px"
                                      onclick="PF('ConfirmarTimbradoNominaListaNegraDialog').hide(); PF('facturarNominaTimbrar').jq.click();"/>

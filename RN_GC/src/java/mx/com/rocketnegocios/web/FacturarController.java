@@ -203,6 +203,8 @@ public class FacturarController implements Serializable {
     private mx.com.rocketnegocios.beans.ListaNegraService listaNegraService;
     /** CTR-12: coincidencias del RFC receptor que se muestran en el aviso o en la confirmación. */
     private List<CoincidenciaListaNegra> alertaListaNegra = new ArrayList<>();
+    /** CTR-12.2: cuenta o receptor con episodios abiertos sin resolución; los muestra la confirmación del timbrado. */
+    private List<CoincidenciaListaNegra> sinResolucionListaNegra = new ArrayList<>();
 
     @EJB
     private RnGcCfdisLineasTblFacade lineasCfdisFacade;
@@ -2431,15 +2433,44 @@ public class FacturarController implements Serializable {
      * facturar. Si no se pudo revisar, no bloquea (solo se registra en el log).
      */
     String bloqueoListaNegra() {
-        String rfc = cfdisId != null && cfdisId.getRfcEmisor() != null && !cfdisId.getRfcEmisor().trim().isEmpty()
+        String rfc = rfcEmisorListaNegra();
+        return mensajeBloqueo(rfc, coincidenciasSinFallar(rfc, "emisor"));
+    }
+
+    private String rfcEmisorListaNegra() {
+        return cfdisId != null && cfdisId.getRfcEmisor() != null && !cfdisId.getRfcEmisor().trim().isEmpty()
                 ? cfdisId.getRfcEmisor()
                 : usuariosFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario()).getRfc();
-        try {
-            return mensajeBloqueo(rfc, listaNegraService.coincidencias(rfc));
-        } catch (Exception ex) {
-            Logger.getLogger(FacturarController.class.getName()).log(Level.WARNING, "CTR-12: no se pudo revisar el RFC emisor en listas negras", ex);
-            return null;
+    }
+
+    /** Si no se pudo revisar un RFC, no se bloquea; solo se registra en el log. */
+    private List<CoincidenciaListaNegra> coincidenciasSinFallar(String rfc, String quien) {
+        if (rfc == null || rfc.trim().isEmpty()) {
+            return new ArrayList<>();
         }
+        try {
+            return listaNegraService.coincidencias(rfc);
+        } catch (Exception ex) {
+            Logger.getLogger(FacturarController.class.getName()).log(Level.WARNING, "CTR-12: no se pudo revisar el RFC " + quien + " en listas negras", ex);
+            return new ArrayList<>();
+        }
+    }
+
+    /**
+     * CTR-12.2: la cuenta que factura y el receptor cuyo estado ya no es vigente pero tienen
+     * episodios abiertos; se muestran al timbrar con la leyenda de que todavía no tienen
+     * resolución y el usuario decide. No bloquean.
+     */
+    static List<CoincidenciaListaNegra> sinResolucion(String rfcEmisor, List<CoincidenciaListaNegra> emisor,
+            String nombreReceptor, List<CoincidenciaListaNegra> receptor) {
+        List<CoincidenciaListaNegra> sin = new ArrayList<>();
+        for (CoincidenciaListaNegra c : CoincidenciaListaNegra.sinResolucion(emisor)) {
+            sin.add(c.conPersona(null, "Cuenta que factura", rfcEmisor));
+        }
+        for (CoincidenciaListaNegra c : CoincidenciaListaNegra.sinResolucion(receptor)) {
+            sin.add(c.conPersona(null, "Receptor", nombreReceptor));
+        }
+        return sin;
     }
 
     /** Mensaje de bloqueo si alguna coincidencia del RFC emisor es Presunto o Definitivo. */
@@ -2485,34 +2516,36 @@ public class FacturarController implements Serializable {
 
     /**
      * Botón Facturar: primero revisa el RFC de la cuenta (bloquea) y el del receptor (pide
-     * confirmar si está como Presunto o Definitivo). Si todo está bien, la página dispara el
+     * confirmar si está como Presunto o Definitivo). También pide confirmar si alguno de los dos ya
+     * no está vigente pero tiene episodios abiertos sin resolución (CTR-12.2). Si todo está bien, la página dispara el
      * timbrado (callback "continuar").
      */
     public void revisarAntesDeTimbrar() {
-        String bloqueo = bloqueoListaNegra();
+        String rfcEmisor = rfcEmisorListaNegra();
+        List<CoincidenciaListaNegra> emisor = coincidenciasSinFallar(rfcEmisor, "emisor");
+        String bloqueo = mensajeBloqueo(rfcEmisor, emisor);
         if (bloqueo != null) {
             JsfUtil.addErrorMessage(bloqueo);
             return;
         }
-        List<CoincidenciaListaNegra> receptor = new ArrayList<>();
-        if (personas != null && personas.getRfc() != null && !personas.getRfc().trim().isEmpty()) {
-            try {
-                receptor = vigentes(listaNegraService.coincidencias(personas.getRfc()));
-            } catch (Exception ex) {
-                Logger.getLogger(FacturarController.class.getName()).log(Level.WARNING, "CTR-12: no se pudo revisar el RFC receptor en listas negras", ex);
-            }
-        }
-        if (receptor.isEmpty()) {
+        List<CoincidenciaListaNegra> receptor = personas == null ? new ArrayList<>() : coincidenciasSinFallar(personas.getRfc(), "receptor");
+        List<CoincidenciaListaNegra> vigentesReceptor = vigentes(receptor);
+        sinResolucionListaNegra = sinResolucion(rfcEmisor, emisor, personas == null ? null : personas.getNombre(), receptor);
+        if (vigentesReceptor.isEmpty() && sinResolucionListaNegra.isEmpty()) {
             PrimeFaces.current().ajax().addCallbackParam("continuar", true);
             return;
         }
-        alertaListaNegra = receptor;
+        alertaListaNegra = vigentesReceptor;
         PrimeFaces.current().ajax().update("ConfirmarTimbradoListaNegraForm");
         PrimeFaces.current().executeScript("PF('ConfirmarTimbradoListaNegraDialog').show()");
     }
 
     public List<CoincidenciaListaNegra> getAlertaListaNegra() {
         return alertaListaNegra;
+    }
+
+    public List<CoincidenciaListaNegra> getSinResolucionListaNegra() {
+        return sinResolucionListaNegra;
     }
 
     private boolean validarCertificadoParaTimbrado() {

@@ -60,6 +60,8 @@
                             <h:outputText value="#{item.situacionContribuyente}"/>
                             <h:outputText styleClass="ln-ref" value="#{rnGcListaNegraTblController.noApareceDe(item)}"
                                           rendered="#{not empty item.noApareceDesde}"/>
+                            <h:outputText styleClass="ln-ref ln-abiertos" value="#{rnGcListaNegraTblController.avisoAbiertosDe(item)}"
+                                          rendered="#{not empty item.episodiosAbiertos}"/>
                         </p:column>
                         <p:column filterBy="#{item.idTipoLista.tipoLista}" filterMatchMode="exact" style="width:110px">
                             <f:facet name="header">
@@ -106,6 +108,7 @@
                 .ln-verde { background: #2e7d32; }
                 .ln-gris { background: #78909c; }
                 .ln-ref { display: block; font-size: .85em; color: #555; }
+                .ln-abiertos { color: #b26a00; font-weight: bold; }
             </style>
 
             <!-- CTR-12: carga de los listados completos del SAT -->

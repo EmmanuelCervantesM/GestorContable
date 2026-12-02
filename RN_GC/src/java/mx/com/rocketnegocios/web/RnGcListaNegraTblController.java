@@ -529,6 +529,17 @@ public class RnGcListaNegraTblController implements Serializable {
     }
 
     /** CTR-12: "No aparece en el listado del SAT desde dd/mm/aaaa", o null si sí aparece. */
+    /** CTR-12.2: los episodios abiertos del registro con su liga al DOF. */
+    public java.util.List<mx.com.rocketnegocios.util.listanegra.CoincidenciaListaNegra.Abierto> abiertosDe(RnGcListaNegraTbl registro) {
+        return listaNegraService.abiertos(registro);
+    }
+
+    /** CTR-12.2: «Tiene 2 episodios abiertos: …»; vacío si no hay. */
+    public String avisoAbiertosDe(RnGcListaNegraTbl registro) {
+        return mx.com.rocketnegocios.util.listanegra.EpisodioAbierto.aviso(
+                mx.com.rocketnegocios.util.listanegra.EpisodioAbierto.deTexto(registro == null ? null : registro.getEpisodiosAbiertos()));
+    }
+
     public String noApareceDe(RnGcListaNegraTbl registro) {
         return registro == null ? null
                 : mx.com.rocketnegocios.util.listanegra.CoincidenciaListaNegra.textoNoAparece(registro.getNoApareceDesde());

@@ -2516,18 +2516,28 @@
                 <ui:param name="texto" value="El RFC del receptor aparece en las listas negras del SAT. Puede facturarle; revise su situación antes de operar con este contribuyente."/>
             </ui:include>
             <p:dialog id="ConfirmarTimbradoListaNegraDlg" widgetVar="ConfirmarTimbradoListaNegraDialog" modal="true" resizable="false"
-                      appendTo="@(body)" header="Atención: receptor en listas negras" width="900">
+                      appendTo="@(body)" header="Atención: listas negras" width="900">
                 <h:form id="ConfirmarTimbradoListaNegraForm">
-                    <p style="margin-top:0">
-                        <ui:repeat value="#{facturarContoller.alertaListaNegra}" var="c">
-                            Este RFC está en la lista #{c.lista} como #{c.situacion}.
-                        </ui:repeat>
-                        ¿Timbrar de todas formas?
-                    </p>
-                    <ui:include src="/serv/rnGcListaNegraTbl/SemaforoListaNegra.xhtml">
-                        <ui:param name="coincidencias" value="#{facturarContoller.alertaListaNegra}"/>
-                        <ui:param name="mostrarPersona" value="#{false}"/>
-                    </ui:include>
+                    <ui:fragment rendered="#{not empty facturarContoller.alertaListaNegra}">
+                        <p style="margin-top:0">
+                            <ui:repeat value="#{facturarContoller.alertaListaNegra}" var="c">
+                                El RFC del receptor está en la lista #{c.lista} como #{c.situacion}.
+                            </ui:repeat>
+                        </p>
+                        <ui:include src="/serv/rnGcListaNegraTbl/SemaforoListaNegra.xhtml">
+                            <ui:param name="coincidencias" value="#{facturarContoller.alertaListaNegra}"/>
+                            <ui:param name="mostrarPersona" value="#{false}"/>
+                        </ui:include>
+                    </ui:fragment>
+                    <ui:fragment rendered="#{not empty facturarContoller.sinResolucionListaNegra}">
+                        <p>Estos RFC ya no están vigentes en la lista, pero tienen otros episodios que todavía no tienen resolución:</p>
+                        <ui:include src="/serv/rnGcListaNegraTbl/SemaforoListaNegra.xhtml">
+                            <ui:param name="coincidencias" value="#{facturarContoller.sinResolucionListaNegra}"/>
+                            <ui:param name="mostrarPersona" value="#{true}"/>
+                            <ui:param name="etiquetaPersona" value="Cuenta / receptor"/>
+                        </ui:include>
+                    </ui:fragment>
+                    <p>¿Timbrar de todas formas?</p>
                     <p:commandButton value="Timbrar de todas formas" type="button" icon="fa fa-check" style="margin-top:10px"
                                      onclick="PF('ConfirmarTimbradoListaNegraDialog').hide(); document.getElementById('tabEmisorReceptor:facturarTimbrar').click();"/>
                     <p:commandButton value="No timbrar" type="button" icon="fa fa-remove" style="margin-top:10px"

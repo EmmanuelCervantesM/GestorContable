@@ -32,6 +32,7 @@ import mx.com.rocketnegocios.entities.RnGcListaNegraTbl;
 import mx.com.rocketnegocios.entities.RnGcPersonasTbl;
 import mx.com.rocketnegocios.entities.RnGcTipoListaNegraTbl;
 import mx.com.rocketnegocios.util.listanegra.CoincidenciaListaNegra;
+import mx.com.rocketnegocios.util.listanegra.EpisodioAbierto;
 import mx.com.rocketnegocios.util.listanegra.DofHttp;
 import mx.com.rocketnegocios.util.listanegra.DofParser;
 import mx.com.rocketnegocios.util.listanegra.EnlaceDof;
@@ -1087,7 +1088,16 @@ public class ListaNegraService {
         if (salida == null) {
             salida = enlace("Sentencia favorable", ln.getNumeroFechaOficioGlobalSentenciaDOF(), ln.getPublicacionDOFsentencia());
         }
-        return new CoincidenciaListaNegra(ln, entrada, salida);
+        return new CoincidenciaListaNegra(ln, entrada, salida).conAbiertos(abiertos(ln));
+    }
+
+    /** CTR-12.2: los episodios abiertos del registro, cada uno con su liga al DOF. */
+    public List<CoincidenciaListaNegra.Abierto> abiertos(RnGcListaNegraTbl ln) {
+        List<CoincidenciaListaNegra.Abierto> abiertos = new ArrayList<>();
+        for (EpisodioAbierto e : EpisodioAbierto.deTexto(ln == null ? null : ln.getEpisodiosAbiertos())) {
+            abiertos.add(new CoincidenciaListaNegra.Abierto(e, enlace(e.getEtapa(), e.getOficioDof(), e.getFechaDof())));
+        }
+        return abiertos;
     }
 
     // ------------------------------------------------------------ ligas al DOF
