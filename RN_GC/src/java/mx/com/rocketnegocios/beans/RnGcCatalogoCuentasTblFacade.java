@@ -1350,4 +1350,12 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
         }
         em.flush();
     }
+    //Cuantos renglones de poliza usan esta cuenta
+    public long contarMovimientos(RnGcCatalogoCuentasTbl cuenta) {
+        Long n = em.createQuery(
+                "SELECT COUNT(l) FROM RnGcPolizaLineasTbl l WHERE l.catalogoCuentasId = :cuenta", Long.class)
+            .setParameter("cuenta", cuenta)
+            .getSingleResult();
+        return n == null ? 0 : n;
+    }
 }

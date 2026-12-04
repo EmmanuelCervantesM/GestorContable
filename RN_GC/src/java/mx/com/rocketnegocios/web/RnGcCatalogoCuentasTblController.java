@@ -124,7 +124,6 @@ import org.apache.poi.ss.usermodel.Font;
 import org.apache.poi.ss.usermodel.IndexedColors;
 import org.apache.poi.ss.util.CellRangeAddressList;
 
-
 @Named("rnGcCatalogoCuentasTblController")
 @SessionScoped
 public class RnGcCatalogoCuentasTblController implements Serializable {
@@ -571,6 +570,26 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
     }
 
     public void destroy() {
+        if (selected == null) {
+            return;
+        }
+        long movimientos = ejbFacade.contarMovimientos(selected);
+        if (movimientos > 0) {
+            JsfUtil.addErrorMessage("No se puede eliminar la cuenta " + selected.getNumeroCuenta()
+                    + ": tiene " + movimientos + " movimiento(s) en pólizas.");
+            return;
+        }
+        RnGcUsuariosTbl user = usuarioFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario());
+        List<RnGcCatalogoCuentasTbl> todas = ejbFacade.obtenerListaCuentas(user);
+        String prefijo = selected.getNumeroCuenta() + "-";
+        if (todas != null) {
+            for (RnGcCatalogoCuentasTbl c : todas) {
+                if (c.getNumeroCuenta() != null && c.getNumeroCuenta().startsWith(prefijo)) {
+                    JsfUtil.addErrorMessage("No se puede eliminar la cuenta " + selected.getNumeroCuenta() + ": tiene subcuentas (por ejemplo " + c.getNumeroCuenta() + "). Elimina primero las subcuentas.");
+                    return;
+                }
+            }
+        }
         persist(PersistAction.DELETE, ResourceBundle.getBundle("/Bundle").getString("RnGcCatalogoCuentasTblDeleted"));
         if (!JsfUtil.isValidationFailed()) {
             selected = null; // Remove selection
@@ -588,6 +607,8 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
     }
 
     private void persist(PersistAction persistAction, String successMessage) {
+        JsfUtil.addSuccessMessage(successMessage);
+        cuentasUsuario = null; // se vuelve a leer la lista
         if (selected != null) {
             setEmbeddableKeys();
             try {
@@ -1505,7 +1526,7 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
                 for (FilaCarga h : hijos) {
                     if (!h.getErrores().isEmpty()){
                             if (h.getCuenta().getSaldoInicial().signum() != 0){
-                                padre.error("Su subcuenta" + h.getCuenta().getNumeroCuenta() + " tienen errores y trae saldo; corrígela para que el  saldo cuadre");
+                                padre.error("Su subcuenta " + h.getCuenta().getNumeroCuenta() + " tiene errores y trae saldo; corrígela para que el saldo cuadre");
                             }
                             continue;
                         }
@@ -1779,6 +1800,8 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
 
     // Guarda TODAS las cuentas válidas en una sola transacción: o se guardan todas o ninguna
     public void guardarCorrecto() {
+        limpiarCarga();
+        cuentasUsuario = null; // se vuelve a leer la lista
         if (prevalidas == null || prevalidas.isEmpty()) {
             JsfUtil.addErrorMessage("No hay cuentas válidas para guardar.");
             return;
@@ -2464,5 +2487,23 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
         String familia = codigo.split("\\.")[0];
         String ejemplo = codigo.contains(".") ? familia + "-1" : familia;
         return "Con el código agrupador " + codigo + ", el número de cuenta debe empezar con " + familia + ". Por ejemplo: " + ejemplo + " (se guarda como " + normalizarNumeroCuenta(ejemplo) + ")." + " Escribiste " + numero + ".";
+    }
+        // ================== LISTA DE CUENTAS EN MEMORIA (CTR17) ==================
+    // La tabla ya no consulta la base en cada clic: se lee una vez al abrir la pantalla
+    // y se vuelve a leer después de crear, editar, eliminar o guardar una carga masiva.
+    private List<RnGcCatalogoCuentasTbl> cuentasUsuario;
+
+    public List<RnGcCatalogoCuentasTbl> getCuentasUsuario() {
+        if (cuentasUsuario == null) {
+            cuentasUsuario = obtenerCuentasPorUsuario();
+        }
+        return cuentasUsuario;
+    }
+
+    /** Al entrar a la pantalla (no en cada clic) vuelve a leer la lista. */
+    public void alEntrarPantalla() {
+        if (!FacesContext.getCurrentInstance().isPostback()) {
+            cuentasUsuario = null;
+        }
     }
 }
