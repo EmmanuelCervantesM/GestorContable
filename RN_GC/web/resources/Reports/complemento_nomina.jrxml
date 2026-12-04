@@ -226,7 +226,9 @@
 				<text><![CDATA[Tipo de Comprobante:]]></text>
 			</staticText>
 			<staticText>
-				<reportElement x="347" y="85" width="28" height="11" uuid="2bed29e4-a335-4936-809b-d90be9ee84a3"/>
+				<reportElement x="347" y="85" width="28" height="11" uuid="2bed29e4-a335-4936-809b-d90be9ee84a3">
+					<printWhenExpression><![CDATA[$P{NoSerie_CSD} != null && !$P{NoSerie_CSD}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<textElement verticalAlignment="Middle">
 					<font size="8" isBold="true"/>
 				</textElement>

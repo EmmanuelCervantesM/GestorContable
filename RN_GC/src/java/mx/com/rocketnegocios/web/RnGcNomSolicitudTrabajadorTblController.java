@@ -113,6 +113,7 @@ import mx.com.rocketnegocios.entities.RnGcTrabajadoresTbl;
 import mx.com.rocketnegocios.entities.RnGcUsuariosTbl;
 import mx.com.rocketnegocios.util.CancelacionCfdi;
 import mx.com.rocketnegocios.util.TimbradoUtil;
+import mx.com.rocketnegocios.util.SerieComprobante;
 import mx.com.rocketnegocios.util.RespuestaPac;
 import mx.com.rocketnegocios.util.SeparacionIndemnizacionNomina;
 import mx.com.rocketnegocios.util.SubsidioEmpleoNomina;
@@ -1362,7 +1363,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
 
     /** Sube en uno el folio de la serie del CFDI actual, si tiene serie y folio. */
     private void avanzarFolio() {
-        if (cfdisId.getFolio() == null || cfdisId.getSerie() == null) {
+        if (cfdisId.getFolio() == null || SerieComprobante.efectiva(cfdisId.getSerie()) == null) {
             return;
         }
         RnGcFolioserieTbl folioSerieLocal = obtenerFolioPorUsuarioSerie(cfdisId.getSerie()).get(0);
@@ -1779,18 +1780,12 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             schemaLocation.setValue("http://www.sat.gob.mx/cfd/4 http://www.sat.gob.mx/sitio_internet/cfd/4/cfdv40.xsd http://www.sat.gob.mx/nomina12 http://www.sat.gob.mx/sitio_internet/cfd/nomina/nomina12.xsd");
             rootElement.setAttributeNode(schemaLocation);
 
-            Attr Serie = doc.createAttribute("Serie");
-            Serie.setValue("NOM");
-            rootElement.setAttributeNode(Serie);
             //Atributos Raiz
             Attr version = doc.createAttribute("Version");
             version.setValue("4.0");
             rootElement.setAttributeNode(version);
-            if (cfdisId.getSerie() != null) {
-                Attr serie = doc.createAttribute("Serie");
-                serie.setValue(cfdisId.getSerie());
-                rootElement.setAttributeNode(serie);
-            }
+            // Serie opcional: solo la que eligió el usuario; sin serie no va el atributo.
+            SerieComprobante.aplicar(rootElement, cfdisId.getSerie());
             if (cfdisId.getFolio() != null) {
                 Attr folio1 = doc.createAttribute("Folio");
                 folio1.setValue(String.valueOf(cfdisId.getFolio()));
@@ -2696,7 +2691,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
         parametros.put("Nombre_Receptor", soliTrsbajador.getTrabajadorId().getNombreCompleto());
         parametros.put("RFC_Receptor", soliTrsbajador.getTrabajadorId().getRfc());
         parametros.put("RegimenFiscal", cfdisId.getClaveRegimenFiscal());
-        parametros.put("NoSerie_CSD", cfdisId.getSerie());
+        parametros.put("NoSerie_CSD", SerieComprobante.efectiva(cfdisId.getSerie())); // sin serie no sale en el PDF
         parametros.put("Folio_Fiscal", cfdisId.getFolio());
         parametros.put("CodigoPostal", String.format("%05d", cfdisId.getLugarExpedicion())); // 06060, no 6060
         parametros.put("FechaHora_Emision", new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss").format(cfdisId.getFechaExpedicion()));
@@ -2953,7 +2948,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                     parametros.put("RFC_Receptor", soliTrabajador.getTrabajadorId().getRfc());
                     parametros.put("RegimenFiscal", cfdisId.getClaveRegimenFiscal());
                     System.out.println("Parte Media 0");
-                    parametros.put("NoSerie_CSD", cfdisId.getSerie());
+                    parametros.put("NoSerie_CSD", SerieComprobante.efectiva(cfdisId.getSerie())); // sin serie no sale en el PDF
                     parametros.put("Folio_Fiscal", cfdisId.getFolio());
                     parametros.put("CodigoPostal", String.format("%05d", cfdisId.getLugarExpedicion())); // 06060, no 6060
                     parametros.put("FechaHora_Emision", new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss").format(cfdisId.getFechaExpedicion()));
