@@ -5,6 +5,7 @@ import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
 
 import java.nio.charset.Charset;
+import mx.com.rocketnegocios.entities.RnGcListaNegraRevisionTbl;
 import mx.com.rocketnegocios.entities.RnGcListaNegraTbl;
 import org.testng.annotations.Test;
 
@@ -72,5 +73,15 @@ public class ListaNegraCsvArticulo69Test {
     public void firmesEsRojoYVigente() {
         assertEquals(SemaforoListaNegra.color("FIRMES"), SemaforoListaNegra.ROJO);
         assertTrue(SemaforoListaNegra.vigente("FIRMES"));
+    }
+
+    /** La revisión diaria guarda «CSV <lista>»; tiene que caber en la columna fuente de la bitácora. */
+    @Test
+    public void laFuenteDeLaRevisionAutomaticaCabeEnLaBitacora() {
+        for (TipoListaNegra tipo : TipoListaNegra.values()) {
+            String fuente = RnGcListaNegraRevisionTbl.fuenteCsv(tipo.getEtiqueta());
+            assertTrue(fuente.length() <= RnGcListaNegraRevisionTbl.LARGO_FUENTE, fuente);
+        }
+        assertEquals(RnGcListaNegraRevisionTbl.fuenteCsv(TipoListaNegra.LISTA_69_FIRMES.getEtiqueta()), "CSV 69 Créditos firmes");
     }
 }
