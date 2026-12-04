@@ -2521,7 +2521,7 @@
                     <ui:fragment rendered="#{not empty facturarContoller.alertaListaNegra}">
                         <p style="margin-top:0">
                             <ui:repeat value="#{facturarContoller.alertaListaNegra}" var="c">
-                                El RFC del receptor está en la lista #{c.lista} como #{c.situacion}.
+                                El RFC #{c.tipoPersona eq 'Cuenta que timbra' ? 'de la cuenta que timbra' : 'del receptor'} está en la lista #{c.lista} como #{c.situacion}.
                             </ui:repeat>
                         </p>
                         <ui:include src="/serv/rnGcListaNegraTbl/SemaforoListaNegra.xhtml">

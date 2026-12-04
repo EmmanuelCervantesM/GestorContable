@@ -17,13 +17,16 @@
                     <ui:fragment rendered="#{rnGcListaNegraTblController.selected != null}">
                         <ui:param name="ln" value="#{rnGcListaNegraTblController.selected}"/>
                         <ui:param name="es49" value="#{ln.idTipoLista.tipoLista == '49 Bis X'}"/>
+                        <ui:param name="es69" value="#{ln.idTipoLista.tipoLista == '69 Créditos firmes'}"/>
                         <p:panelGrid columns="2" style="margin-bottom:10px">
                             <h:outputText value="RFC"/>
                             <h:outputText value="#{empty ln.rfc ? 'Sin RFC publicado por el SAT' : ln.rfc}"/>
                             <h:outputText value="Nombre"/>
                             <h:outputText value="#{ln.nombreContribuyente}"/>
-                            <h:outputText value="Situación"/>
+                            <h:outputText value="#{es69 ? 'Supuesto' : 'Situación'}"/>
                             <h:outputText value="#{ln.situacionContribuyente}"/>
+                            <h:outputText value="Fecha de primera publicación" rendered="#{es69}"/>
+                            <h:outputText value="#{ln.publicacionSATdefinitivos}" rendered="#{es69}"/>
                             <h:outputText value="Lista"/>
                             <h:outputText value="#{ln.idTipoLista.tipoLista} (#{ln.idTipoLista.folioPublicacion})"/>
                             <h:outputText value="No aparece en el listado del SAT desde" rendered="#{ln.noApareceDesde != null}"/>
@@ -32,7 +35,7 @@
                             </h:outputText>
                         </p:panelGrid>
 
-                        <ui:fragment rendered="#{not es49}">
+                        <ui:fragment rendered="#{not es49 and not es69}">
                             <table class="ui-widget" style="width:100%;border-collapse:collapse" border="1" cellpadding="4">
                                 <tr class="ui-widget-header">
                                     <th>Etapa</th><th>Oficio SAT</th><th>Publicación SAT</th><th>Oficio DOF</th><th>Publicación DOF</th>

@@ -101,6 +101,15 @@ public class CoincidenciaListaNegra implements Serializable {
         return SemaforoListaNegra.vigente(registro.getSituacionContribuyente());
     }
 
+    /**
+     * True si, estando vigente, impide timbrar a mano cuando es el RFC de la cuenta. Las listas del
+     * artículo 69 son alertas: a mano solo avisan. Una lista que no se reconoce bloquea.
+     */
+    public boolean isBloqueaCuentaEnManual() {
+        TipoListaNegra tipo = TipoListaNegra.porEtiqueta(getLista());
+        return tipo == null || tipo.isBloqueaCuentaEnManual();
+    }
+
     public EnlaceDof getEntrada() {
         return entrada;
     }

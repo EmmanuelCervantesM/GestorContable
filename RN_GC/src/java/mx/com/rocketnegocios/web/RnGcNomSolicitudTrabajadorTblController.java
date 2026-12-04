@@ -1513,7 +1513,8 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
 
     /**
      * CTR-12: decide qué recibos del lote se timbran. Si el RFC de la cuenta está como Presunto o
-     * Definitivo no se timbra ninguno (un solo aviso), sea manual o automático. Si un trabajador lo
+     * Definitivo no se timbra ninguno (un solo aviso), sea manual o automático. Si está en el
+     * artículo 69, a mano solo se avisa (queda en {@code enLista}) y en automático no se timbra. Si un trabajador lo
      * está: con {@code bloquearTrabajadores} (proceso automático) se omite su recibo con un aviso;
      * sin él (manual, el usuario ya confirmó) se timbra. En ambos casos queda en {@code enLista}.
      */
@@ -1524,10 +1525,14 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
         List<String> avisos = new ArrayList<>();
         List<String> enLista = new ArrayList<>();
         List<CoincidenciaListaNegra> sinResolucion = new ArrayList<>();
-        String bloqueo = FacturarController.mensajeBloqueo(rfcEmisor, coincidenciasEmisor);
+        String bloqueo = FacturarController.mensajeBloqueo(rfcEmisor, coincidenciasEmisor, bloquearTrabajadores);
         if (bloqueo != null) {
             avisos.add("No se timbró ningún recibo. " + bloqueo);
             return new RevisionListaNegraLote<>(true, aTimbrar, avisos, enLista, sinResolucion);
+        }
+        // artículo 69: a mano la cuenta en la lista solo se avisa y se pide confirmar
+        for (CoincidenciaListaNegra c : FacturarController.avisosCuenta(rfcEmisor, coincidenciasEmisor)) {
+            enLista.add("Cuenta que timbra (RFC " + rfcEmisor + "): lista " + c.getLista() + " como " + c.getSituacion() + " del SAT.");
         }
         for (CoincidenciaListaNegra c : CoincidenciaListaNegra.sinResolucion(coincidenciasEmisor)) {
             sinResolucion.add(c.conPersona(null, "Cuenta que timbra", rfcEmisor));

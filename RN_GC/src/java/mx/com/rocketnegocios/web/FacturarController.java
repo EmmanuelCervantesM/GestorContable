@@ -2472,15 +2472,37 @@ public class FacturarController implements Serializable {
         return sin;
     }
 
-    /** Mensaje de bloqueo si alguna coincidencia del RFC emisor es Presunto o Definitivo. */
+    /**
+     * Mensaje de bloqueo al timbrar a mano si alguna coincidencia del RFC emisor es Presunto o
+     * Definitivo. Las listas del artículo 69 no bloquean a mano: se avisan con {@link #avisosCuenta}.
+     */
     static String mensajeBloqueo(String rfc, List<CoincidenciaListaNegra> coincidencias) {
+        return mensajeBloqueo(rfc, coincidencias, false);
+    }
+
+    /** Igual que la otra; en un proceso automático ({@code automatico}) también bloquea el artículo 69. */
+    static String mensajeBloqueo(String rfc, List<CoincidenciaListaNegra> coincidencias, boolean automatico) {
         for (CoincidenciaListaNegra c : coincidencias) {
-            if (c.isVigente()) {
+            if (c.isVigente() && (automatico || c.isBloqueaCuentaEnManual())) {
                 return "No se puede facturar: el RFC de la cuenta (" + rfc + ") está en la lista " + c.getLista()
                         + " del SAT como " + c.getSituacion() + ". Revíselo en Listas negras > Comparación.";
             }
         }
         return null;
+    }
+
+    /**
+     * Coincidencias vigentes del RFC de la cuenta que a mano no bloquean (artículo 69): se avisan
+     * y se pide confirmar, marcadas como «Cuenta que timbra».
+     */
+    static List<CoincidenciaListaNegra> avisosCuenta(String rfc, List<CoincidenciaListaNegra> coincidencias) {
+        List<CoincidenciaListaNegra> avisos = new ArrayList<>();
+        for (CoincidenciaListaNegra c : coincidencias) {
+            if (c.isVigente() && !c.isBloqueaCuentaEnManual()) {
+                avisos.add(c.conPersona(null, "Cuenta que timbra", rfc));
+            }
+        }
+        return avisos;
     }
 
     /** Coincidencias del RFC receptor que están vigentes (Presunto o Definitivo). */
@@ -2528,7 +2550,8 @@ public class FacturarController implements Serializable {
             return;
         }
         List<CoincidenciaListaNegra> receptor = personas == null ? new ArrayList<>() : coincidenciasSinFallar(personas.getRfc(), "receptor");
-        List<CoincidenciaListaNegra> vigentesReceptor = vigentes(receptor);
+        List<CoincidenciaListaNegra> vigentesReceptor = new ArrayList<>(avisosCuenta(rfcEmisor, emisor));
+        vigentesReceptor.addAll(vigentes(receptor));
         sinResolucionListaNegra = sinResolucion(rfcEmisor, emisor, personas == null ? null : personas.getNombre(), receptor);
         if (vigentesReceptor.isEmpty() && sinResolucionListaNegra.isEmpty()) {
             PrimeFaces.current().ajax().addCallbackParam("continuar", true);

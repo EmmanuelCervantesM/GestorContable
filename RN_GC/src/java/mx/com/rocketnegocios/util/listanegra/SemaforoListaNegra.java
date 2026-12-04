@@ -5,6 +5,7 @@ import java.text.Normalizer;
 /**
  * CTR-12: semáforo, igual para las tres listas:
  * Rojo = Definitivo, Ambar = Presunto, Verde = Desvirtuado, Gris = Sentencia Favorable.
+ * En el artículo 69 la situación es el supuesto: «FIRMES» (créditos firmes) es rojo.
  */
 public final class SemaforoListaNegra {
 
@@ -19,7 +20,7 @@ public final class SemaforoListaNegra {
     /** Color para un valor de "situacionContribuyente"; null si el valor no se reconoce. */
     public static String color(String situacion) {
         String s = normalizar(situacion);
-        if (s.startsWith("definitiv")) {
+        if (s.startsWith("definitiv") || s.equals("firmes")) {
             return ROJO;
         }
         if (s.startsWith("presunt")) {

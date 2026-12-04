@@ -127,7 +127,7 @@ public final class ListaNegraCsv {
         int encabezado = -1;
         for (int i = 0; i < registros.size() && i < 10; i++) {
             List<String> reg = registros.get(i);
-            if (reg.size() > 1 && "RFC".equalsIgnoreCase(reg.get(1).trim())) {
+            if (reg.size() > tipo.getColumnaRfc() && "RFC".equalsIgnoreCase(reg.get(tipo.getColumnaRfc()).trim())) {
                 encabezado = i;
                 break;
             }
@@ -156,17 +156,19 @@ public final class ListaNegraCsv {
                 r.errores.add("Registro " + fila + ": trae " + reg.size() + " columnas en lugar de " + columnas + ".");
                 continue;
             }
-            String rfc = limpiarRfc(reg.get(1));
+            String rfc = limpiarRfc(reg.get(tipo.getColumnaRfc()));
             if (RFC_NO_PUBLICADO.matcher(rfc).matches()) {
-                r.sinRfc.add(tipo == TipoListaNegra.LISTA_69B ? mapear69B("", reg) : mapear69BBis("", reg));
+                r.sinRfc.add(mapear(tipo, "", reg));
                 continue;
             }
             if (!RFC_VALIDO.matcher(rfc).matches()) {
-                r.errores.add("Registro " + fila + ": RFC «" + reg.get(1).trim() + "» no tiene formato válido.");
+                r.errores.add("Registro " + fila + ": RFC «" + reg.get(tipo.getColumnaRfc()).trim() + "» no tiene formato válido.");
                 continue;
             }
-            RnGcListaNegraTbl nueva = tipo == TipoListaNegra.LISTA_69B ? mapear69B(rfc, reg) : mapear69BBis(rfc, reg);
-            porRfc.computeIfAbsent(rfc, k -> new ArrayList<>()).add(new Episodio(fila, reg.get(0), nueva));
+            RnGcListaNegraTbl nueva = mapear(tipo, rfc, reg);
+            // la columna «No» solo la traen los listados que tienen el RFC en la segunda columna
+            String no = tipo.getColumnaRfc() > 0 ? reg.get(0) : "";
+            porRfc.computeIfAbsent(rfc, k -> new ArrayList<>()).add(new Episodio(fila, no, nueva));
         }
         for (Map.Entry<String, List<Episodio>> e : porRfc.entrySet()) {
             r.filas.add(elegir(e.getKey(), e.getValue(), r.repetidos));
@@ -302,6 +304,31 @@ public final class ListaNegraCsv {
             return "";
         }
         return rfc.replace('�', 'Ñ').replaceAll("\\s+", "").toUpperCase();
+    }
+
+    private static RnGcListaNegraTbl mapear(TipoListaNegra tipo, String rfc, List<String> c) {
+        switch (tipo) {
+            case LISTA_69B:
+                return mapear69B(rfc, c);
+            case LISTA_69_FIRMES:
+                return mapear69(rfc, c);
+            default:
+                return mapear69BBis(rfc, c);
+        }
+    }
+
+    /**
+     * Artículo 69: RFC, razón social, tipo de persona, supuesto, fecha de primera publicación y
+     * entidad. El supuesto («FIRMES») es la situación y la fecha de primera publicación se guarda
+     * como publicación del SAT.
+     */
+    private static RnGcListaNegraTbl mapear69(String rfc, List<String> c) {
+        RnGcListaNegraTbl ln = new RnGcListaNegraTbl();
+        ln.setRfc(rfc);
+        ln.setNombreContribuyente(texto(c.get(1)));
+        ln.setSituacionContribuyente(texto(c.get(3)));
+        ln.setPublicacionSATdefinitivos(texto(c.get(4)));
+        return ln;
     }
 
     private static RnGcListaNegraTbl mapear69B(String rfc, List<String> c) {
