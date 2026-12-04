@@ -14,10 +14,12 @@ import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import javax.imageio.ImageIO;
 import javax.xml.XMLConstants;
+import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
+import org.xml.sax.helpers.DefaultHandler;
 
 /**
  * Lee lo que regresa el PAC al timbrar (R3, R8 y R17 del plan de nómina): el timbre se busca por
@@ -102,7 +104,11 @@ public final class RespuestaPac {
             factory.setNamespaceAware(true);
             factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
             factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
-            doc = factory.newDocumentBuilder().parse(new ByteArrayInputStream(xmlTimbrado.getBytes(StandardCharsets.UTF_8)));
+            DocumentBuilder builder = factory.newDocumentBuilder();
+            // Sin esto, el parser escribe «[Fatal Error] :1:1: …» en la salida de errores antes de
+            // lanzar la excepción. DefaultHandler solo la lanza; aquí se atrapa y se regresa null.
+            builder.setErrorHandler(new DefaultHandler());
+            doc = builder.parse(new ByteArrayInputStream(xmlTimbrado.getBytes(StandardCharsets.UTF_8)));
         } catch (Exception e) {
             return null;
         }

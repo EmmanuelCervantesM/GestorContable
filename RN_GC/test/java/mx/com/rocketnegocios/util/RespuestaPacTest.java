@@ -53,6 +53,20 @@ public class RespuestaPacTest {
         assertNull(RespuestaPac.leer("esto no es XML"));
     }
 
+    /** Una respuesta que no es XML no deja «[Fatal Error] :1:1» suelto en el log del servidor. */
+    @Test
+    public void respuestaQueNoEsXmlNoEscribeEnLaSalidaDeErrores() {
+        java.io.PrintStream original = System.err;
+        ByteArrayOutputStream capturado = new ByteArrayOutputStream();
+        System.setErr(new java.io.PrintStream(capturado, true));
+        try {
+            assertNull(RespuestaPac.leer("esto no es XML"));
+        } finally {
+            System.setErr(original);
+        }
+        assertEquals(capturado.toString(), "");
+    }
+
     @Test
     public void ligaDeVerificacionConLosDatosDelCfdi() {
         String url = RespuestaPac.urlVerificacion(RespuestaPac.leer(xml("tfd", UUID)));
