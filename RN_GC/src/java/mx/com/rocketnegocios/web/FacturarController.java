@@ -3826,14 +3826,14 @@ public class FacturarController implements Serializable {
                 JsfUtil.addSuccessMessage("Cliente encontrado");
             } else {
                 System.out.println("PERSONA ENCONTRADA" + personas.getNombre());
-                JsfUtil.addSuccessMessage("El cliente encontrado");
+                // JsfUtil.addSuccessMessage("El cliente encontrado");
                 personasFacade.edit(personas);
 
                 cfdisId.setRfcEmisor(listaUsuarios.get(0).getRfc());
                 cfdisId.setNombreEmisor(listaUsuarios.get(0).getNombreCompleto());
                 cfdisId.setPersonaId(personas);
-                System.out.println("El emisor es: " + listaUsuarios.get(0).getRfc());
-                JsfUtil.addSuccessMessage("El emisor es: " + listaUsuarios.get(0).getRfc());
+                // System.out.println("El emisor es: " + listaUsuarios.get(0).getRfc());
+                //// JsfUtil.addSuccessMessage("El emisor es: " + listaUsuarios.get(0).getRfc());
             }
             //}
         } else {
