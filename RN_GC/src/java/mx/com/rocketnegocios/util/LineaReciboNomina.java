@@ -2,6 +2,7 @@ package mx.com.rocketnegocios.util;
 
 import java.util.Date;
 import mx.com.rocketnegocios.entities.RnGcNomSolicitudesLineasTbl;
+import mx.com.rocketnegocios.entities.RnGcNomSolicitudesTbl;
 
 /** Líneas (percepciones, deducciones, otros pagos e incapacidades) del recibo de nómina. */
 public final class LineaReciboNomina {
@@ -32,5 +33,14 @@ public final class LineaReciboNomina {
         nueva.setUltimaActualizacionPor(usuarioId);
         nueva.setUltimaFechaActualizacion(ahora);
         return nueva;
+    }
+
+    /**
+     * Datos patronales de la solicitud que se copian al duplicar: {@code rfc} es el registro
+     * patronal que se escribe en nomina12:Emisor/@RegistroPatronal.
+     */
+    public static void copiarRegistroPatronal(RnGcNomSolicitudesTbl original, RnGcNomSolicitudesTbl nueva) {
+        nueva.setRegistroPatronal(original.getRegistroPatronal());
+        nueva.setRfc(original.getRfc());
     }
 }

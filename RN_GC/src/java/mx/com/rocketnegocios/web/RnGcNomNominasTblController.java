@@ -1751,7 +1751,7 @@ public class RnGcNomNominasTblController implements Serializable {
             RnGcNomSolicitudesTbl solicitudOriginal = solicitudFacade.obtenerXNomina(nominaId.getId());
             System.out.println("✅ ID Solicitud NOMINA original encontrada: " + solicitudOriginal.getId());
             RnGcNomSolicitudesTbl nuevaSolicitud = new RnGcNomSolicitudesTbl();
-            nuevaSolicitud.setRegistroPatronal(solicitudOriginal.getRegistroPatronal());
+            mx.com.rocketnegocios.util.LineaReciboNomina.copiarRegistroPatronal(solicitudOriginal, nuevaSolicitud);
             nuevaSolicitud.setNombreSolicitud(solicitudOriginal.getNombreSolicitud() + " - Copia");
             nuevaSolicitud.setNominaId(nuevaNomina.getId());
             nuevaSolicitud.setPeriodoNominaId(nuevoPeriodo);

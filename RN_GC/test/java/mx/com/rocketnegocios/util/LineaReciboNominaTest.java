@@ -7,6 +7,7 @@ import static org.testng.Assert.assertSame;
 import java.math.BigDecimal;
 import mx.com.rocketnegocios.entities.RnGcNomPercepcionesTbl;
 import mx.com.rocketnegocios.entities.RnGcNomSolicitudesLineasTbl;
+import mx.com.rocketnegocios.entities.RnGcNomSolicitudesTbl;
 import mx.com.rocketnegocios.entities.RnGcNomTipootropagoTbl;
 import org.testng.annotations.Test;
 
@@ -53,5 +54,19 @@ public class LineaReciboNominaTest {
         assertEquals(copia.getTipoConcepto(), "Sueldo");
         assertEquals(copia.getTotalGravado(), new BigDecimal("3733.95"));
         assertEquals(copia.getTotalExento(), BigDecimal.ZERO);
+    }
+
+    /** El registro patronal (columna rfc de la solicitud) va al XML como RegistroPatronal; sin él, el XSD lo rechaza. */
+    @Test
+    public void laSolicitudDuplicadaConservaElRegistroPatronal() {
+        RnGcNomSolicitudesTbl original = new RnGcNomSolicitudesTbl();
+        original.setRfc("F1318728103");
+        original.setRegistroPatronal("F1318728103");
+        RnGcNomSolicitudesTbl nueva = new RnGcNomSolicitudesTbl();
+
+        LineaReciboNomina.copiarRegistroPatronal(original, nueva);
+
+        assertEquals(nueva.getRfc(), "F1318728103");
+        assertEquals(nueva.getRegistroPatronal(), "F1318728103");
     }
 }
