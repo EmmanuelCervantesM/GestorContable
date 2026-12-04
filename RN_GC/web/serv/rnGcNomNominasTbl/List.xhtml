@@ -221,6 +221,31 @@
 
                         </h:panelGrid>
 
+                        <!-- Agregar trabajador por su número de empleado: al capturarlo se llenan solos sus datos -->
+                        <h:panelGroup id="porNumeroEmpleado" layout="block" style="margin: 8px 0;">
+                            <h:panelGroup layout="block" style="display: flex; align-items: center; gap: 8px;">
+                                <p:outputLabel style="font-weight: 900" value="No. empleado:" for="numeroEmpleado"/>
+                                <p:inputText id="numeroEmpleado" style="width: 90px"
+                                             value="#{rnGcNomSolicitudTrabajadorTblController.numeroEmpleado}">
+                                    <p:ajax event="change" listener="#{rnGcNomSolicitudTrabajadorTblController.buscarPorNumeroEmpleado()}"
+                                            update="porNumeroEmpleado :growl"/>
+                                </p:inputText>
+                                <p:commandButton icon="ui-icon-plus" value="Agregar a la nómina"
+                                                 disabled="#{rnGcNomSolicitudTrabajadorTblController.trabajadorPorNumero == null}"
+                                                 actionListener="#{rnGcNomSolicitudTrabajadorTblController.agregarPorNumeroEmpleado()}"
+                                                 process="@this" update="porNumeroEmpleado datalist :growl"/>
+                            </h:panelGroup>
+                            <h:panelGroup layout="block" rendered="#{rnGcNomSolicitudTrabajadorTblController.trabajadorPorNumero != null}"
+                                          style="display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 6px;">
+                                <ui:repeat value="#{rnGcNomSolicitudTrabajadorTblController.fichaTrabajador}" var="campo">
+                                    <div>
+                                        <div style="font-weight: 900; font-size: 0.85em;">#{campo.key}</div>
+                                        <div>#{campo.value}</div>
+                                    </div>
+                                </ui:repeat>
+                            </h:panelGroup>
+                        </h:panelGroup>
+
                         <p:dataTable id="datalist" value="#{rnGcNomSolicitudTrabajadorTblController.listaSolicitudesTrabajador}" var="item"
                                      selection="#{rnGcNomSolicitudTrabajadorTblController.seleccionados}"
                                      disabledSelection="#{rnGcNomSolicitudTrabajadorTblController.estatusCfdi(item) == 'Timbrado de forma correcta'}"

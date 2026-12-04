@@ -114,6 +114,7 @@ import mx.com.rocketnegocios.entities.RnGcUsuariosTbl;
 import mx.com.rocketnegocios.util.CancelacionCfdi;
 import mx.com.rocketnegocios.util.TimbradoUtil;
 import mx.com.rocketnegocios.util.SerieComprobante;
+import mx.com.rocketnegocios.util.FichaTrabajador;
 import mx.com.rocketnegocios.util.RespuestaPac;
 import mx.com.rocketnegocios.util.SeparacionIndemnizacionNomina;
 import mx.com.rocketnegocios.util.SubsidioEmpleoNomina;
@@ -402,38 +403,84 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             return;
         }
 
-        RnGcNomSolicitudTrabajadorTbl nuevoTrabajador = new RnGcNomSolicitudTrabajadorTbl();
-        nuevoTrabajador.setTrabajadorId(trabajador);
-        nuevoTrabajador.setSolicitudId(solicitud);
-        nuevoTrabajador.setSdi(new BigDecimal(trabajador.getSdi()));
-        nuevoTrabajador.setEstatus("A");
-
         if (listaSolicitudesTrabajador == null || listaSolicitudesTrabajador.isEmpty()) {
             JsfUtil.addErrorMessage("No hay trabajadores en la lista para copiar los datos.");
             return;
         }
-
         RnGcNomSolicitudTrabajadorTbl data = listaSolicitudesTrabajador.get(0);
 
+        RnGcNomSolicitudTrabajadorTbl nuevoTrabajador = new RnGcNomSolicitudTrabajadorTbl();
+        nuevoTrabajador.setTrabajadorId(trabajador);
+        nuevoTrabajador.setSolicitudId(solicitud);
+        // Misma regla que la carga de la plantilla: solo sueldos lleva SDI.
+        nuevoTrabajador.setSdi(FichaTrabajador.sdiDelRecibo(trabajador));
+        nuevoTrabajador.setEstatus("A");
         nuevoTrabajador.setDiasPagados(data.getDiasPagados());
         nuevoTrabajador.setFechaPago(data.getFechaPago());
-
-        nuevoTrabajador = ejbFacade.refreshFromDB(nuevoTrabajador);
-
-        listaSolicitudesTrabajador.add(nuevoTrabajador);
-        //nuevo.setSolicitudId(solicitud); // Asegúrate de que `solicitud` esté inicializada correctamente
+        nuevoTrabajador.setCreadoPor(usuarioFirmado.obtenerIdUsuario());
+        nuevoTrabajador.setFechaCreacion(new Date());
+        nuevoTrabajador.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
+        nuevoTrabajador.setUltimaFechaActualizacion(new Date());
 
         try {
-            ejbFacade.create(nuevoTrabajador); // Guardar en BD
-            if (listaSolicitudesTrabajador == null) {
-                listaSolicitudesTrabajador = new ArrayList<>();
-            }
-            listaSolicitudesTrabajador.add(nuevoTrabajador); // Agregar a lista local
-
+            // Se guarda una sola vez (antes: merge y luego create, que lo duplicaba).
+            nuevoTrabajador = ejbFacade.refreshFromDB(nuevoTrabajador);
+            listaSolicitudesTrabajador.add(nuevoTrabajador);
             JsfUtil.addSuccessMessage("Trabajador agregado correctamente.");
         } catch (Exception e) {
             JsfUtil.addErrorMessage("Error al guardar el trabajador: " + e.getMessage());
         }
+    }
+
+    /** Número de empleado capturado en «Datos Nómina». */
+    private String numeroEmpleado;
+    /** Trabajador de la cuenta con ese número; null si no se capturó o no existe. */
+    private RnGcTrabajadoresTbl trabajadorPorNumero;
+
+    public String getNumeroEmpleado() {
+        return numeroEmpleado;
+    }
+
+    public void setNumeroEmpleado(String numeroEmpleado) {
+        this.numeroEmpleado = numeroEmpleado;
+    }
+
+    public RnGcTrabajadoresTbl getTrabajadorPorNumero() {
+        return trabajadorPorNumero;
+    }
+
+    /** Los 10 campos «PANTALLA» del trabajador encontrado, para mostrarlos. */
+    public List<Map.Entry<String, String>> getFichaTrabajador() {
+        return trabajadorPorNumero == null ? Collections.<Map.Entry<String, String>>emptyList()
+                : new ArrayList<>(FichaTrabajador.de(trabajadorPorNumero).entrySet());
+    }
+
+    /**
+     * Al capturar el número de empleado se llenan solos sus datos. Busca solo entre
+     * los trabajadores de la cuenta, igual que la plantilla de nómina.
+     */
+    public void buscarPorNumeroEmpleado() {
+        trabajadorPorNumero = null;
+        String numero = FichaTrabajador.numero(numeroEmpleado);
+        if (numero == null) {
+            return;
+        }
+        trabajadorPorNumero = trabajadoresFacade.obtenerPorNoTrabajador(numero, usuarioFirmado.obtenerIdUsuario());
+        if (trabajadorPorNumero == null) {
+            JsfUtil.addErrorMessage("El número de empleado '" + numero + "' no existe en el catálogo.");
+        }
+    }
+
+    /** Agrega a la nómina el trabajador que se encontró por su número. */
+    public void agregarPorNumeroEmpleado() {
+        if (trabajadorPorNumero == null) {
+            JsfUtil.addErrorMessage("Capture un número de empleado que exista en el catálogo.");
+            return;
+        }
+        selectedTrabajadorId = trabajadorPorNumero;
+        agregarTrabajador();
+        numeroEmpleado = null;
+        trabajadorPorNumero = null;
     }
 
 // Cargar datos existentes
