@@ -108,7 +108,7 @@ public class AuthorizationFilter implements Filter {
         HttpSession ses = reqt.getSession(false);
         boolean logueado = ses != null && ses.getAttribute("username") != null;
         if (!logueado) {
-            resp.sendRedirect(reqt.getContextPath() + "/faces/login.xhtml");
+            redirigir(reqt, resp, reqt.getContextPath() + "/faces/login.xhtml");
             return false;
         }
 
@@ -118,7 +118,7 @@ public class AuthorizationFilter implements Filter {
         if (esRutaSoloAdmin(vista) && !esExcepcion(vista)
                         && !UsuarioFirmado.esAdministrador(ses.getAttribute("listaPerfiles"))
                         && !(esUsuarioTbl && esDespacho(ses))) {
-            resp.sendRedirect(reqt.getContextPath() + "/faces/admin.xhtml");
+            redirigir(reqt, resp, reqt.getContextPath() + "/faces/admin.xhtml");
             return false;
         }
         return true;
@@ -154,6 +154,32 @@ public class AuthorizationFilter implements Filter {
             vista = vista.substring("/faces".length());
         }
         return vista;
+    }
+
+    /**
+     * Manda a otra página. A una petición AJAX de JSF no le sirve un 302 (recibiría el HTML de la
+     * página y el botón no haría nada): se le responde la redirección en formato parcial.
+     */
+    private static void redirigir(HttpServletRequest reqt, HttpServletResponse resp, String url) throws IOException {
+        if (!esAjaxJsf(reqt.getHeader("Faces-Request"))) {
+            resp.sendRedirect(url);
+            return;
+        }
+        resp.setContentType("text/xml");
+        resp.setCharacterEncoding("UTF-8");
+        resp.setHeader("Cache-Control", "no-cache");
+        resp.getWriter().write(redireccionParcial(url));
+    }
+
+    static boolean esAjaxJsf(String encabezadoFacesRequest) {
+        return "partial/ajax".equals(encabezadoFacesRequest);
+    }
+
+    /** Respuesta parcial de JSF que hace que el navegador vaya a la url. */
+    static String redireccionParcial(String url) {
+        String segura = url.replace("&", "&amp;").replace("\"", "&quot;").replace("<", "&lt;");
+        return "<?xml version='1.0' encoding='UTF-8'?>\n"
+                + "<partial-response><redirect url=\"" + segura + "\"></redirect></partial-response>";
     }
 
     private boolean esRutaSoloAdmin(String vista) {

@@ -78,4 +78,8 @@
             <source-class>org.primefaces.component.datatable.DataTable</source-class>
         </system-event-listener>
     </application>
+    <!-- Con la sesión vencida, cualquier botón (normal o AJAX) lleva al inicio de sesión -->
+    <factory>
+        <exception-handler-factory>mx.com.rocketnegocios.web.util.SesionVencidaExceptionHandlerFactory</exception-handler-factory>
+    </factory>
 </faces-config>
