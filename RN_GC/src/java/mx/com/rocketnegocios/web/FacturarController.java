@@ -2433,7 +2433,26 @@ public class FacturarController implements Serializable {
      */
     String bloqueoListaNegra() {
         String rfc = rfcEmisorListaNegra();
-        return mensajeBloqueo(rfc, coincidenciasSinFallar(rfc, "emisor"));
+        List<CoincidenciaListaNegra> coincidencias = coincidenciasSinFallar(rfc, "emisor");
+        String bloqueo = mensajeBloqueo(rfc, coincidencias);
+        if (bloqueo == null) {
+            // artículo 69: no bloquea a mano, pero se avisa también en las pantallas que timbran
+            // sin el diálogo previo (complemento de pago, Facturas 1.1)
+            String aviso = mensajeAvisoCuenta(rfc, coincidencias);
+            if (aviso != null) {
+                JsfUtil.addWarningMessage(aviso);
+            }
+        }
+        return bloqueo;
+    }
+
+    /** Aviso (no bloqueo) si el RFC de la cuenta está en una lista del artículo 69; null si no. */
+    static String mensajeAvisoCuenta(String rfc, List<CoincidenciaListaNegra> coincidencias) {
+        for (CoincidenciaListaNegra c : avisosCuenta(rfc, coincidencias)) {
+            return "Aviso: el RFC de la cuenta (" + rfc + ") está en la lista " + c.getLista() + " del SAT como "
+                    + c.getSituacion() + ". Se timbra de todas formas; revíselo en Listas negras > Comparación.";
+        }
+        return null;
     }
 
     private String rfcEmisorListaNegra() {

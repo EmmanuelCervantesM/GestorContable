@@ -100,4 +100,15 @@ public class BloqueoArticulo69Test {
                 Arrays.asList(coincidencia("69-B", CUENTA, "Presunto")), false, BloqueoArticulo69Test::ninguna);
         assertTrue(r.isEmisorVigente());
     }
+
+    /** Pantallas que facturan sin el diálogo previo (complemento de pago, Facturas 1.1): avisan y dejan timbrar. */
+    @Test
+    public void sinDialogoLaCuentaEn69SeAvisaConMensaje() {
+        String aviso = FacturarController.mensajeAvisoCuenta(CUENTA, CUENTA_EN_69);
+        assertNotNull(aviso);
+        assertEquals(aviso, "Aviso: el RFC de la cuenta (" + CUENTA + ") está en la lista 69 Créditos firmes del SAT como FIRMES. "
+                + "Se timbra de todas formas; revíselo en Listas negras > Comparación.");
+        assertNull(FacturarController.mensajeAvisoCuenta(CUENTA, Collections.<CoincidenciaListaNegra>emptyList()));
+        assertNull(FacturarController.mensajeAvisoCuenta(CUENTA, Arrays.asList(coincidencia("69-B", CUENTA, "Definitivo"))));
+    }
 }
