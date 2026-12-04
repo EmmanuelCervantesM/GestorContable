@@ -78,6 +78,14 @@
             <source-class>org.primefaces.component.datatable.DataTable</source-class>
         </system-event-listener>
     </application>
+    <!-- p:panelGrid que cierra la última fila aunque quede incompleta (ver PanelGridFilasCerradasRenderer) -->
+    <render-kit>
+        <renderer>
+            <component-family>org.primefaces.component</component-family>
+            <renderer-type>org.primefaces.component.PanelGridRenderer</renderer-type>
+            <renderer-class>mx.com.rocketnegocios.web.util.PanelGridFilasCerradasRenderer</renderer-class>
+        </renderer>
+    </render-kit>
     <!-- Con la sesión vencida, cualquier botón (normal o AJAX) lleva al inicio de sesión -->
     <factory>
         <exception-handler-factory>mx.com.rocketnegocios.web.util.SesionVencidaExceptionHandlerFactory</exception-handler-factory>
