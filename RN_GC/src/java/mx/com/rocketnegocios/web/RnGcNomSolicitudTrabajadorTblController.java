@@ -115,6 +115,7 @@ import mx.com.rocketnegocios.util.CancelacionCfdi;
 import mx.com.rocketnegocios.util.TimbradoUtil;
 import mx.com.rocketnegocios.util.SerieComprobante;
 import mx.com.rocketnegocios.util.FichaTrabajador;
+import mx.com.rocketnegocios.util.HorarioRecibo;
 import mx.com.rocketnegocios.util.RespuestaPac;
 import mx.com.rocketnegocios.util.SeparacionIndemnizacionNomina;
 import mx.com.rocketnegocios.util.SubsidioEmpleoNomina;
@@ -429,6 +430,22 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             JsfUtil.addSuccessMessage("Trabajador agregado correctamente.");
         } catch (Exception e) {
             JsfUtil.addErrorMessage("Error al guardar el trabajador: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Horario de trabajo del recibo: el que capturó la cuenta dueña del trabajador (no la sesión,
+     * para que el PDF salga igual lo descargue quien lo descargue). Null si no lleva.
+     */
+    private String horarioTrabajo(RnGcTrabajadoresTbl trabajador) {
+        if (trabajador == null) {
+            return null;
+        }
+        try {
+            return HorarioRecibo.de(usuarioFacade.obtenerUsuarioPorId(trabajador.getCreadoPor()), trabajador);
+        } catch (Exception ex) {
+            Logger.getLogger(RnGcNomSolicitudTrabajadorTblController.class.getName()).log(Level.WARNING, "No se pudo leer el horario de trabajo de la cuenta", ex);
+            return null;
         }
     }
 
@@ -2841,6 +2858,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
         System.out.println("Generando PDF - Parte medio");
         parametros.put("claveFederativa", estado.getCveEstado());
         parametros.put("N_empleado", soliTrsbajador.getTrabajadorId().getNoTrabajador());
+        parametros.put("horarioTrabajo", horarioTrabajo(soliTrsbajador.getTrabajadorId()));
         parametros.put("importeLetra", importeLetra(totalPdf));
         parametros.put("tipoNomina", soliTrsbajador.getSolicitudId().getPeriodoNominaId().getNominaId().getTipoNominaId().getCveTipoNomina() + " - " + soliTrsbajador.getSolicitudId().getPeriodoNominaId().getNominaId().getTipoNominaId().getDescripcion());
         parametros.put("fechaInicialPago", solicitud.getPeriodoNominaId().getFechaInicio());
@@ -3114,6 +3132,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                     parametros.put("claveFederativa", estado.getCveEstado());
                     System.out.println("Parte Media 1334");
                     parametros.put("N_empleado", soliTrabajador.getTrabajadorId().getNoTrabajador());
+                    parametros.put("horarioTrabajo", horarioTrabajo(soliTrabajador.getTrabajadorId()));
                     parametros.put("importeLetra", importeLetra(soliTrabajador.getImporteNeto()));
                     parametros.put("tipoNomina", nomina.getTipoNominaId().getCveTipoNomina() + " - " + nomina.getTipoNominaId().getDescripcion());
                     System.out.println("Parte Media 1335");

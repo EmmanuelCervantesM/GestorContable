@@ -9,6 +9,7 @@ import java.io.Serializable;
 import java.util.Collection;
 import java.util.Date;
 import javax.persistence.Basic;
+import javax.persistence.Column;
 import javax.persistence.CascadeType;
 import javax.persistence.Entity;
 import javax.persistence.GeneratedValue;
@@ -101,6 +102,14 @@ public class RnGcUsuariosTbl implements Serializable {
 
     @Size(max = 30)
     private String telefono;
+    /** Horario de trabajo que se imprime en los recibos de sueldos (vacío = no se imprime). */
+    @Size(max = 200)
+    @Column(name = "horarioSueldos")
+    private String horarioSueldos;
+    /** Horario de trabajo que se imprime en los recibos de asimilados (vacío = no se imprime). */
+    @Size(max = 200)
+    @Column(name = "horarioAsimilados")
+    private String horarioAsimilados;
     // @Pattern(regexp="[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?", message="Invalid email")//if the field contains email address consider using this annotation to enforce field validation
     @Size(max = 50)
     private String email;
@@ -287,6 +296,22 @@ public class RnGcUsuariosTbl implements Serializable {
 
     public void setTelefono(String telefono) {
         this.telefono = telefono;
+    }
+
+    public String getHorarioSueldos() {
+        return horarioSueldos;
+    }
+
+    public void setHorarioSueldos(String horarioSueldos) {
+        this.horarioSueldos = horarioSueldos;
+    }
+
+    public String getHorarioAsimilados() {
+        return horarioAsimilados;
+    }
+
+    public void setHorarioAsimilados(String horarioAsimilados) {
+        this.horarioAsimilados = horarioAsimilados;
     }
 
     public String getEmail() {

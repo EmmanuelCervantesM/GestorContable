@@ -70,6 +70,14 @@
                                            itemLabel="#{regimenIt.claveRegimenFiscal} - #{regimenIt.descripcion}"
                                            itemValue="#{regimenIt}"/>
                         </p:selectOneMenu>
+                        <p:outputLabel value="Horario en recibos de sueldos:" for="horarioSueldos"/>
+                        <p:inputText id="horarioSueldos" value="#{rnGcUsuariosTblController.selected.horarioSueldos}" style="width: 320px" maxlength="200"
+                                     placeholder="Ej. LUNES A SÁBADO - DE 8:00AM A 4:00PM"
+                                     title="Sale en el recibo como «HORARIO DE TRABAJO: …». Si se deja vacío, no sale."/>
+                        <p:outputLabel value="Horario en recibos de asimilados:" for="horarioAsimilados"/>
+                        <p:inputText id="horarioAsimilados" value="#{rnGcUsuariosTblController.selected.horarioAsimilados}" style="width: 320px" maxlength="200"
+                                     placeholder="Ej. HORAS CLASE DE ACUERDO A MI CONTRATO."
+                                     title="Sale en el recibo como «HORARIO DE TRABAJO: …». Si se deja vacío, no sale."/>
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcUsuariosTblController.update}" value="#{bundle.Save}" update="display,:RnGcUsuariosTblListForm:datalist,:growl" oncomplete="handleSubmit(args, 'RnGcUsuariosTblEditDialog');"/>
                     <p:commandButton value="#{bundle.Cancel}" onclick="RnGcUsuariosTblEditDialog.hide()"/>

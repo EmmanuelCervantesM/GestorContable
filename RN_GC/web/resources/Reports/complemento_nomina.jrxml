@@ -87,6 +87,7 @@
 	<parameter name="antiguedad" class="java.lang.String"/>
 	<parameter name="tipoContrato" class="java.lang.String"/>
 	<parameter name="sindicalizado" class="java.lang.String"/>
+	<parameter name="horarioTrabajo" class="java.lang.String"/>
 	<parameter name="tipoJornada" class="java.lang.String"/>
 	<parameter name="tipoRegimen" class="java.lang.String"/>
 	<parameter name="banco" class="java.lang.String"/>
@@ -107,7 +108,7 @@
 		<band splitType="Stretch"/>
 	</background>
 	<title>
-		<band height="372" splitType="Stretch">
+		<band height="406" splitType="Stretch">
 			<frame>
 				<reportElement mode="Opaque" x="0" y="178" width="554" height="20" backcolor="#C1BFAD" uuid="a67e1b69-9b20-4f5e-bd20-7032b9531d96"/>
 			</frame>
@@ -966,6 +967,29 @@ y/o servicio]]></text>
 				</textElement>
 				<text><![CDATA[Concepto]]></text>
 			</staticText>
+			<staticText>
+				<reportElement x="2" y="366" width="553" height="11" uuid="6d1f3a52-8c1e-4b7a-9f20-31c0a5e4b101"/>
+				<textElement verticalAlignment="Middle">
+					<font size="7" isBold="true"/>
+				</textElement>
+				<text><![CDATA[HORAS EXTRAS TRABAJADAS EN EL PERIODO: NINGUNA.]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="2" y="377" width="553" height="11" uuid="6d1f3a52-8c1e-4b7a-9f20-31c0a5e4b102"/>
+				<textElement verticalAlignment="Middle">
+					<font size="7" isBold="true"/>
+				</textElement>
+				<text><![CDATA[NO SE ME ADEUDAN HORAS EXTRAS, NI ALGÚN OTRA CANTIDAD POR CONCEPTO DE INGRESOS.]]></text>
+			</staticText>
+			<textField isBlankWhenNull="true">
+				<reportElement x="2" y="388" width="553" height="11" isRemoveLineWhenBlank="true" uuid="6d1f3a52-8c1e-4b7a-9f20-31c0a5e4b103">
+					<printWhenExpression><![CDATA[$P{horarioTrabajo} != null && !$P{horarioTrabajo}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
+				<textElement verticalAlignment="Middle">
+					<font size="7" isBold="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA["HORARIO DE TRABAJO: " + $P{horarioTrabajo}.trim()]]></textFieldExpression>
+			</textField>
 		</band>
 	</title>
 	<detail>
