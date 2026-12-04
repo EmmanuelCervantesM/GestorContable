@@ -1049,12 +1049,7 @@ public class RnGcNomNominasTblController implements Serializable {
 
             System.out.println("Generando periodo");
 
-            SimpleDateFormat sdfDate = new SimpleDateFormat("dd/MM/yyyy");
-
-            String nombrePeriodo = "Periodo "
-                    + sdfDate.format(periodoNomina.getFechaInicio())
-                    + " - "
-                    + sdfDate.format(periodoNomina.getFechaFin());
+            String nombrePeriodo = nombrePeriodo(periodoNomina.getFechaInicio(), periodoNomina.getFechaFin());
             System.out.println("Nombre del período generado: " + nombrePeriodo);
             periodoNomina.setNombrePeriodo(nombrePeriodo);
 
@@ -1752,7 +1747,8 @@ public class RnGcNomNominasTblController implements Serializable {
             System.out.println("✅ ID Solicitud NOMINA original encontrada: " + solicitudOriginal.getId());
             RnGcNomSolicitudesTbl nuevaSolicitud = new RnGcNomSolicitudesTbl();
             mx.com.rocketnegocios.util.LineaReciboNomina.copiarRegistroPatronal(solicitudOriginal, nuevaSolicitud);
-            nuevaSolicitud.setNombreSolicitud(solicitudOriginal.getNombreSolicitud() + " - Copia");
+            // Con las fechas de la copia; agregar « - Copia» al nombre original pasaba de 45 caracteres.
+            nuevaSolicitud.setNombreSolicitud(nombrePeriodo(fechaInicioDuplicado, fechaFinDuplicado));
             nuevaSolicitud.setNominaId(nuevaNomina.getId());
             nuevaSolicitud.setPeriodoNominaId(nuevoPeriodo);
             nuevaSolicitud.setEstatus("A");
@@ -1829,7 +1825,14 @@ public class RnGcNomNominasTblController implements Serializable {
         } catch (Exception e) {
             System.out.println("❌ Error al duplicar nómina: " + e.getMessage());
             e.printStackTrace();
+            JsfUtil.addErrorMessage("No se pudo duplicar la nómina completa; revise la nómina creada antes de usarla.");
         }
+    }
+
+    /** Nombre del periodo y de su solicitud: «Periodo 16/11/2026 - 30/11/2026». */
+    static String nombrePeriodo(Date inicio, Date fin) {
+        SimpleDateFormat f = new SimpleDateFormat("dd/MM/yyyy");
+        return "Periodo " + f.format(inicio) + " - " + f.format(fin);
     }
 
     //////
