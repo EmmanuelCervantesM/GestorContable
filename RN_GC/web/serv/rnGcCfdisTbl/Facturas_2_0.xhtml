@@ -1919,7 +1919,7 @@
                                         <f:facet name="header">
                                             <h:outputText value="Material peligroso"/>
                                         </f:facet>
-                                        <h:outputText value="#{dtMaterial.descuento}"/>
+                                        <h:outputText value="#{dtMaterial.productoId ne null and dtMaterial.productoId.peligroso eq '1' ? 'Sí' : 'No'}"/>
                                     </p:column>
                                 <f:facet name="footer">
                                     <p:commandButton id="dir1" value="Agregar a destino 1" actionListener="#{facturarContoller.configDestino1()}" update="addComplementPorteForm:direcciones, materiales"/>
@@ -2056,7 +2056,7 @@
                                             <f:facet name="header">
                                                 <h:outputText value="Material peligroso"/>
                                             </f:facet>
-                                            <h:outputText value="#{dtMaterial.descuento}"/>
+                                            <h:outputText value="#{dtMaterial.productoId ne null and dtMaterial.productoId.peligroso eq '1' ? 'Sí' : 'No'}"/>
                                         </p:column>
                                     <f:facet name="footer">
                                         <p:commandButton id="dirOut1" value="Quitar de destino 1" actionListener="#{facturarContoller.quitarProducto()}" update="addComplementPorteForm:direcciones, addComplementPorteForm:materiales"/>
@@ -2187,7 +2187,7 @@
                                             <f:facet name="header">
                                                 <h:outputText value="Material peligroso"/>
                                             </f:facet>
-                                            <h:outputText value="#{dtMaterial.descuento}"/>
+                                            <h:outputText value="#{dtMaterial.productoId ne null and dtMaterial.productoId.peligroso eq '1' ? 'Sí' : 'No'}"/>
                                         </p:column>
                                     <f:facet name="footer">
                                         <p:commandButton id="dirOut2" value="Quitar de destino 2" actionListener="#{facturarContoller.quitarProducto2()}" update="addComplementPorteForm:direcciones, addComplementPorteForm:materiales"/>
@@ -2319,7 +2319,7 @@
                                             <f:facet name="header">
                                                 <h:outputText value="Material peligroso"/>
                                             </f:facet>
-                                            <h:outputText value="#{dtMaterial.descuento}"/>
+                                            <h:outputText value="#{dtMaterial.productoId ne null and dtMaterial.productoId.peligroso eq '1' ? 'Sí' : 'No'}"/>
                                         </p:column>
                                     <f:facet name="footer">
                                         <p:commandButton id="dirOut3" value="Quitar de destino 3" actionListener="#{facturarContoller.quitarProducto3()}" update="addComplementPorteForm:direcciones, addComplementPorteForm:materiales"/>

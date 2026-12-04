@@ -56,6 +56,7 @@ import mx.com.rocketnegocios.entities.RnGcCfdisTbl;
 import mx.com.rocketnegocios.entities.RnGcDireccionesUsuariosTbl;
 import mx.com.rocketnegocios.entities.RnGcPersonasTbl;
 import mx.com.rocketnegocios.entities.RnGcUsuariosTbl;
+import mx.com.rocketnegocios.util.MercanciaCartaPorte;
 import mx.com.rocketnegocios.util.UsuarioFirmado;
 import mx.com.rocketnegocios.web.util.JsfUtil;
 import org.w3c.dom.Attr;
@@ -5958,11 +5959,10 @@ public class FacturarController implements Serializable {
                         Attr peso = doc.createAttribute("PesoEnKg");
                         peso.setValue(new DecimalFormat("0.000").format((endDetalle.getCantidad() * endDetalle.getProductoId().getPeso())));
                         mercancia.setAttributeNode(peso);
-                        Attr materialP = doc.createAttribute("MaterialPeligroso");
-                        if (endDetalle.getProductoId().getPeligroso() != null && endDetalle.getProductoId().getPeligroso().equals("0")) {
-                            materialP.setValue("No");
-                        } else {
-                            materialP.setValue("Si");
+                        String valorPeligroso = MercanciaCartaPorte.materialPeligroso(endDetalle.getProductoId().getPeligroso());
+                        if (valorPeligroso != null) {
+                            Attr materialP = doc.createAttribute("MaterialPeligroso");
+                            materialP.setValue(valorPeligroso);
                             mercancia.setAttributeNode(materialP);
                         }
                         if (destinos.size() > 1) {
@@ -6449,11 +6449,10 @@ public class FacturarController implements Serializable {
                 Attr peso = doc.createAttribute("PesoEnKg");
                 peso.setValue(new DecimalFormat("0.000").format((endDetalle.getCantidad() * endDetalle.getProductoId().getPeso())));
                 mercancia.setAttributeNode(peso);
-                Attr materialP = doc.createAttribute("MaterialPeligroso");
-                if (endDetalle.getProductoId().getPeligroso() != null && endDetalle.getProductoId().getPeligroso().equals("0")) {
-                    materialP.setValue("No");
-                } else {
-                    materialP.setValue("Si");
+                String valorPeligroso = MercanciaCartaPorte.materialPeligroso(endDetalle.getProductoId().getPeligroso());
+                if (valorPeligroso != null) {
+                    Attr materialP = doc.createAttribute("MaterialPeligroso");
+                    materialP.setValue(valorPeligroso);
                     mercancia.setAttributeNode(materialP);
                 }
                 if (destinos.size() > 1) {
