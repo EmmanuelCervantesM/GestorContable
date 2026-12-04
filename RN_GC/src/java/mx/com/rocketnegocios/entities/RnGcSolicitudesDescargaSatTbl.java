@@ -55,7 +55,9 @@ public class RnGcSolicitudesDescargaSatTbl implements Serializable {
     /**
      * El SAT conserva los paquetes ~72 h. Se cuentan desde la fecha de
      * solicitud (no desde que termino) para dejar margen: pasado este plazo
-     * una solicitud Terminada pasa a Vencida y deja de mostrarse.
+     * una solicitud Terminada pasa a Vencida y deja de mostrarse. Las
+     * Rechazadas y con Error dejan de mostrarse tras el mismo plazo, sin
+     * cambiar su estado (E2, ver RnGcSolicitudesDescargaSatTblFacade.filtrarVisibles).
      */
     public static final int HORAS_VIGENCIA_PAQUETES = 72;
 

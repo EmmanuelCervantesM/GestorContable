@@ -4,6 +4,7 @@ import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
+import mx.com.rocketnegocios.util.ReglasNomina;
 import mx.com.rocketnegocios.entities.RnGcNomNominasTbl;
 import mx.com.rocketnegocios.web.util.JsfUtil;
 import mx.com.rocketnegocios.web.util.JsfUtil.PersistAction;
@@ -1209,6 +1210,13 @@ public class RnGcNomNominasTblController implements Serializable {
                 }
             }
 
+            // CTR-15.5: D2 es el registro patronal del IMSS (sale como RegistroPatronal), no el RFC
+            Row filaRegistroPatronal = sheet.getRow(1);
+            Cell celdaRegistroPatronal = filaRegistroPatronal != null ? filaRegistroPatronal.getCell(3) : null;
+            if (!esCeldaVacia(celdaRegistroPatronal) && ReglasNomina.pareceRfc(obtenerValorCeldaComoTexto(celdaRegistroPatronal))) {
+                errores.add("La celda D2 debe tener el registro patronal del IMSS (por ejemplo F1318728103), no el RFC.");
+            }
+
             // Validar que la celda D6 tenga un valor válido del catálogo de tipo de nómina
             Row filaTipoNomina = sheet.getRow(5); // fila 6 (índice 5)
             if (filaTipoNomina != null) {
@@ -1743,7 +1751,7 @@ public class RnGcNomNominasTblController implements Serializable {
             RnGcNomSolicitudesTbl solicitudOriginal = solicitudFacade.obtenerXNomina(nominaId.getId());
             System.out.println("✅ ID Solicitud NOMINA original encontrada: " + solicitudOriginal.getId());
             RnGcNomSolicitudesTbl nuevaSolicitud = new RnGcNomSolicitudesTbl();
-            nuevaSolicitud.setRegistroPatronal(solicitudOriginal.getRegistroPatronal());
+            mx.com.rocketnegocios.util.LineaReciboNomina.copiarRegistroPatronal(solicitudOriginal, nuevaSolicitud);
             nuevaSolicitud.setNombreSolicitud(solicitudOriginal.getNombreSolicitud() + " - Copia");
             nuevaSolicitud.setNominaId(nuevaNomina.getId());
             nuevaSolicitud.setPeriodoNominaId(nuevoPeriodo);
@@ -1800,28 +1808,8 @@ public class RnGcNomNominasTblController implements Serializable {
                 System.out.println("Total registros de solicitudes de linea: " + lineasOriginales.size());
                 for (RnGcNomSolicitudesLineasTbl lineaOriginal : lineasOriginales) {
                     System.out.println("Entro al bucle para cralos los bojectos de las solicitudes de linea");
-                    RnGcNomSolicitudesLineasTbl nuevaLinea = new RnGcNomSolicitudesLineasTbl();
-
-                    // Asignar el nuevo trabajador duplicado
-                    nuevaLinea.setSolicitudTrabajadorId(nuevoTrabajador.getId());
-
-                    // Copiar el tipo de línea
-                    nuevaLinea.setTipoClave(lineaOriginal.getTipoClave());
-                    nuevaLinea.setTipoConcepto(lineaOriginal.getTipoConcepto());
-                    nuevaLinea.setTotalGravado(lineaOriginal.getTotalGravado());
-                    nuevaLinea.setTotalExento(lineaOriginal.getTotalExento());
-                    nuevaLinea.setDiasIncapacidad(lineaOriginal.getDiasIncapacidad());
-
-                    // Percepción, deducción o incapacidad
-                    nuevaLinea.setPercepcionId(lineaOriginal.getPercepcionId());
-                    nuevaLinea.setDeduccionId(lineaOriginal.getDeduccionId());
-                    nuevaLinea.setTipoIncapacidadId(lineaOriginal.getTipoIncapacidadId());
-
-                    // Campos comunes
-                    nuevaLinea.setCreadoPor(usuarioFirmado.obtenerIdUsuario());
-                    nuevaLinea.setFechaCreacion(new Date());
-                    nuevaLinea.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
-                    nuevaLinea.setUltimaFechaActualizacion(new Date());
+                    RnGcNomSolicitudesLineasTbl nuevaLinea = mx.com.rocketnegocios.util.LineaReciboNomina.copiar(
+                            lineaOriginal, nuevoTrabajador.getId(), usuarioFirmado.obtenerIdUsuario());
 
                     solicitudesLineasFacade.create(nuevaLinea);
                     System.out.println("   ➕ Línea duplicada para trabajador nuevo ID: " + nuevoTrabajador.getId());

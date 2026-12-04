@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!--
     CTR-12: tabla de coincidencias en listas negras con semáforo y ligas al DOF.
+    CTR-12.2: bajo el estado, los episodios abiertos del RFC con su liga.
     Parámetros (ui:param):
       coincidencias  lista de CoincidenciaListaNegra
       mostrarPersona true para mostrar la columna del cliente/proveedor
+      etiquetaPersona opcional, encabezado de esa columna (por omisión "Cliente / proveedor")
 -->
 <ui:composition xmlns="http://www.w3.org/1999/xhtml"
                 xmlns:ui="http://xmlns.jcp.org/jsf/facelets"
@@ -21,11 +23,12 @@
         @keyframes ln-titilar { from { opacity: 1; } to { opacity: .25; } }
         @media (prefers-reduced-motion: reduce) { .ln-vigente { animation: none; } }
         .ln-ref { display: block; font-size: .85em; color: #555; }
+        .ln-abiertos { color: #b26a00; font-weight: bold; }
     </style>
 
     <p:dataTable value="#{coincidencias}" var="c" emptyMessage="Sin coincidencias en listas negras."
                  rows="10" paginator="#{coincidencias.size() gt 10}" paginatorAlwaysVisible="false">
-        <p:column headerText="Cliente / proveedor" rendered="#{mostrarPersona}" filterBy="#{c.nombrePersona}" filterMatchMode="contains">
+        <p:column headerText="#{empty etiquetaPersona ? 'Cliente / proveedor' : etiquetaPersona}" rendered="#{mostrarPersona}" filterBy="#{c.nombrePersona}" filterMatchMode="contains">
             <h:outputText value="#{c.nombrePersona}"/>
             <h:outputText styleClass="ln-ref" value="#{c.tipoPersona}"/>
         </p:column>
@@ -38,6 +41,15 @@
         <p:column headerText="Estado" style="width:170px">
             <span class="ln-semaforo ln-#{c.color} #{c.vigente ? 'ln-vigente' : ''}" title="#{c.situacion}"></span>
             <h:outputText value="#{c.situacion}" style="font-weight:bold"/>
+            <h:outputText styleClass="ln-ref" value="#{c.noAparece}" rendered="#{not empty c.noAparece}"/>
+            <h:panelGroup rendered="#{c.tieneAbiertos}" styleClass="ln-ref ln-abiertos">
+                <h:outputText value="#{c.avisoAbiertos}"/>
+                <ui:repeat value="#{c.abiertos}" var="a">
+                    <h:outputLink value="#{a.enlace.url}" target="_blank" rendered="#{not empty a.enlace}" styleClass="ln-ref">
+                        <h:outputText value="#{a.episodio.situacion}: #{a.enlace.directo ? 'ver nota del DOF' : 'ver índice del DOF del día'}"/>
+                    </h:outputLink>
+                </ui:repeat>
+            </h:panelGroup>
         </p:column>
         <p:column headerText="Entró a la lista">
             <h:panelGroup rendered="#{not empty c.entrada}">
@@ -46,7 +58,8 @@
                 </h:outputLink>
                 <h:outputText styleClass="ln-ref" value="#{c.entrada.etapa}: #{c.entrada.texto}"/>
             </h:panelGroup>
-            <h:outputText rendered="#{empty c.entrada}" value="Sin publicación en el DOF"/>
+            <h:outputText rendered="#{empty c.entrada and empty c.entradaSat}" value="Sin publicación en el DOF"/>
+            <h:outputText rendered="#{empty c.entrada and not empty c.entradaSat}" styleClass="ln-ref" value="#{c.entradaSat}"/>
         </p:column>
         <p:column headerText="Salió de la lista">
             <h:panelGroup rendered="#{not empty c.salida}">

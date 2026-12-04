@@ -221,6 +221,31 @@
 
                         </h:panelGrid>
 
+                        <!-- Agregar trabajador por su número de empleado: al capturarlo se llenan solos sus datos -->
+                        <h:panelGroup id="porNumeroEmpleado" layout="block" style="margin: 8px 0;">
+                            <h:panelGroup layout="block" style="display: flex; align-items: center; gap: 8px;">
+                                <p:outputLabel style="font-weight: 900" value="No. empleado:" for="numeroEmpleado"/>
+                                <p:inputText id="numeroEmpleado" style="width: 90px"
+                                             value="#{rnGcNomSolicitudTrabajadorTblController.numeroEmpleado}">
+                                    <p:ajax event="change" listener="#{rnGcNomSolicitudTrabajadorTblController.buscarPorNumeroEmpleado()}"
+                                            update="porNumeroEmpleado :growl"/>
+                                </p:inputText>
+                                <p:commandButton icon="ui-icon-plus" value="Agregar a la nómina"
+                                                 disabled="#{rnGcNomSolicitudTrabajadorTblController.trabajadorPorNumero == null}"
+                                                 actionListener="#{rnGcNomSolicitudTrabajadorTblController.agregarPorNumeroEmpleado()}"
+                                                 process="@this" update="porNumeroEmpleado datalist :growl"/>
+                            </h:panelGroup>
+                            <h:panelGroup layout="block" rendered="#{rnGcNomSolicitudTrabajadorTblController.trabajadorPorNumero != null}"
+                                          style="display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 6px;">
+                                <ui:repeat value="#{rnGcNomSolicitudTrabajadorTblController.fichaTrabajador}" var="campo">
+                                    <div>
+                                        <div style="font-weight: 900; font-size: 0.85em;">#{campo.key}</div>
+                                        <div>#{campo.value}</div>
+                                    </div>
+                                </ui:repeat>
+                            </h:panelGroup>
+                        </h:panelGroup>
+
                         <p:dataTable id="datalist" value="#{rnGcNomSolicitudTrabajadorTblController.listaSolicitudesTrabajador}" var="item"
                                      selection="#{rnGcNomSolicitudTrabajadorTblController.seleccionados}"
                                      disabledSelection="#{rnGcNomSolicitudTrabajadorTblController.estatusCfdi(item) == 'Timbrado de forma correcta'}"
@@ -321,7 +346,8 @@
                                 <p:commandButton icon="ui-icon-mail-closed" title="Reenviar archivo XML, PDF" disabled="#{rnGcNomSolicitudTrabajadorTblController.estatusCfdi(item) == 'No Timbrado'}" actionListener="#{rnGcNomSolicitudTrabajadorTblController.enviarCorreo(item)}" ajax="false"/>
                             </p:column>
                             <p:column style="width:26px;text-align:center">
-                                <p:commandButton icon="ui-icon-cancel" title="Cancelar timbre" disabled="#{rnGcNomSolicitudTrabajadorTblController.estatusCfdi(item) != 'Timbrado de forma correcta'}" actionListener="#{rnGcNomSolicitudTrabajadorTblController.cancelarTimbre(item)}" ajax="false"/>
+                                <p:commandButton icon="ui-icon-cancel" title="Cancelar timbre" disabled="#{rnGcNomSolicitudTrabajadorTblController.estatusCfdi(item) != 'Timbrado de forma correcta'}" actionListener="#{rnGcNomSolicitudTrabajadorTblController.prepararCancelacion(item)}"
+                                                 process="@this" update=":CancelarTimbreNominaForm" oncomplete="PF('CancelarTimbreNominaDialog').show()"/>
                             </p:column>
                             <p:column style="width:26px;text-align:center">
                                 <p:commandButton icon="ui-icon-pencil" title="Editar Percepciones y Deducciones" 
@@ -332,7 +358,13 @@
                                                  process="@this"/>
                             </p:column>
                             <f:facet name="footer">
-                                <p:commandButton id="facturar" action="#{rnGcNomSolicitudTrabajadorTblController.obtenerSeleccionados()}" ajax="false"  value="Facturar" style="margin-right:10px;" >
+                                <!-- CTR-12: primero revisa listas negras (bloquea si el RFC de la cuenta es Presunto o Definitivo;
+                                     si lo es algún trabajador, lista esos recibos y pide confirmar) y, si puede seguir,
+                                     dispara el botón oculto que timbra. -->
+                                <p:commandButton value="Facturar" style="margin-right:10px;" process="@form" update=":growl"
+                                                 actionListener="#{rnGcNomSolicitudTrabajadorTblController.revisarAntesDeTimbrarLote()}"
+                                                 oncomplete="if (args &amp;&amp; args.continuar) { PF('facturarNominaTimbrar').jq.click(); }"/>
+                                <p:commandButton id="facturar" widgetVar="facturarNominaTimbrar" action="#{rnGcNomSolicitudTrabajadorTblController.obtenerSeleccionados()}" ajax="false" value="Facturar" style="display:none" >
                                 </p:commandButton>
                                 <p:commandButton value="Vista Previa" ajax="false" actionListener="#{rnGcNomSolicitudTrabajadorTblController.descargarVistaPrevia()}">
                                     <p:fileDownload value="#{rnGcNomSolicitudTrabajadorTblController.downLoadFile}" />
@@ -487,6 +519,17 @@
 
                     </p:dataTable>
 
+                    <!-- Solo se usa en el recibo de indemnización (022, 023 o 025). -->
+                    <h3>Indemnización</h3>
+                    <h:panelGrid columns="2" cellpadding="4">
+                        <p:outputLabel for="ultimoSueldoMensOrd" value="Último sueldo mensual ordinario (art. 95 LISR)"/>
+                        <p:inputNumber id="ultimoSueldoMensOrd" value="#{rnGcNomSolicitudTrabajadorTblController.selected.ultimoSueldoMensOrd}"
+                                       decimalSeparator="." decimalPlaces="2" thousandSeparator="" minValue="0"/>
+                        <h:outputText value=""/>
+                        <h:outputText style="font-size: 0.9em; color: #555"
+                                      value="Vacío: salario base × 30 = #{rnGcNomSolicitudTrabajadorTblController.ultimoSueldoPropuesto}. Se puede poner otro, por ejemplo con 30.4 días."/>
+                    </h:panelGrid>
+
                     <p:commandButton value="Guardar cambios" icon="ui-icon-check"
                                      actionListener="#{rnGcNomSolicitudTrabajadorTblController.guardarLineasEditadas}"
                                      update="@form"
@@ -533,6 +576,64 @@
                                      oncomplete="PF('dialogDuplicarNomina').hide();"
                                      style="margin-left:10px" />
 
+                </h:form>
+            </p:dialog>
+
+            <!-- R16: cancelación de un recibo con motivo del SAT (01 con el UUID que lo sustituye, 02 o 03) -->
+            <p:dialog id="CancelarTimbreNominaDlg" widgetVar="CancelarTimbreNominaDialog" modal="true" resizable="false"
+                      appendTo="@(body)" header="Cancelar recibo de nómina" width="560">
+                <h:form id="CancelarTimbreNominaForm">
+                    <h:panelGrid columns="2" cellpadding="5">
+                        <h:outputLabel for="motivoCancelacion" value="Motivo:"/>
+                        <p:selectOneMenu id="motivoCancelacion" value="#{rnGcNomSolicitudTrabajadorTblController.motivoCancelacion}">
+                            <f:selectItem itemLabel="Seleccione" itemValue="" noSelectionOption="true"/>
+                            <f:selectItem itemLabel="01 - Comprobante emitido con errores con relación" itemValue="01"/>
+                            <f:selectItem itemLabel="02 - Comprobante emitido con errores sin relación" itemValue="02"/>
+                            <f:selectItem itemLabel="03 - No se llevó a cabo la operación" itemValue="03"/>
+                            <p:ajax update="folioSustitucionPanel"/>
+                        </p:selectOneMenu>
+                    </h:panelGrid>
+                    <h:panelGroup id="folioSustitucionPanel" layout="block">
+                        <h:panelGrid columns="2" cellpadding="5" rendered="#{rnGcNomSolicitudTrabajadorTblController.motivoCancelacion == '01'}">
+                            <h:outputLabel for="folioSustitucion" value="UUID del recibo que lo sustituye:"/>
+                            <p:inputText id="folioSustitucion" value="#{rnGcNomSolicitudTrabajadorTblController.folioSustitucion}" size="40"/>
+                        </h:panelGrid>
+                        <p style="font-size:smaller">Con 01, timbre primero el recibo nuevo relacionado (TipoRelacion 04) con el que se cancela.</p>
+                    </h:panelGroup>
+                    <p:commandButton value="Cancelar recibo" icon="ui-icon-cancel" style="margin-top:10px"
+                                     actionListener="#{rnGcNomSolicitudTrabajadorTblController.cancelarTimbre()}"
+                                     update=":growl :RnGcSolicitudTrabajadorTblListForm:datalist"
+                                     oncomplete="if (!args.validationFailed) PF('CancelarTimbreNominaDialog').hide()"/>
+                    <p:commandButton value="Cerrar" type="button" icon="ui-icon-close" style="margin-top:10px"
+                                     onclick="PF('CancelarTimbreNominaDialog').hide()"/>
+                </h:form>
+            </p:dialog>
+
+            <!-- CTR-12: confirmación antes de timbrar recibos de trabajadores en listas negras -->
+            <p:dialog id="ConfirmarTimbradoNominaListaNegraDlg" widgetVar="ConfirmarTimbradoNominaListaNegraDialog" modal="true" resizable="false"
+                      appendTo="@(body)" header="Atención: listas negras" width="900">
+                <h:form id="ConfirmarTimbradoNominaListaNegraForm">
+                    <ui:fragment rendered="#{not empty rnGcNomSolicitudTrabajadorTblController.alertaLoteListaNegra}">
+                        <p style="margin-top:0">Estos recibos son de trabajadores cuyo RFC está en las listas negras del SAT:</p>
+                        <ul>
+                            <ui:repeat value="#{rnGcNomSolicitudTrabajadorTblController.alertaLoteListaNegra}" var="r">
+                                <li>#{r}</li>
+                            </ui:repeat>
+                        </ul>
+                    </ui:fragment>
+                    <ui:fragment rendered="#{not empty rnGcNomSolicitudTrabajadorTblController.sinResolucionLoteListaNegra}">
+                        <p style="margin-top:0">Estos RFC ya no están vigentes en la lista, pero tienen otros episodios que todavía no tienen resolución:</p>
+                        <ui:include src="/serv/rnGcListaNegraTbl/SemaforoListaNegra.xhtml">
+                            <ui:param name="coincidencias" value="#{rnGcNomSolicitudTrabajadorTblController.sinResolucionLoteListaNegra}"/>
+                            <ui:param name="mostrarPersona" value="#{true}"/>
+                            <ui:param name="etiquetaPersona" value="Cuenta / trabajador"/>
+                        </ui:include>
+                    </ui:fragment>
+                    <p>¿Timbrar de todas formas?</p>
+                    <p:commandButton value="Timbrar de todas formas" type="button" icon="fa fa-check" style="margin-top:10px"
+                                     onclick="PF('ConfirmarTimbradoNominaListaNegraDialog').hide(); PF('facturarNominaTimbrar').jq.click();"/>
+                    <p:commandButton value="No timbrar" type="button" icon="fa fa-remove" style="margin-top:10px"
+                                     onclick="PF('ConfirmarTimbradoNominaListaNegraDialog').hide()"/>
                 </h:form>
             </p:dialog>
 

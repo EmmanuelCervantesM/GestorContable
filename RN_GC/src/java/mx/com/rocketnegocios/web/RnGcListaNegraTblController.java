@@ -33,6 +33,7 @@ import org.primefaces.event.FileUploadEvent;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import mx.com.rocketnegocios.beans.ActualizadorListasNegras;
+import mx.com.rocketnegocios.beans.CorreoAvisosListaNegra;
 import mx.com.rocketnegocios.beans.ListaNegraService;
 import mx.com.rocketnegocios.entities.RnGcListaNegraAvisoTbl;
 import mx.com.rocketnegocios.util.listanegra.CoincidenciaListaNegra;
@@ -53,6 +54,8 @@ public class RnGcListaNegraTblController implements Serializable {
     private ListaNegraService listaNegraService;
     @EJB
     private ActualizadorListasNegras actualizadorListasNegras;
+    @EJB
+    private CorreoAvisosListaNegra correoAvisos;
     private List<RnGcListaNegraRevisionTbl> revisiones = null;
 
     // CTR-12: carga de CSV del SAT, revisión del DOF (49 Bis X), cruce y avisos
@@ -68,31 +71,22 @@ public class RnGcListaNegraTblController implements Serializable {
     private personaListaNegra personaLN = new personaListaNegra();
     private String nombre;
     private String rfc;
-    private List<RnGcListaNegraTbl> busqeudaManual = null;
-    private RnGcListaNegraTbl selectedManual;
+    private List<CoincidenciaListaNegra> busqeudaManual = null;
 
     public RnGcListaNegraTblController() {
-    }
-
-    public RnGcListaNegraTbl getSelectedManual() {
-        return selectedManual;
-    }
-
-    public void setSelectedManual(RnGcListaNegraTbl selectedManual) {
-        this.selectedManual = selectedManual;
     }
 
     public String getNombre() {
         return nombre;
     }
 
-    public List<RnGcListaNegraTbl> getBusqeudaManual() {
+    public List<CoincidenciaListaNegra> getBusqeudaManual() {
         if(busqeudaManual == null)
             busqeudaManual = new ArrayList<>();
         return busqeudaManual;
     }
 
-    public void setBusqeudaManual(List<RnGcListaNegraTbl> busqeudaManual) {
+    public void setBusqeudaManual(List<CoincidenciaListaNegra> busqeudaManual) {
         this.busqeudaManual = busqeudaManual;
     }
 
@@ -295,19 +289,25 @@ public class RnGcListaNegraTblController implements Serializable {
         }
     }
 
-    public List<RnGcListaNegraTbl> busqueda() {
-        //System.out.println("Validaciones: " + (rfc == null) + " | " + rfc.isEmpty() + " | " + (nombre == null) + " | " + (nombre.isEmpty()));
-        if(rfc != null && !rfc.isEmpty()){
-            System.out.println("Busqueda por RFC");
-            busqeudaManual = getFacade().obtenerXRfc(rfc);
+    /**
+     * CTR-12 (A4): búsqueda manual por RFC o, si no hay RFC, por nombre; con semáforo y ligas
+     * al DOF. Sin RFC ni nombre (también si vienen null) queda vacía.
+     */
+    public List<CoincidenciaListaNegra> busqueda() {
+        List<CoincidenciaListaNegra> encontradas;
+        if(rfc != null && !rfc.trim().isEmpty()){
+            encontradas = listaNegraService.coincidencias(rfc);
             rfc = "";
-        }else if(nombre != null && !nombre.isEmpty()){
-            System.out.println("Busqueda por Nombre");
-            busqeudaManual = getFacade().obtenerXNombre(nombre);
+        }else if(nombre != null && !nombre.trim().isEmpty()){
+            encontradas = listaNegraService.coincidenciasPorNombre(nombre);
             nombre = "";
-        }else if(rfc.isEmpty() && nombre.isEmpty()){
-            busqeudaManual = new ArrayList<>();
+        }else{
+            encontradas = new ArrayList<>();
         }
+        for (CoincidenciaListaNegra c : encontradas) {
+            ListaNegraService.paraBusquedaManual(c);
+        }
+        busqeudaManual = encontradas;
         return busqeudaManual;
     }
 
@@ -332,7 +332,13 @@ public class RnGcListaNegraTblController implements Serializable {
 
     /** Listas que se cargan desde el CSV del SAT. */
     public List<String> getTiposCsv() {
-        return Arrays.asList(TipoListaNegra.LISTA_69B.getEtiqueta(), TipoListaNegra.LISTA_69B_BIS.getEtiqueta());
+        List<String> tipos = new ArrayList<>();
+        for (TipoListaNegra t : TipoListaNegra.values()) {
+            if (t.getUrlCsv() != null) {
+                tipos.add(t.getEtiqueta());
+            }
+        }
+        return tipos;
     }
 
     /** Últimas revisiones de la actualización automática (solo administrador). */
@@ -341,6 +347,24 @@ public class RnGcListaNegraTblController implements Serializable {
             revisiones = listaNegraService.revisionesRecientes(200);
         }
         return revisiones;
+    }
+
+    /**
+     * Revisiones automáticas que agotaron sus intentos (solo el administrador las ve). Se
+     * consulta en cada página (el bean es de sesión) para que el aviso se quite al corregirse.
+     */
+    public List<RnGcListaNegraRevisionTbl> getRevisionesAgotadas() {
+        FacesContext fc = FacesContext.getCurrentInstance();
+        Object enPeticion = fc.getAttributes().get("ctr12.revisionesAgotadas");
+        if (enPeticion == null) {
+            enPeticion = new UsuarioFirmado().esAdministrador()
+                    ? listaNegraService.revisionesAgotadas(ActualizadorListasNegras.MAX_INTENTOS)
+                    : new ArrayList<RnGcListaNegraRevisionTbl>();
+            fc.getAttributes().put("ctr12.revisionesAgotadas", enPeticion);
+        }
+        @SuppressWarnings("unchecked")
+        List<RnGcListaNegraRevisionTbl> l = (List<RnGcListaNegraRevisionTbl>) enPeticion;
+        return l;
     }
 
     public void refrescarRevisiones() {
@@ -357,14 +381,14 @@ public class RnGcListaNegraTblController implements Serializable {
         JsfUtil.addSuccessMessage("Se inició la revisión en segundo plano. Pulse \"Actualizar tabla\" en unos minutos para ver el resultado.");
     }
 
-    /** Carga el CSV del SAT de la lista elegida (69-B o 69-B Bis). */
+    /** Carga el CSV del SAT de la lista elegida (69-B, 69-B Bis o una del artículo 69). */
     public void importarCsv(FileUploadEvent event) {
         if (!soloAdministrador()) {
             return;
         }
         TipoListaNegra tipo = TipoListaNegra.porEtiqueta(tipoImportar);
         if (tipo == null || tipo.getColumnasCsv() == 0) {
-            JsfUtil.addErrorMessage("Elija la lista 69-B o 69-B Bis antes de cargar el archivo.");
+            JsfUtil.addErrorMessage("Elija la lista (69-B, 69-B Bis o una del artículo 69) antes de cargar el archivo.");
             return;
         }
         ListaNegraCsv.Resultado lectura;
@@ -385,32 +409,42 @@ public class RnGcListaNegraTblController implements Serializable {
             JsfUtil.addErrorMessage(lectura.getError());
             return;
         }
-        if (lectura.getFilas().isEmpty()) {
+        if (lectura.getFilas().isEmpty() && lectura.getSinRfc().isEmpty()) {
             JsfUtil.addErrorMessage("El archivo no trae registros con RFC válido; no se cargó nada.");
             return;
         }
         ListaNegraService.Resumen r;
+        Date inicio = new Date();
         try {
-            String folio = "CSV " + tipo.getEtiqueta() + " " + new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new Date());
-            r = listaNegraService.importar(tipo, lectura.getFilas(), usuarioFirmado.obtenerIdUsuario(), folio, new Date(), true);
+            // La publicación es la del título del CSV ("Información actualizada al ..."), no el día de la carga.
+            Date publicacion = lectura.getActualizadoAl();
+            String folio = publicacion != null
+                    ? ListaNegraCsv.folio(tipo, publicacion)
+                    : "CSV " + tipo.getEtiqueta() + " " + new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new Date());
+            r = listaNegraService.importar(tipo, lectura.getFilas(), lectura.getSinRfc(), usuarioFirmado.obtenerIdUsuario(), folio,
+                    publicacion != null ? publicacion : new Date(), true);
         } catch (Exception ex) {
             Logger.getLogger(this.getClass().getName()).log(Level.SEVERE, "CTR-12: error al cargar el CSV", ex);
             JsfUtil.addErrorMessage("La carga falló y no se guardó nada: " + ex.getLocalizedMessage());
             return;
+        }
+        if (r.getAvisos() > 0) {
+            correoAvisos.enviarResumenes(inicio);
         }
         items = null;
         coincidenciasUsuario = null;
         avisos = null;
         JsfUtil.addSuccessMessage("Lista " + tipo.getEtiqueta() + " cargada: " + lectura.getFilas().size() + " RFC ("
                 + r.getNuevos() + " nuevos, " + r.getActualizados() + " actualizados, " + r.getSinCambios()
-                + " sin cambios, " + r.getCambiosEstado()
-                + " con cambio de estado, " + r.getBajas() + " ya no aparecen). Avisos generados: " + r.getAvisos() + ".");
+                + " sin cambios, " + r.getCorregidos() + " con Ñ o acentos corregidos, " + r.getCambiosEstado()
+                + " con cambio de estado, " + r.getBajas() + " ya no aparecen), " + r.getSinRfc()
+                + " sin RFC publicado por el SAT. Avisos generados: " + r.getAvisos() + ".");
         if (!lectura.getErrores().isEmpty()) {
             JsfUtil.addWarningMessage(lectura.getErrores().size() + " registros del archivo no se cargaron. "
                     + resumirLista(lectura.getErrores()));
         }
         if (!lectura.getRepetidos().isEmpty()) {
-            JsfUtil.addWarningMessage(lectura.getRepetidos().size() + " RFC venían repetidos; se tomó el episodio más reciente. "
+            JsfUtil.addWarningMessage(lectura.getRepetidos().size() + " renglones repiten un RFC; se tomó el episodio con el último movimiento y los que siguen abiertos se muestran como aviso. "
                     + resumirLista(lectura.getRepetidos()));
         }
     }
@@ -425,12 +459,16 @@ public class RnGcListaNegraTblController implements Serializable {
             return;
         }
         ListaNegraService.Resumen49BisX r;
+        Date inicio = new Date();
         try {
             r = listaNegraService.importar49BisX(fecha49BisX, usuarioFirmado.obtenerIdUsuario());
         } catch (Exception ex) {
             Logger.getLogger(this.getClass().getName()).log(Level.SEVERE, "CTR-12: error al revisar el DOF", ex);
             JsfUtil.addErrorMessage("La revisión del DOF falló y no se guardó nada: " + ex.getLocalizedMessage());
             return;
+        }
+        if (r.getAvisos() > 0) {
+            correoAvisos.enviarResumenes(inicio);
         }
         items = null;
         coincidenciasUsuario = null;
@@ -494,6 +532,23 @@ public class RnGcListaNegraTblController implements Serializable {
     public void marcarAvisosVistos() {
         listaNegraService.marcarAvisosVistos(usuarioFirmado.obtenerIdUsuario());
         avisos = null;
+    }
+
+    /** CTR-12: "No aparece en el listado del SAT desde dd/mm/aaaa", o null si sí aparece. */
+    /** CTR-12.2: los episodios abiertos del registro con su liga al DOF. */
+    public java.util.List<mx.com.rocketnegocios.util.listanegra.CoincidenciaListaNegra.Abierto> abiertosDe(RnGcListaNegraTbl registro) {
+        return listaNegraService.abiertos(registro);
+    }
+
+    /** CTR-12.2: «Tiene 2 episodios abiertos: …»; vacío si no hay. */
+    public String avisoAbiertosDe(RnGcListaNegraTbl registro) {
+        return mx.com.rocketnegocios.util.listanegra.EpisodioAbierto.aviso(
+                mx.com.rocketnegocios.util.listanegra.EpisodioAbierto.deTexto(registro == null ? null : registro.getEpisodiosAbiertos()));
+    }
+
+    public String noApareceDe(RnGcListaNegraTbl registro) {
+        return registro == null ? null
+                : mx.com.rocketnegocios.util.listanegra.CoincidenciaListaNegra.textoNoAparece(registro.getNoApareceDesde());
     }
 
     public String colorDe(String situacion) {

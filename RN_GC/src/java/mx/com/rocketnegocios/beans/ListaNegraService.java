@@ -11,11 +11,15 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.BiConsumer;
+import java.util.function.Function;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import javax.ejb.Stateless;
@@ -28,6 +32,7 @@ import mx.com.rocketnegocios.entities.RnGcListaNegraTbl;
 import mx.com.rocketnegocios.entities.RnGcPersonasTbl;
 import mx.com.rocketnegocios.entities.RnGcTipoListaNegraTbl;
 import mx.com.rocketnegocios.util.listanegra.CoincidenciaListaNegra;
+import mx.com.rocketnegocios.util.listanegra.EpisodioAbierto;
 import mx.com.rocketnegocios.util.listanegra.DofHttp;
 import mx.com.rocketnegocios.util.listanegra.DofParser;
 import mx.com.rocketnegocios.util.listanegra.EnlaceDof;
@@ -54,9 +59,11 @@ public class ListaNegraService {
         private int nuevos;
         private int actualizados;
         private int sinCambios;
+        private int corregidos;
         private int cambiosEstado;
         private int bajas;
         private int avisos;
+        private int sinRfc;
 
         public int getNuevos() {
             return nuevos;
@@ -70,16 +77,27 @@ public class ListaNegraService {
             return sinCambios;
         }
 
+        /** Registros que solo cambiaron porque tenían caracteres dañados (Ñ, acentos) y el archivo los trae bien. */
+        public int getCorregidos() {
+            return corregidos;
+        }
+
         public int getCambiosEstado() {
             return cambiosEstado;
         }
 
+        /** RFC que dejaron de venir en esta carga (se marcan; los que ya estaban marcados no cuentan). */
         public int getBajas() {
             return bajas;
         }
 
         public int getAvisos() {
             return avisos;
+        }
+
+        /** Contribuyentes que el SAT publica sin RFC ({@code XXXXXXXXXXXX}); se guardan con RFC vacío. */
+        public int getSinRfc() {
+            return sinRfc;
         }
     }
 
@@ -91,6 +109,8 @@ public class ListaNegraService {
         private final List<String> errores = new ArrayList<>();
         private int registros;
         private int avisos;
+        /** Registros vigentes de 69-B y 69-B Bis, leídos al primer oficio del 69-B del día. */
+        private transient List<RnGcListaNegraTbl> vigentes69B;
 
         public List<String> getCargados() {
             return cargados;
@@ -133,12 +153,25 @@ public class ListaNegraService {
      * ya existían en la misma lista se actualizan solo si cambió algún dato (los que vienen
      * igual no se tocan y se quedan en la publicación donde entraron o cambiaron por última
      * vez; si la carga no trae nada nuevo ni cambiado, no se crea publicación) y, si {@code listadoCompleto}
-     * (un CSV completo del SAT), los RFC que ya no vienen en el archivo se inactivan. Cada
-     * entrada, cambio de estado o salida genera un aviso para los usuarios que tienen ese RFC
-     * como cliente o proveedor.
+     * (un CSV completo del SAT), los RFC que ya no vienen en el archivo no se inactivan: siguen
+     * vigentes con su último estado y quedan marcados con {@code noApareceDesde} (si vuelven a
+     * venir, se les quita la marca). Cada entrada, cambio de estado o salida genera un aviso para
+     * los usuarios que tienen ese RFC como cliente o proveedor.
      */
     public Resumen importar(TipoListaNegra tipo, List<RnGcListaNegraTbl> filas, int idUsuario,
             String folio, Date fechaPublicacion, boolean listadoCompleto) {
+        return importar(tipo, filas, null, idUsuario, folio, fechaPublicacion, listadoCompleto);
+    }
+
+    /**
+     * Igual que la otra, con los contribuyentes que el SAT publica sin RFC ({@code sinRfc}, de
+     * {@link ListaNegraCsv.Resultado#getSinRfc()}; null para no tocarlos). Se guardan con RFC
+     * vacío y, en un listado completo, cada carga los reemplaza comparando nombre y situación (ver
+     * {@link #reemplazarSinRfc}). No entran al cruce por RFC, ni al cálculo de los que ya no
+     * aparecen, ni a los avisos.
+     */
+    public Resumen importar(TipoListaNegra tipo, List<RnGcListaNegraTbl> filas, List<RnGcListaNegraTbl> sinRfc,
+            int idUsuario, String folio, Date fechaPublicacion, boolean listadoCompleto) {
         Date ahora = new Date();
         RnGcTipoListaNegraTbl cabecera = new RnGcTipoListaNegraTbl();
         cabecera.setTipoLista(tipo.getEtiqueta());
@@ -153,10 +186,13 @@ public class ListaNegraService {
         em.flush();
 
         Map<String, RnGcListaNegraTbl> actuales = new HashMap<>();
+        List<RnGcListaNegraTbl> guardadosSinRfc = new ArrayList<>();
         for (RnGcListaNegraTbl ln : em.createNamedQuery("RnGcListaNegraTbl.findActivosByTipoLista", RnGcListaNegraTbl.class)
                 .setParameter("tipoLista", tipo.getEtiqueta()).getResultList()) {
             String rfc = ListaNegraCsv.limpiarRfc(ln.getRfc());
-            if (actuales.containsKey(rfc)) {
+            if (rfc.isEmpty()) {
+                guardadosSinRfc.add(ln); // publicado por el SAT sin RFC: se reemplaza aparte
+            } else if (actuales.containsKey(rfc)) {
                 inactivar(ln, idUsuario, ahora); // duplicado que dejó una carga anterior
             } else {
                 actuales.put(rfc, ln);
@@ -171,21 +207,23 @@ public class ListaNegraService {
             String rfc = fila.getRfc();
             enArchivo.add(rfc);
             RnGcListaNegraTbl actual = actuales.get(rfc);
+            Accion accion = actual == null ? null : accion(fila, actual);
             if (actual == null) {
-                fila.setIdTipoLista(cabecera);
-                fila.setCreadoPor(idUsuario);
-                fila.setFechaCreacion(ahora);
-                fila.setUltimaActualizacionPor(idUsuario);
-                fila.setUltimaFechaActualizacion(ahora);
-                fila.setEstado("A");
-                em.persist(fila);
+                insertar(fila, cabecera, idUsuario, ahora);
                 resumen.nuevos++;
                 cambios.add(new Cambio(rfc, null, fila.getSituacionContribuyente()));
-            } else if (mismosDatos(fila, actual)) {
+            } else if (accion == Accion.SIN_CAMBIOS) {
                 resumen.sinCambios++;
+            } else if (accion == Accion.CORREGIR) {
+                // no es un cambio de la publicación: se queda en su cabecera y no genera aviso
+                copiarDatos(fila, actual);
+                actual.setUltimaActualizacionPor(idUsuario);
+                actual.setUltimaFechaActualizacion(ahora);
+                resumen.corregidos++;
             } else {
                 String anterior = actual.getSituacionContribuyente();
                 copiarDatos(fila, actual);
+                actual.setNoApareceDesde(null); // si no venía en la carga anterior, ya volvió
                 actual.setIdTipoLista(cabecera);
                 actual.setUltimaActualizacionPor(idUsuario);
                 actual.setUltimaFechaActualizacion(ahora);
@@ -199,16 +237,31 @@ public class ListaNegraService {
                 em.flush();
             }
         }
+        int sinRfcNuevos = 0;
         if (listadoCompleto) {
             for (Map.Entry<String, RnGcListaNegraTbl> e : actuales.entrySet()) {
-                if (!enArchivo.contains(e.getKey())) {
+                // siguen vigentes; solo se marcan y se avisa la primera vez que faltan
+                if (!enArchivo.contains(e.getKey()) && marcarNoAparece(e.getValue(), ahora)) {
+                    e.getValue().setUltimaActualizacionPor(idUsuario);
+                    e.getValue().setUltimaFechaActualizacion(ahora);
                     cambios.add(new Cambio(e.getKey(), e.getValue().getSituacionContribuyente(), null));
-                    inactivar(e.getValue(), idUsuario, ahora);
                     resumen.bajas++;
                 }
             }
         }
-        if (resumen.nuevos == 0 && resumen.actualizados == 0) {
+        if (listadoCompleto && sinRfc != null) {
+            ReemplazoSinRfc reemplazo = reemplazarSinRfc(sinRfc, guardadosSinRfc);
+            for (RnGcListaNegraTbl fila : reemplazo.nuevos) {
+                fila.setRfc("");
+                insertar(fila, cabecera, idUsuario, ahora);
+                sinRfcNuevos++;
+            }
+            for (RnGcListaNegraTbl ln : reemplazo.sobran) {
+                inactivar(ln, idUsuario, ahora); // ya no viene en el archivo; no es una salida de RFC
+            }
+            resumen.sinRfc = sinRfc.size();
+        }
+        if (resumen.nuevos == 0 && resumen.actualizados == 0 && sinRfcNuevos == 0) {
             em.remove(cabecera); // ningún registro apunta a ella
         }
         em.flush();
@@ -223,9 +276,14 @@ public class ListaNegraService {
         return resumen;
     }
 
-    /** Registros vigentes (estado 'A') de una lista. */
+    /**
+     * RFC vigentes (estado 'A') de una lista que vinieron en el último listado: sin los
+     * publicados sin RFC ni los marcados como "no aparece", para compararlos contra los RFC
+     * de un archivo nuevo.
+     */
     public long contarActivos(TipoListaNegra tipo) {
-        return em.createQuery("SELECT COUNT(r) FROM RnGcListaNegraTbl r WHERE r.idTipoLista.tipoLista = :tipoLista AND r.estado = 'A'", Long.class)
+        return em.createQuery("SELECT COUNT(r) FROM RnGcListaNegraTbl r WHERE r.idTipoLista.tipoLista = :tipoLista AND r.estado = 'A'"
+                + " AND r.rfc IS NOT NULL AND TRIM(r.rfc) <> '' AND r.noApareceDesde IS NULL", Long.class)
                 .setParameter("tipoLista", tipo.getEtiqueta()).getSingleResult();
     }
 
@@ -419,8 +477,9 @@ public class ListaNegraService {
     /**
      * Guarda el resultado de una revisión. Un ERROR suma un intento; un OK los reinicia. Con
      * marca null se conserva la anterior (p. ej. el ETag del último CSV que sí se cargó).
+     * Devuelve la revisión guardada, con sus intentos.
      */
-    public void registrarRevision(String fuente, Date fecha, String estado, String marca, String mensaje) {
+    public RnGcListaNegraRevisionTbl registrarRevision(String fuente, Date fecha, String estado, String marca, String mensaje) {
         List<RnGcListaNegraRevisionTbl> l = fecha == null
                 ? em.createNamedQuery("RnGcListaNegraRevisionTbl.findByFuenteSinFecha", RnGcListaNegraRevisionTbl.class)
                         .setParameter("fuente", fuente).setMaxResults(1).getResultList()
@@ -439,6 +498,14 @@ public class ListaNegraService {
         if (r.getId() == null) {
             em.persist(r);
         }
+        return r;
+    }
+
+    /** Revisiones que ya fallaron esa cantidad de veces seguidas (para el aviso al administrador). */
+    public List<RnGcListaNegraRevisionTbl> revisionesAgotadas(int intentos) {
+        return em.createQuery("SELECT r FROM RnGcListaNegraRevisionTbl r WHERE r.estado = :error AND r.intentos >= :intentos"
+                + " ORDER BY r.fechaRevision DESC", RnGcListaNegraRevisionTbl.class)
+                .setParameter("error", RnGcListaNegraRevisionTbl.ERROR).setParameter("intentos", intentos).getResultList();
     }
 
     /** Las últimas revisiones, para la pantalla del administrador. */
@@ -451,71 +518,236 @@ public class ListaNegraService {
         return situacion == null ? null : situacion.trim().toLowerCase();
     }
 
+    private void insertar(RnGcListaNegraTbl fila, RnGcTipoListaNegraTbl cabecera, int idUsuario, Date ahora) {
+        fila.setIdTipoLista(cabecera);
+        fila.setCreadoPor(idUsuario);
+        fila.setFechaCreacion(ahora);
+        fila.setUltimaActualizacionPor(idUsuario);
+        fila.setUltimaFechaActualizacion(ahora);
+        fila.setEstado("A");
+        em.persist(fila);
+    }
+
+    /** Qué se hace con un RFC del archivo que ya estaba guardado en la lista. */
+    enum Accion {
+        /** No se toca. */
+        SIN_CAMBIOS,
+        /** Solo se reparan caracteres dañados; se queda en su publicación y no avisa. */
+        CORREGIR,
+        /** Cambió algún dato o vuelve a aparecer después de faltar: se reescribe. */
+        ACTUALIZAR
+    }
+
+    /**
+     * Decide qué hacer con una fila del archivo cuyo RFC ya estaba guardado (ver
+     * {@link #comparar}, que también corrige la fila). Si el registro estaba marcado como "no
+     * aparece", quitarle la marca es un cambio aunque los datos vengan iguales; también lo es que
+     * cambien sus episodios abiertos (CTR-12.2).
+     */
+    static Accion accion(RnGcListaNegraTbl fila, RnGcListaNegraTbl actual) {
+        Comparacion c = comparar(fila, actual);
+        if (actual.getNoApareceDesde() != null || c == Comparacion.DISTINTO
+                || !texto(fila.getEpisodiosAbiertos()).equals(texto(actual.getEpisodiosAbiertos()))) {
+            return Accion.ACTUALIZAR;
+        }
+        return c == Comparacion.IGUAL ? Accion.SIN_CAMBIOS : Accion.CORREGIR;
+    }
+
+    /**
+     * Marca un RFC que no vino en un listado completo del SAT. Regresa true solo la primera
+     * vez; si ya estaba marcado no cambia nada (ni se vuelve a avisar).
+     */
+    static boolean marcarNoAparece(RnGcListaNegraTbl ln, Date ahora) {
+        if (ln.getNoApareceDesde() != null) {
+            return false;
+        }
+        ln.setNoApareceDesde(ahora);
+        return true;
+    }
+
+    /** Cómo quedan los publicados sin RFC después de comparar el archivo con lo guardado. */
+    static final class ReemplazoSinRfc {
+
+        /** Del archivo y sin igual guardado: se insertan. */
+        final List<RnGcListaNegraTbl> nuevos = new ArrayList<>();
+        /** Guardados que ya no vienen en el archivo: se inactivan. */
+        final List<RnGcListaNegraTbl> sobran = new ArrayList<>();
+        /** Del archivo que ya estaban guardados: no se tocan. */
+        int iguales;
+    }
+
+    /**
+     * Empareja los publicados sin RFC del archivo con los guardados de la misma lista por
+     * nombre y situación (sin espacios de más ni distinguir mayúsculas). Primero busca el
+     * texto exacto y luego uno que solo difiera en caracteres dañados ({@link #DANADO}). Cada
+     * guardado empata con una sola fila, así no se duplican.
+     */
+    static ReemplazoSinRfc reemplazarSinRfc(List<RnGcListaNegraTbl> deArchivo, List<RnGcListaNegraTbl> guardados) {
+        ReemplazoSinRfc r = new ReemplazoSinRfc();
+        List<RnGcListaNegraTbl> libres = new ArrayList<>(guardados);
+        List<RnGcListaNegraTbl> sinPareja = new ArrayList<>();
+        for (RnGcListaNegraTbl fila : deArchivo) {
+            if (tomarPareja(fila, libres, false)) {
+                r.iguales++;
+            } else {
+                sinPareja.add(fila);
+            }
+        }
+        for (RnGcListaNegraTbl fila : sinPareja) {
+            if (tomarPareja(fila, libres, true)) {
+                r.iguales++;
+            } else {
+                r.nuevos.add(fila);
+            }
+        }
+        r.sobran.addAll(libres);
+        return r;
+    }
+
+    private static boolean tomarPareja(RnGcListaNegraTbl fila, List<RnGcListaNegraTbl> libres, boolean tolerante) {
+        String clave = claveSinRfc(fila);
+        for (Iterator<RnGcListaNegraTbl> it = libres.iterator(); it.hasNext();) {
+            String otra = claveSinRfc(it.next());
+            if (clave.equals(otra) || (tolerante && compatibles(clave, otra))) {
+                it.remove();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Nombre y situación sin espacios de más y en mayúsculas. */
+    static String claveSinRfc(RnGcListaNegraTbl ln) {
+        return sinEspacios(ln.getNombreContribuyente()) + "|" + sinEspacios(ln.getSituacionContribuyente());
+    }
+
+    private static String sinEspacios(String x) {
+        return x == null ? "" : x.replaceAll("\\s+", " ").trim().toUpperCase(Locale.ROOT);
+    }
+
     private void inactivar(RnGcListaNegraTbl ln, int idUsuario, Date ahora) {
         ln.setEstado("I");
         ln.setUltimaActualizacionPor(idUsuario);
         ln.setUltimaFechaActualizacion(ahora);
     }
 
+    /** Carácter que queda en lugar de los bytes que no se pudieron leer (p. ej. una Ñ mal guardada). */
+    static final char DANADO = '�';
+
+    /** Un campo de la lista; se lee y se escribe igual al comparar y al copiar. */
+    private static final class Campo {
+
+        final Function<RnGcListaNegraTbl, String> leer;
+        final BiConsumer<RnGcListaNegraTbl, String> escribir;
+
+        Campo(Function<RnGcListaNegraTbl, String> leer, BiConsumer<RnGcListaNegraTbl, String> escribir) {
+            this.leer = leer;
+            this.escribir = escribir;
+        }
+    }
+
+    /** Los campos que la carga compara y copia; una columna nueva se agrega aquí. */
+    private static final List<Campo> CAMPOS = Arrays.asList(
+            new Campo(RnGcListaNegraTbl::getRfc, RnGcListaNegraTbl::setRfc),
+            new Campo(RnGcListaNegraTbl::getNombreContribuyente, RnGcListaNegraTbl::setNombreContribuyente),
+            new Campo(RnGcListaNegraTbl::getSituacionContribuyente, RnGcListaNegraTbl::setSituacionContribuyente),
+            new Campo(RnGcListaNegraTbl::getNumeroFechaOficioGlobalPresuncionSAT, RnGcListaNegraTbl::setNumeroFechaOficioGlobalPresuncionSAT),
+            new Campo(RnGcListaNegraTbl::getPublicacionSATpresuntos, RnGcListaNegraTbl::setPublicacionSATpresuntos),
+            new Campo(RnGcListaNegraTbl::getNumeroFechaOficioGlobalPresuncionDOF, RnGcListaNegraTbl::setNumeroFechaOficioGlobalPresuncionDOF),
+            new Campo(RnGcListaNegraTbl::getPublicacionDOFpresuntos, RnGcListaNegraTbl::setPublicacionDOFpresuntos),
+            new Campo(RnGcListaNegraTbl::getNumeroFechaOficioGlobalDesvirtuadoSAT, RnGcListaNegraTbl::setNumeroFechaOficioGlobalDesvirtuadoSAT),
+            new Campo(RnGcListaNegraTbl::getPublicacionSATdesvirtuados, RnGcListaNegraTbl::setPublicacionSATdesvirtuados),
+            new Campo(RnGcListaNegraTbl::getNumeroFechaOficioGlobalDesvirtuadoDOF, RnGcListaNegraTbl::setNumeroFechaOficioGlobalDesvirtuadoDOF),
+            new Campo(RnGcListaNegraTbl::getPublicacionDOFdesvirtuados, RnGcListaNegraTbl::setPublicacionDOFdesvirtuados),
+            new Campo(RnGcListaNegraTbl::getNumeroFechaOficioGlobalDefinitivoSAT, RnGcListaNegraTbl::setNumeroFechaOficioGlobalDefinitivoSAT),
+            new Campo(RnGcListaNegraTbl::getPublicacionSATdefinitivos, RnGcListaNegraTbl::setPublicacionSATdefinitivos),
+            new Campo(RnGcListaNegraTbl::getNumeroFechaOficioGlobalDefinitivoDOF, RnGcListaNegraTbl::setNumeroFechaOficioGlobalDefinitivoDOF),
+            new Campo(RnGcListaNegraTbl::getPublicacionDOFdefinitivos, RnGcListaNegraTbl::setPublicacionDOFdefinitivos),
+            new Campo(RnGcListaNegraTbl::getNumeroFechaOficioGlobalSentenciaSAT, RnGcListaNegraTbl::setNumeroFechaOficioGlobalSentenciaSAT),
+            new Campo(RnGcListaNegraTbl::getPublicacionSATsentencia, RnGcListaNegraTbl::setPublicacionSATsentencia),
+            new Campo(RnGcListaNegraTbl::getNumeroFechaOficioGlobalSentenciaDOF, RnGcListaNegraTbl::setNumeroFechaOficioGlobalSentenciaDOF),
+            new Campo(RnGcListaNegraTbl::getPublicacionDOFsentencia, RnGcListaNegraTbl::setPublicacionDOFsentencia),
+            new Campo(RnGcListaNegraTbl::getOficioResolucion, RnGcListaNegraTbl::setOficioResolucion),
+            new Campo(RnGcListaNegraTbl::getNotificacionBuzon, RnGcListaNegraTbl::setNotificacionBuzon),
+            new Campo(RnGcListaNegraTbl::getNotificacionEstrados, RnGcListaNegraTbl::setNotificacionEstrados));
+
+    /** Cómo se compara una fila del archivo con el registro guardado. */
+    enum Comparacion {
+        /** Mismos datos, también si el archivo solo trae caracteres dañados. */
+        IGUAL,
+        /** Solo completa caracteres que estaban guardados dañados ({@link #DANADO}). */
+        SOLO_REPARA,
+        /** Algún dato cambió de verdad. */
+        DISTINTO
+    }
+
     /**
-     * true si la fila del archivo trae los mismos datos que el registro guardado. Compara los
-     * mismos campos que {@link #copiarDatos}; si se agrega uno allá, hay que agregarlo aquí.
+     * Compara una fila del archivo con el registro guardado. Si el archivo trae un carácter
+     * dañado se conserva el guardado (se corrige la fila), así una Ñ o un acento mal guardado
+     * nunca cuenta como cambio; si el dañado es el guardado y el archivo lo trae legible, es
+     * una corrección, no un cambio. Un campo que el archivo trae vacío y que ya teníamos lleno
+     * se conserva y no cuenta como cambio.
      */
+    static Comparacion comparar(RnGcListaNegraTbl fila, RnGcListaNegraTbl actual) {
+        boolean igual = true;
+        for (Campo c : CAMPOS) {
+            String deArchivo = texto(c.leer.apply(fila));
+            String guardado = texto(c.leer.apply(actual));
+            if (deArchivo.isEmpty() && !guardado.isEmpty()) {
+                // El CSV nunca borra un dato que ya tenemos (p. ej. la publicación en el DOF que
+                // se llenó desde el DOF antes de que el SAT actualizara el archivo).
+                c.escribir.accept(fila, c.leer.apply(actual));
+                continue;
+            }
+            if (deArchivo.indexOf(DANADO) >= 0 && compatibles(deArchivo, guardado)) {
+                c.escribir.accept(fila, c.leer.apply(actual));
+                deArchivo = guardado;
+            }
+            if (!deArchivo.equals(guardado)) {
+                if (!compatibles(deArchivo, guardado)) {
+                    return Comparacion.DISTINTO;
+                }
+                igual = false;
+            }
+        }
+        return igual ? Comparacion.IGUAL : Comparacion.SOLO_REPARA;
+    }
+
+    /** true si la fila del archivo trae los mismos datos que el registro guardado (ver {@link #comparar}). */
     static boolean mismosDatos(RnGcListaNegraTbl de, RnGcListaNegraTbl a) {
-        return igual(de.getRfc(), a.getRfc())
-                && igual(de.getNombreContribuyente(), a.getNombreContribuyente())
-                && igual(de.getSituacionContribuyente(), a.getSituacionContribuyente())
-                && igual(de.getNumeroFechaOficioGlobalPresuncionSAT(), a.getNumeroFechaOficioGlobalPresuncionSAT())
-                && igual(de.getPublicacionSATpresuntos(), a.getPublicacionSATpresuntos())
-                && igual(de.getNumeroFechaOficioGlobalPresuncionDOF(), a.getNumeroFechaOficioGlobalPresuncionDOF())
-                && igual(de.getPublicacionDOFpresuntos(), a.getPublicacionDOFpresuntos())
-                && igual(de.getNumeroFechaOficioGlobalDesvirtuadoSAT(), a.getNumeroFechaOficioGlobalDesvirtuadoSAT())
-                && igual(de.getPublicacionSATdesvirtuados(), a.getPublicacionSATdesvirtuados())
-                && igual(de.getNumeroFechaOficioGlobalDesvirtuadoDOF(), a.getNumeroFechaOficioGlobalDesvirtuadoDOF())
-                && igual(de.getPublicacionDOFdesvirtuados(), a.getPublicacionDOFdesvirtuados())
-                && igual(de.getNumeroFechaOficioGlobalDefinitivoSAT(), a.getNumeroFechaOficioGlobalDefinitivoSAT())
-                && igual(de.getPublicacionSATdefinitivos(), a.getPublicacionSATdefinitivos())
-                && igual(de.getNumeroFechaOficioGlobalDefinitivoDOF(), a.getNumeroFechaOficioGlobalDefinitivoDOF())
-                && igual(de.getPublicacionDOFdefinitivos(), a.getPublicacionDOFdefinitivos())
-                && igual(de.getNumeroFechaOficioGlobalSentenciaSAT(), a.getNumeroFechaOficioGlobalSentenciaSAT())
-                && igual(de.getPublicacionSATsentencia(), a.getPublicacionSATsentencia())
-                && igual(de.getNumeroFechaOficioGlobalSentenciaDOF(), a.getNumeroFechaOficioGlobalSentenciaDOF())
-                && igual(de.getPublicacionDOFsentencia(), a.getPublicacionDOFsentencia())
-                && igual(de.getOficioResolucion(), a.getOficioResolucion())
-                && igual(de.getNotificacionBuzon(), a.getNotificacionBuzon())
-                && igual(de.getNotificacionEstrados(), a.getNotificacionEstrados());
+        return comparar(de, a) == Comparacion.IGUAL;
     }
 
-    /** Compara sin distinguir null de vacío ni espacios al inicio o al final. */
-    private static boolean igual(String x, String y) {
-        String a = x == null ? "" : x.trim();
-        String b = y == null ? "" : y.trim();
-        return a.equals(b);
+    /** Texto sin espacios en los extremos; null cuenta como vacío. */
+    private static String texto(String x) {
+        return x == null ? "" : x.trim();
     }
 
-    private static void copiarDatos(RnGcListaNegraTbl de, RnGcListaNegraTbl a) {
-        a.setRfc(de.getRfc());
-        a.setNombreContribuyente(de.getNombreContribuyente());
-        a.setSituacionContribuyente(de.getSituacionContribuyente());
-        a.setNumeroFechaOficioGlobalPresuncionSAT(de.getNumeroFechaOficioGlobalPresuncionSAT());
-        a.setPublicacionSATpresuntos(de.getPublicacionSATpresuntos());
-        a.setNumeroFechaOficioGlobalPresuncionDOF(de.getNumeroFechaOficioGlobalPresuncionDOF());
-        a.setPublicacionDOFpresuntos(de.getPublicacionDOFpresuntos());
-        a.setNumeroFechaOficioGlobalDesvirtuadoSAT(de.getNumeroFechaOficioGlobalDesvirtuadoSAT());
-        a.setPublicacionSATdesvirtuados(de.getPublicacionSATdesvirtuados());
-        a.setNumeroFechaOficioGlobalDesvirtuadoDOF(de.getNumeroFechaOficioGlobalDesvirtuadoDOF());
-        a.setPublicacionDOFdesvirtuados(de.getPublicacionDOFdesvirtuados());
-        a.setNumeroFechaOficioGlobalDefinitivoSAT(de.getNumeroFechaOficioGlobalDefinitivoSAT());
-        a.setPublicacionSATdefinitivos(de.getPublicacionSATdefinitivos());
-        a.setNumeroFechaOficioGlobalDefinitivoDOF(de.getNumeroFechaOficioGlobalDefinitivoDOF());
-        a.setPublicacionDOFdefinitivos(de.getPublicacionDOFdefinitivos());
-        a.setNumeroFechaOficioGlobalSentenciaSAT(de.getNumeroFechaOficioGlobalSentenciaSAT());
-        a.setPublicacionSATsentencia(de.getPublicacionSATsentencia());
-        a.setNumeroFechaOficioGlobalSentenciaDOF(de.getNumeroFechaOficioGlobalSentenciaDOF());
-        a.setPublicacionDOFsentencia(de.getPublicacionDOFsentencia());
-        a.setOficioResolucion(de.getOficioResolucion());
-        a.setNotificacionBuzon(de.getNotificacionBuzon());
-        a.setNotificacionEstrados(de.getNotificacionEstrados());
+    /** Mismo largo y cada carácter igual o dañado en alguno de los dos lados. */
+    private static boolean compatibles(String a, String b) {
+        if (a.length() != b.length()) {
+            return false;
+        }
+        for (int i = 0; i < a.length(); i++) {
+            char x = a.charAt(i);
+            char y = b.charAt(i);
+            if (x != y && x != DANADO && y != DANADO) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Copia los datos de la fila del archivo al registro guardado. Los episodios abiertos
+     * (CTR-12.2) van aparte de {@link #CAMPOS}: si el archivo ya no los trae se borran, porque
+     * el episodio se resolvió.
+     */
+    static void copiarDatos(RnGcListaNegraTbl de, RnGcListaNegraTbl a) {
+        for (Campo c : CAMPOS) {
+            c.escribir.accept(a, c.leer.apply(de));
+        }
+        a.setEpisodiosAbiertos(de.getEpisodiosAbiertos());
     }
 
     /**
@@ -602,10 +834,79 @@ public class ListaNegraService {
             for (DofParser.NotaDof nota : DofParser.notasDelIndice(indice)) {
                 if (DofParser.es49BisX(nota.getTitulo())) {
                     cargarNota49BisX(nota, edicion, fecha, idUsuario, r);
+                } else if (DofParser.es69B(nota.getTitulo())) {
+                    completarDof(nota, edicion, fecha, idUsuario, r);
                 }
             }
         }
         return r;
+    }
+
+    /** Etapas del 69-B / 69-B Bis: oficio SAT, oficio DOF y fecha DOF. */
+    private static final List<List<Campo>> ETAPAS_DOF = Arrays.asList(
+            Arrays.asList(new Campo(RnGcListaNegraTbl::getNumeroFechaOficioGlobalPresuncionSAT, RnGcListaNegraTbl::setNumeroFechaOficioGlobalPresuncionSAT),
+                    new Campo(RnGcListaNegraTbl::getNumeroFechaOficioGlobalPresuncionDOF, RnGcListaNegraTbl::setNumeroFechaOficioGlobalPresuncionDOF),
+                    new Campo(RnGcListaNegraTbl::getPublicacionDOFpresuntos, RnGcListaNegraTbl::setPublicacionDOFpresuntos)),
+            Arrays.asList(new Campo(RnGcListaNegraTbl::getNumeroFechaOficioGlobalDesvirtuadoSAT, RnGcListaNegraTbl::setNumeroFechaOficioGlobalDesvirtuadoSAT),
+                    new Campo(RnGcListaNegraTbl::getNumeroFechaOficioGlobalDesvirtuadoDOF, RnGcListaNegraTbl::setNumeroFechaOficioGlobalDesvirtuadoDOF),
+                    new Campo(RnGcListaNegraTbl::getPublicacionDOFdesvirtuados, RnGcListaNegraTbl::setPublicacionDOFdesvirtuados)),
+            Arrays.asList(new Campo(RnGcListaNegraTbl::getNumeroFechaOficioGlobalDefinitivoSAT, RnGcListaNegraTbl::setNumeroFechaOficioGlobalDefinitivoSAT),
+                    new Campo(RnGcListaNegraTbl::getNumeroFechaOficioGlobalDefinitivoDOF, RnGcListaNegraTbl::setNumeroFechaOficioGlobalDefinitivoDOF),
+                    new Campo(RnGcListaNegraTbl::getPublicacionDOFdefinitivos, RnGcListaNegraTbl::setPublicacionDOFdefinitivos)),
+            Arrays.asList(new Campo(RnGcListaNegraTbl::getNumeroFechaOficioGlobalSentenciaSAT, RnGcListaNegraTbl::setNumeroFechaOficioGlobalSentenciaSAT),
+                    new Campo(RnGcListaNegraTbl::getNumeroFechaOficioGlobalSentenciaDOF, RnGcListaNegraTbl::setNumeroFechaOficioGlobalSentenciaDOF),
+                    new Campo(RnGcListaNegraTbl::getPublicacionDOFsentencia, RnGcListaNegraTbl::setPublicacionDOFsentencia)));
+
+    /**
+     * CTR-12: un oficio del 69-B o 69-B Bis publicado en el DOF completa los registros vigentes
+     * que ya traen ese oficio del SAT pero todavía no la publicación en el DOF (el CSV del SAT
+     * la agrega días o semanas después). No genera avisos: la situación no cambia.
+     */
+    private void completarDof(DofParser.NotaDof nota, String edicion, Date fecha, int idUsuario, Resumen49BisX r) {
+        String digitos = DofParser.digitosOficio(nota.getTitulo());
+        if (digitos.isEmpty()) {
+            return;
+        }
+        guardarNota(digitos, fecha, edicion, nota.getCodigo(), nota.getTitulo());
+        Date ahora = new Date();
+        int completados = 0;
+        if (r.vigentes69B == null) { // una sola lectura por día revisado
+            r.vigentes69B = new ArrayList<>();
+            for (TipoListaNegra tipo : new TipoListaNegra[]{TipoListaNegra.LISTA_69B, TipoListaNegra.LISTA_69B_BIS}) {
+                r.vigentes69B.addAll(em.createNamedQuery("RnGcListaNegraTbl.findActivosByTipoLista", RnGcListaNegraTbl.class)
+                        .setParameter("tipoLista", tipo.getEtiqueta()).getResultList());
+            }
+        }
+        for (RnGcListaNegraTbl ln : r.vigentes69B) {
+            if (completarDof(ln, digitos, nota.getFecha())) {
+                ln.setUltimaActualizacionPor(idUsuario);
+                ln.setUltimaFechaActualizacion(ahora);
+                completados++;
+            }
+        }
+        if (completados > 0) {
+            r.cargados.add("Oficio " + DofParser.numeroOficio(nota.getTitulo()) + " (69-B, " + EnlaceDof.nombreEdicion(edicion)
+                    + "): publicación en el DOF completada en " + completados + (completados == 1 ? " registro." : " registros."));
+        }
+    }
+
+    /**
+     * Llena oficio y fecha del DOF de la etapa cuyo oficio SAT es {@code digitos}, solo si la
+     * fecha del DOF está vacía. Regresa true si cambió algo.
+     */
+    static boolean completarDof(RnGcListaNegraTbl ln, String digitos, String fechaDdMmAaaa) {
+        boolean cambio = false;
+        for (List<Campo> etapa : ETAPAS_DOF) {
+            String sat = etapa.get(0).leer.apply(ln);
+            if (texto(etapa.get(2).leer.apply(ln)).isEmpty() && digitos.equals(DofParser.digitosOficio(sat))) {
+                if (texto(etapa.get(1).leer.apply(ln)).isEmpty()) {
+                    etapa.get(1).escribir.accept(ln, sat);
+                }
+                etapa.get(2).escribir.accept(ln, fechaDdMmAaaa);
+                cambio = true;
+            }
+        }
+        return cambio;
     }
 
     private void cargarNota49BisX(DofParser.NotaDof nota, String edicion, Date fecha, int idUsuario, Resumen49BisX r) {
@@ -715,6 +1016,59 @@ public class ListaNegraService {
         return salida;
     }
 
+    /** Leyenda de la búsqueda manual para los registros que el SAT publica sin RFC. */
+    public static final String SIN_RFC_PUBLICADO = "Sin RFC publicado por el SAT";
+
+    /**
+     * CTR-12 (A4): registros activos de todas las listas cuyo nombre contiene el texto, con
+     * semáforo y ligas al DOF; incluye los publicados sin RFC. Misma búsqueda que
+     * {@link RnGcListaNegraTblFacade#obtenerXNombre(String)}.
+     */
+    public List<CoincidenciaListaNegra> coincidenciasPorNombre(String nombre) {
+        List<CoincidenciaListaNegra> salida = new ArrayList<>();
+        String patron = RnGcListaNegraTblFacade.patronNombre(nombre);
+        if (patron == null) {
+            return salida;
+        }
+        for (RnGcListaNegraTbl ln : em.createQuery("SELECT r FROM RnGcListaNegraTbl r WHERE UPPER(r.nombreContribuyente) LIKE :patron ESCAPE '!'"
+                + " AND r.estado = 'A' ORDER BY r.nombreContribuyente", RnGcListaNegraTbl.class)
+                .setParameter("patron", patron).getResultList()) {
+            salida.add(armar(ln));
+        }
+        return salida;
+    }
+
+    /**
+     * CTR-12 (A4): en la búsqueda manual la columna del nombre muestra al contribuyente de la
+     * lista y, debajo, la leyenda si el SAT no publicó su RFC.
+     */
+    public static CoincidenciaListaNegra paraBusquedaManual(CoincidenciaListaNegra c) {
+        String rfc = c.getRfc();
+        return c.conPersona(null, rfc == null || rfc.trim().isEmpty() ? SIN_RFC_PUBLICADO : null, c.getNombreContribuyente());
+    }
+
+    /**
+     * CTR-12 (B1): {avisos sin ver, CFDI "En proceso" cuya contraparte está vigente en una lista}
+     * para la alerta al iniciar sesión. Un CFDI con avisos en varias listas cuenta una vez.
+     */
+    public int[] alertaInicio(int idUsuario) {
+        return contarAlertaInicio(avisosNoVistos(idUsuario));
+    }
+
+    static int[] contarAlertaInicio(List<RnGcListaNegraAvisoTbl> avisos) {
+        if (avisos == null) {
+            return new int[]{0, 0};
+        }
+        Set<Integer> cfdis = new HashSet<>();
+        for (RnGcListaNegraAvisoTbl a : avisos) {
+            if (a.getIdCfdi() != null && "En proceso".equals(a.getEstatusCfdi())
+                    && SemaforoListaNegra.vigente(a.getEstadoNuevo())) {
+                cfdis.add(a.getIdCfdi());
+            }
+        }
+        return new int[]{avisos.size(), cfdis.size()};
+    }
+
     public List<RnGcListaNegraAvisoTbl> avisosNoVistos(int idUsuario) {
         return em.createNamedQuery("RnGcListaNegraAvisoTbl.findNoVistosByUsuario", RnGcListaNegraAvisoTbl.class)
                 .setParameter("idUsuario", idUsuario).getResultList();
@@ -734,7 +1088,16 @@ public class ListaNegraService {
         if (salida == null) {
             salida = enlace("Sentencia favorable", ln.getNumeroFechaOficioGlobalSentenciaDOF(), ln.getPublicacionDOFsentencia());
         }
-        return new CoincidenciaListaNegra(ln, entrada, salida);
+        return new CoincidenciaListaNegra(ln, entrada, salida).conAbiertos(abiertos(ln));
+    }
+
+    /** CTR-12.2: los episodios abiertos del registro, cada uno con su liga al DOF. */
+    public List<CoincidenciaListaNegra.Abierto> abiertos(RnGcListaNegraTbl ln) {
+        List<CoincidenciaListaNegra.Abierto> abiertos = new ArrayList<>();
+        for (EpisodioAbierto e : EpisodioAbierto.deTexto(ln == null ? null : ln.getEpisodiosAbiertos())) {
+            abiertos.add(new CoincidenciaListaNegra.Abierto(e, enlace(e.getEtapa(), e.getOficioDof(), e.getFechaDof())));
+        }
+        return abiertos;
     }
 
     // ------------------------------------------------------------ ligas al DOF

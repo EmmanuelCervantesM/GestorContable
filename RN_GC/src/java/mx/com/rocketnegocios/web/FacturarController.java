@@ -56,6 +56,7 @@ import mx.com.rocketnegocios.entities.RnGcCfdisTbl;
 import mx.com.rocketnegocios.entities.RnGcDireccionesUsuariosTbl;
 import mx.com.rocketnegocios.entities.RnGcPersonasTbl;
 import mx.com.rocketnegocios.entities.RnGcUsuariosTbl;
+import mx.com.rocketnegocios.util.MercanciaCartaPorte;
 import mx.com.rocketnegocios.util.UsuarioFirmado;
 import mx.com.rocketnegocios.web.util.JsfUtil;
 import org.w3c.dom.Attr;
@@ -66,7 +67,6 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Properties;
 import java.util.Random;
 import java.util.UUID;
 import java.util.zip.ZipEntry;
@@ -75,18 +75,13 @@ import javax.faces.application.FacesMessage;
 import javax.faces.context.ExternalContext;
 import javax.faces.context.FacesContext;
 import javax.faces.event.ActionEvent;
-import javax.mail.Message;
 import javax.mail.MessagingException;
-import javax.mail.PasswordAuthentication;
-import javax.mail.Session;
-import javax.mail.Transport;
-import javax.mail.internet.InternetAddress;
-import javax.mail.internet.MimeBodyPart;
-import javax.mail.internet.MimeMessage;
-import javax.mail.internet.MimeMultipart;
 import javax.xml.transform.Result;
 import javax.xml.transform.Source;
 import mx.com.rocketnegocios.beans.RnGcArchivosTblFacade;
+import mx.com.rocketnegocios.beans.ServicioCorreo;
+import mx.com.rocketnegocios.util.TimbradoUtil;
+import mx.com.rocketnegocios.util.ValidadorXsd;
 import mx.com.rocketnegocios.beans.RnGcCertificadosTblFacade;
 import mx.com.rocketnegocios.entities.RnGcArchivosTbl;
 import mx.com.rocketnegocios.entities.RnGcCertificadosTbl;
@@ -163,6 +158,7 @@ import javax.xml.transform.OutputKeys;
 import mx.com.rocketnegocios.beans.RnGcPeriodosTblFacade;
 import mx.com.rocketnegocios.entities.RnGcPeriodosTbl;
 import org.primefaces.PrimeFaces;
+import mx.com.rocketnegocios.util.listanegra.CoincidenciaListaNegra;
 
 @SessionScoped
 @Named("facturarContoller")
@@ -195,8 +191,21 @@ public class FacturarController implements Serializable {
         }*/
     }
 
+    /** R4: correo de las facturas con la cuenta global ({@code mail/RNGC}). */
+    @EJB
+    private ServicioCorreo servicioCorreo;
+
     @EJB
     private RnGcCfdisTblFacade cfdisFacade;
+    /** E5: consulta del catálogo de claves de producto/servicio del SAT al agregar un concepto. */
+    @javax.persistence.PersistenceContext(unitName = "RN_GCPU")
+    private javax.persistence.EntityManager em;
+    @EJB
+    private mx.com.rocketnegocios.beans.ListaNegraService listaNegraService;
+    /** CTR-12: coincidencias del RFC receptor que se muestran en el aviso o en la confirmación. */
+    private List<CoincidenciaListaNegra> alertaListaNegra = new ArrayList<>();
+    /** CTR-12.2: cuenta o receptor con episodios abiertos sin resolución; los muestra la confirmación del timbrado. */
+    private List<CoincidenciaListaNegra> sinResolucionListaNegra = new ArrayList<>();
 
     @EJB
     private RnGcCfdisLineasTblFacade lineasCfdisFacade;
@@ -306,6 +315,8 @@ public class FacturarController implements Serializable {
     private List<RnGcDireccionesUsuariosTbl> listaDirUsuario;
     private List<RnGcCfdisLineasTbl> itemsFactura = null;
     private RnGcArchivosTbl archivo = new RnGcArchivosTbl();
+    /** R1: el último timbrado salió bien, pero no se pudo generar su PDF. */
+    private boolean pdfPendiente = false;
     private RnGcCertificadosTbl certificado;
     private List<RnGcFolioserieTbl> itemsFolio;
     private RnGcFolioserieTbl folio;
@@ -1555,6 +1566,13 @@ public class FacturarController implements Serializable {
                             timbres.get(0).setUltimaFechaActualizacion(new Date());
                             // CTR-13 punto 8: el tipo de certificado se valida ANTES de intentar timbrar,
                             // para que un certificado equivocado (p.ej. FIEL) nunca consuma un timbre.
+                            String bloqueoLn = bloqueoListaNegra();
+                            if (bloqueoLn != null) {
+                                // CTR-12: también aquí, por si el timbrado llega sin pasar por revisarAntesDeTimbrar
+                                JsfUtil.addErrorMessage(bloqueoLn);
+                                downLoadFile3 = null;
+                                return;
+                            }
                             if (validarCertificadoParaTimbrado() && crearXML()) {
                                 try {
                                     System.out.println("Timbrado Correctamente");
@@ -1712,6 +1730,9 @@ public class FacturarController implements Serializable {
                                     desconfirmarCartaPorte();
                                     System.out.println("Inicializar");
                                     JsfUtil.addSuccessMessage("Timbrado correctamente");
+                                    if (pdfPendiente) {
+                                        JsfUtil.addErrorMessage("La factura se timbró, pero no se pudo generar su PDF. No la vuelva a timbrar.");
+                                    }
                                 } catch (Exception ex) {
                                     ex.printStackTrace();
                                     producServicio = new RnGcProductserviciosTbl();
@@ -1720,15 +1741,24 @@ public class FacturarController implements Serializable {
                                     firmas = new RnGcFirmasTbl();
                                     cfdisLineas = new ArrayList<>();
                                     itemsFactura = new ArrayList<>();
-                                    cfdisId.setFolio(null);
-                                    cfdisId = cfdisFacade.refreshFromDB(cfdisId);
+                                    String uuidTimbrado = cfdisId.getUuid();
+                                    if (TimbradoUtil.esUuid(uuidTimbrado)) {
+                                        // R6: el PAC ya timbró. No se borra el folio (ya va en el XML timbrado);
+                                        // se vuelve a guardar lo esencial y se avisa con un mensaje propio.
+                                        guardarTimbradoTrasError(uuidTimbrado);
+                                    } else {
+                                        cfdisId.setFolio(null);
+                                        cfdisId = cfdisFacade.refreshFromDB(cfdisId);
+                                    }
                                     cfdisId = new RnGcCfdisTbl();
                                     listaCfdisRelacionados = new ArrayList<>();
                                     listaCfdis = new ArrayList<>();
                                     listaImpuestosCfdis = new ArrayList<>();
                                     listaImpuestosCfdisXLinea = new ArrayList<>();
                                     desconfirmarCartaPorte();
-                                    JsfUtil.addErrorMessage("Error al intentar el timbrado1");
+                                    if (!TimbradoUtil.esUuid(uuidTimbrado)) {
+                                        JsfUtil.addErrorMessage("Error al intentar el timbrado1");
+                                    }
                                 }
                             } else {
                                 try {
@@ -1835,12 +1865,11 @@ public class FacturarController implements Serializable {
         if (itemsFactura == null) {
             this.itemsFactura = new ArrayList<>();
         }
-        if (itemsFactura != null) {
-            if (cfdisId.getTipoComprobante() != null) {
-                if (!cfdisId.getTipoComprobante().equals("P")) {
-                    itemsFactura = cfdisLineas;
-                }
-            }
+        // Los conceptos se muestran en cuanto se agregan, aunque todavía no se haya
+        // elegido el tipo de comprobante en «Editar»; antes la tabla salía vacía
+        // mientras los totales sí los contaban.
+        if (!"P".equals(cfdisId.getTipoComprobante()) && cfdisLineas != null) {
+            itemsFactura = cfdisLineas;
         }
         if (cfdisId.getTipoComprobante() != null) {
             if (cfdisId.getTipoComprobante().equals("P")) {
@@ -1868,6 +1897,13 @@ public class FacturarController implements Serializable {
 
     public List<RnGcCfdisLineasTbl> agregarLinea() {
         System.out.println("agregarLinea: ");
+        // E5: "required" acepta "-"; la línea no se agrega si las claves no son del catálogo del SAT.
+        String errorClaves = validarClavesConcepto(lineas.getClaveProdServ(), lineas.getClaveUnidad(), this::existeClaveProdServ);
+        if (errorClaves != null) {
+            JsfUtil.addErrorMessage(errorClaves);
+            FacesContext.getCurrentInstance().validationFailed();
+            return cfdisLineas;
+        }
         lineas.setCreadoPor(usuarioFirmado.obtenerIdUsuario());
         lineas.setFechaCreacion(new Date());
         lineas.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
@@ -1884,6 +1920,40 @@ public class FacturarController implements Serializable {
         producServicio2 = null;
         producServicio = new RnGcProductserviciosTbl();
         return cfdisLineas;
+    }
+
+    /**
+     * E5: revisa las claves del concepto antes de agregarlo. La clave de producto/servicio debe
+     * ser de 8 dígitos y existir en el catálogo del SAT ({@code rn_gc_claveprodserv_tbl}). La
+     * clave de unidad solo se revisa por formato (2 o 3 letras mayúsculas o dígitos): el catálogo
+     * {@code rn_gc_clavesunidades_tbl} está incompleto (no trae H87 ni E48) y rechazaría claves válidas.
+     *
+     * @return el mensaje de error, o null si las claves son válidas
+     */
+    static String validarClavesConcepto(String claveProdServ, String claveUnidad,
+            java.util.function.Predicate<String> existeClaveProdServ) {
+        String prodServ = claveProdServ == null ? "" : claveProdServ.trim();
+        if (!prodServ.matches("\\d{8}")) {
+            return "La clave de producto/servicio \"" + prodServ + "\" no es válida: debe ser la clave de 8 dígitos "
+                    + "del catálogo del SAT. Corrija el producto antes de agregar el concepto.";
+        }
+        if (!existeClaveProdServ.test(prodServ)) {
+            return "La clave de producto/servicio \"" + prodServ + "\" no existe en el catálogo del SAT. "
+                    + "Corrija el producto antes de agregar el concepto.";
+        }
+        String unidad = claveUnidad == null ? "" : claveUnidad.trim();
+        if (!unidad.matches("[A-Z0-9]{2,3}")) {
+            return "La clave de unidad \"" + unidad + "\" no es válida: debe ser una clave del catálogo de unidades "
+                    + "del SAT (por ejemplo H87 o E48). Corrija el producto antes de agregar el concepto.";
+        }
+        return null;
+    }
+
+    private boolean existeClaveProdServ(String clave) {
+        return !em.createNamedQuery("RnGcClaveprodservTbl.findByCClaveProdServ")
+                .setParameter("cClaveProdServ", clave)
+                .setMaxResults(1)
+                .getResultList().isEmpty();
     }
 
     public boolean validarCliente() {
@@ -2025,9 +2095,11 @@ public class FacturarController implements Serializable {
         List<String> listaCodigos = new ArrayList<>();
         usuario = usuariosFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario());
         listaDirUsuario = dirUsuarioFacade.obtenerDireccionesporUsuario(usuario);
-        listaCodigos.add(usuario.getCodigoPostal() + " - " + usuario.getProveedorId());
+        listaCodigos.add(mx.com.rocketnegocios.util.CodigoPostal.opcion(usuario.getCodigoPostal(), usuario.getProveedorId()));
         for (int i = 0; i < listaDirUsuario.size(); i++) {
-            listaCodigos.add(listaDirUsuario.get(i).getCodigoPostal() + " - " + listaDirUsuario.get(i).getTipo());
+            if (listaDirUsuario.get(i).getCodigoPostal() != null) {
+                listaCodigos.add(mx.com.rocketnegocios.util.CodigoPostal.opcion(listaDirUsuario.get(i).getCodigoPostal(), listaDirUsuario.get(i).getTipo()));
+            }
         }
         return listaCodigos;
     }
@@ -2353,6 +2425,171 @@ public class FacturarController implements Serializable {
      * ANTES de intentar el timbrado para que un certificado equivocado (p.ej.
      * FIEL) nunca consuma un timbre.
      */
+    // ------------------------------------------------------------------ CTR-12 listas negras
+
+    /**
+     * CTR-12 (decisión 19/11/2026): si el RFC de la cuenta que factura está en una lista como
+     * Presunto o Definitivo, no se factura. Devuelve el mensaje de bloqueo, o null si puede
+     * facturar. Si no se pudo revisar, no bloquea (solo se registra en el log).
+     */
+    String bloqueoListaNegra() {
+        String rfc = rfcEmisorListaNegra();
+        List<CoincidenciaListaNegra> coincidencias = coincidenciasSinFallar(rfc, "emisor");
+        String bloqueo = mensajeBloqueo(rfc, coincidencias);
+        if (bloqueo == null) {
+            // artículo 69: no bloquea a mano, pero se avisa también en las pantallas que timbran
+            // sin el diálogo previo (complemento de pago, Facturas 1.1)
+            String aviso = mensajeAvisoCuenta(rfc, coincidencias);
+            if (aviso != null) {
+                JsfUtil.addWarningMessage(aviso);
+            }
+        }
+        return bloqueo;
+    }
+
+    /** Aviso (no bloqueo) si el RFC de la cuenta está en una lista del artículo 69; null si no. */
+    static String mensajeAvisoCuenta(String rfc, List<CoincidenciaListaNegra> coincidencias) {
+        for (CoincidenciaListaNegra c : avisosCuenta(rfc, coincidencias)) {
+            return "Aviso: el RFC de la cuenta (" + rfc + ") está en la lista " + c.getLista() + " del SAT como "
+                    + c.getSituacion() + ". Se timbra de todas formas; revíselo en Listas negras > Comparación.";
+        }
+        return null;
+    }
+
+    private String rfcEmisorListaNegra() {
+        return cfdisId != null && cfdisId.getRfcEmisor() != null && !cfdisId.getRfcEmisor().trim().isEmpty()
+                ? cfdisId.getRfcEmisor()
+                : usuariosFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario()).getRfc();
+    }
+
+    /** Si no se pudo revisar un RFC, no se bloquea; solo se registra en el log. */
+    private List<CoincidenciaListaNegra> coincidenciasSinFallar(String rfc, String quien) {
+        if (rfc == null || rfc.trim().isEmpty()) {
+            return new ArrayList<>();
+        }
+        try {
+            return listaNegraService.coincidencias(rfc);
+        } catch (Exception ex) {
+            Logger.getLogger(FacturarController.class.getName()).log(Level.WARNING, "CTR-12: no se pudo revisar el RFC " + quien + " en listas negras", ex);
+            return new ArrayList<>();
+        }
+    }
+
+    /**
+     * CTR-12.2: la cuenta que factura y el receptor cuyo estado ya no es vigente pero tienen
+     * episodios abiertos; se muestran al timbrar con la leyenda de que todavía no tienen
+     * resolución y el usuario decide. No bloquean.
+     */
+    static List<CoincidenciaListaNegra> sinResolucion(String rfcEmisor, List<CoincidenciaListaNegra> emisor,
+            String nombreReceptor, List<CoincidenciaListaNegra> receptor) {
+        List<CoincidenciaListaNegra> sin = new ArrayList<>();
+        for (CoincidenciaListaNegra c : CoincidenciaListaNegra.sinResolucion(emisor)) {
+            sin.add(c.conPersona(null, "Cuenta que factura", rfcEmisor));
+        }
+        for (CoincidenciaListaNegra c : CoincidenciaListaNegra.sinResolucion(receptor)) {
+            sin.add(c.conPersona(null, "Receptor", nombreReceptor));
+        }
+        return sin;
+    }
+
+    /**
+     * Mensaje de bloqueo al timbrar a mano si alguna coincidencia del RFC emisor es Presunto o
+     * Definitivo. Las listas del artículo 69 no bloquean a mano: se avisan con {@link #avisosCuenta}.
+     */
+    static String mensajeBloqueo(String rfc, List<CoincidenciaListaNegra> coincidencias) {
+        return mensajeBloqueo(rfc, coincidencias, false);
+    }
+
+    /** Igual que la otra; en un proceso automático ({@code automatico}) también bloquea el artículo 69. */
+    static String mensajeBloqueo(String rfc, List<CoincidenciaListaNegra> coincidencias, boolean automatico) {
+        for (CoincidenciaListaNegra c : coincidencias) {
+            if (c.isVigente() && (automatico || c.isBloqueaCuentaEnManual())) {
+                return "No se puede facturar: el RFC de la cuenta (" + rfc + ") está en la lista " + c.getLista()
+                        + " del SAT como " + c.getSituacion() + ". Revíselo en Listas negras > Comparación.";
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Coincidencias vigentes del RFC de la cuenta que a mano no bloquean (artículo 69): se avisan
+     * y se pide confirmar, marcadas como «Cuenta que timbra».
+     */
+    static List<CoincidenciaListaNegra> avisosCuenta(String rfc, List<CoincidenciaListaNegra> coincidencias) {
+        List<CoincidenciaListaNegra> avisos = new ArrayList<>();
+        for (CoincidenciaListaNegra c : coincidencias) {
+            if (c.isVigente() && !c.isBloqueaCuentaEnManual()) {
+                avisos.add(c.conPersona(null, "Cuenta que timbra", rfc));
+            }
+        }
+        return avisos;
+    }
+
+    /** Coincidencias del RFC receptor que están vigentes (Presunto o Definitivo). */
+    static List<CoincidenciaListaNegra> vigentes(List<CoincidenciaListaNegra> coincidencias) {
+        List<CoincidenciaListaNegra> v = new ArrayList<>();
+        for (CoincidenciaListaNegra c : coincidencias) {
+            if (c.isVigente()) {
+                v.add(c);
+            }
+        }
+        return v;
+    }
+
+    /** Al elegir el receptor: si su RFC está en alguna lista, muestra el aviso (no bloquea). */
+    private void avisarListaNegraReceptor() {
+        alertaListaNegra = new ArrayList<>();
+        if (personas == null || personas.getRfc() == null || personas.getRfc().trim().isEmpty()) {
+            return;
+        }
+        try {
+            alertaListaNegra = listaNegraService.coincidencias(personas.getRfc());
+        } catch (Exception ex) {
+            Logger.getLogger(FacturarController.class.getName()).log(Level.WARNING, "CTR-12: no se pudo revisar el RFC receptor en listas negras", ex);
+            JsfUtil.addWarningMessage("No se pudo revisar si el RFC del receptor está en listas negras. Revíselo en Listas negras > Comparación.");
+            return;
+        }
+        if (!alertaListaNegra.isEmpty()) {
+            PrimeFaces.current().ajax().update("AlertaListaNegraForm");
+            PrimeFaces.current().executeScript("PF('AlertaListaNegraDialog').show()");
+        }
+    }
+
+    /**
+     * Botón Facturar: primero revisa el RFC de la cuenta (bloquea) y el del receptor (pide
+     * confirmar si está como Presunto o Definitivo). También pide confirmar si alguno de los dos ya
+     * no está vigente pero tiene episodios abiertos sin resolución (CTR-12.2). Si todo está bien, la página dispara el
+     * timbrado (callback "continuar").
+     */
+    public void revisarAntesDeTimbrar() {
+        String rfcEmisor = rfcEmisorListaNegra();
+        List<CoincidenciaListaNegra> emisor = coincidenciasSinFallar(rfcEmisor, "emisor");
+        String bloqueo = mensajeBloqueo(rfcEmisor, emisor);
+        if (bloqueo != null) {
+            JsfUtil.addErrorMessage(bloqueo);
+            return;
+        }
+        List<CoincidenciaListaNegra> receptor = personas == null ? new ArrayList<>() : coincidenciasSinFallar(personas.getRfc(), "receptor");
+        List<CoincidenciaListaNegra> vigentesReceptor = new ArrayList<>(avisosCuenta(rfcEmisor, emisor));
+        vigentesReceptor.addAll(vigentes(receptor));
+        sinResolucionListaNegra = sinResolucion(rfcEmisor, emisor, personas == null ? null : personas.getNombre(), receptor);
+        if (vigentesReceptor.isEmpty() && sinResolucionListaNegra.isEmpty()) {
+            PrimeFaces.current().ajax().addCallbackParam("continuar", true);
+            return;
+        }
+        alertaListaNegra = vigentesReceptor;
+        PrimeFaces.current().ajax().update("ConfirmarTimbradoListaNegraForm");
+        PrimeFaces.current().executeScript("PF('ConfirmarTimbradoListaNegraDialog').show()");
+    }
+
+    public List<CoincidenciaListaNegra> getAlertaListaNegra() {
+        return alertaListaNegra;
+    }
+
+    public List<CoincidenciaListaNegra> getSinResolucionListaNegra() {
+        return sinResolucionListaNegra;
+    }
+
     private boolean validarCertificadoParaTimbrado() {
         RnGcCertificadosTbl cert = cfdisId.getCertificados_Id();
         if (cert == null || !"CSD".equals(cert.getTipo())) {
@@ -2543,6 +2780,7 @@ public class FacturarController implements Serializable {
         System.out.println("nombre: " + nombre + " | cadOriginal: " + cadOriginal);
         leerCfdi(new File(nombre));
         boolean valorTimbra = false;
+        pdfPendiente = false;
         try {
             FileInputStream fis = new FileInputStream(new java.io.File(nombre));
             ByteArrayOutputStream baos = new ByteArrayOutputStream();
@@ -2555,13 +2793,19 @@ public class FacturarController implements Serializable {
             bytes = baos.toByteArray();
             baos.close();
             String xml = new String(bytes, "UTF-8");
+            // A1: si el XML no cumple los XSD del SAT, no se manda al PAC ni se gasta un timbre.
+            List<String> erroresXsd = ValidadorXsd.revisar(xml);
+            if (!erroresXsd.isEmpty()) {
+                JsfUtil.addErrorMessage(ValidadorXsd.resumen(erroresXsd, 1000));
+                cfdisId.setRespuestaTimbrado(ValidadorXsd.resumen(erroresXsd, 250));
+                return false;
+            }
             //Sefactura sf = new Sefactura("http://pruebas.sefactura.com.mx:3014", "VICA840114RZ41", "VICA840114RZ41"); //Desarrollo
             //Sefactura sf = new Sefactura("http://www.jonima.com.mx:3014", "VICA840114RZ41", "VICA840114RZ41"); //Desarrollo Emmanuel
-            Sefactura sf = new Sefactura("https://www.sefactura.com.mx", "AFC060520V16", "AFC060520V16"); //Produccion
+            Sefactura sf = mx.com.rocketnegocios.util.ConfigPac.cliente(); // antes: https://www.sefactura.com.mx //Produccion (ver ConfigPac)
             System.out.println("resultadoEmma: " + sf.toString());
             RespuestaTimbrado rt = sf.timbrado(xml);
             System.out.println("xmlTimbrado: " + rt.getXml());
-            System.out.println("resultadoEmma2: " + rt.getResultado() + " || " + rt.getResultado().length());
             System.out.println("resultado: " + rt.getResultado());
             if (rt.getResultado() != null && rt.getResultado().length() > 0) {
                 System.out.println("Error al generar timbrado: " + rt.getResultado());
@@ -2608,14 +2852,21 @@ public class FacturarController implements Serializable {
                 cfdisId.setEstatus("Timbrado");
                 cfdisId.setRespuestaTimbrado("Timbrado de forma correcta");
                 System.out.println(noCertSAT + " | " + fechaTimbrado + " | " + Uuid + " | " + selloCFDI + " | " + selloSAT + " | " + rfcProvCertif);
-                if (cfdisId.getTipoComprobante().equals("E") || cfdisId.getTipoComprobante().equals("I")) {
-                    crearPDF(selloSAT, noCertSAT, fechaTimbrado, Uuid, selloCFDI, codQR, cadOriginal, rfcProvCertif);
-                } else {
-                    crearPDFPago(selloSAT, noCertSAT, fechaTimbrado, Uuid, selloCFDI, codQR, cadOriginal, rfcProvCertif);
+                // R1: el PAC ya timbró; si falla el PDF, el CFDI se guarda igual y se avisa.
+                valorTimbra = true;
+                try {
+                    if (cfdisId.getTipoComprobante().equals("E") || cfdisId.getTipoComprobante().equals("I")) {
+                        crearPDF(selloSAT, noCertSAT, fechaTimbrado, Uuid, selloCFDI, codQR, cadOriginal, rfcProvCertif);
+                    } else {
+                        crearPDFPago(selloSAT, noCertSAT, fechaTimbrado, Uuid, selloCFDI, codQR, cadOriginal, rfcProvCertif);
+                    }
+                } catch (Exception ePdf) {
+                    pdfPendiente = true;
+                    Logger.getLogger(FacturarController.class.getName()).log(Level.SEVERE,
+                            "CFDI timbrado con UUID " + Uuid + ", pero no se pudo generar el PDF", ePdf);
                 }
                 System.out.println("ProbandoT6");
                 //crearArchivo(xmltimbrado);
-                valorTimbra = true;
                 System.out.println("Ya termine ");
             }
         } catch (Exception e) {
@@ -3599,6 +3850,7 @@ public class FacturarController implements Serializable {
         JsfUtil.addSuccessMessage("El emisor es: " + listaUsuarios.get(0).getRfc());
         personas2 = null;
         personas3 = null;
+        avisarListaNegraReceptor();
     }
 
     //// METODO AGREGADO POR EMMANUEL CM
@@ -3617,14 +3869,14 @@ public class FacturarController implements Serializable {
                 JsfUtil.addSuccessMessage("Cliente encontrado");
             } else {
                 System.out.println("PERSONA ENCONTRADA" + personas.getNombre());
-                JsfUtil.addSuccessMessage("El cliente encontrado");
+                // JsfUtil.addSuccessMessage("El cliente encontrado");
                 personasFacade.edit(personas);
 
                 cfdisId.setRfcEmisor(listaUsuarios.get(0).getRfc());
                 cfdisId.setNombreEmisor(listaUsuarios.get(0).getNombreCompleto());
                 cfdisId.setPersonaId(personas);
-                System.out.println("El emisor es: " + listaUsuarios.get(0).getRfc());
-                JsfUtil.addSuccessMessage("El emisor es: " + listaUsuarios.get(0).getRfc());
+                // System.out.println("El emisor es: " + listaUsuarios.get(0).getRfc());
+                //// JsfUtil.addSuccessMessage("El emisor es: " + listaUsuarios.get(0).getRfc());
             }
             //}
         } else {
@@ -3634,6 +3886,7 @@ public class FacturarController implements Serializable {
 
         personas2 = null;
         personas3 = null;
+        avisarListaNegraReceptor();
     }
 
     //// FINAL DEL METODO AGREGADO POR EMMANUEL CM
@@ -3667,6 +3920,7 @@ public class FacturarController implements Serializable {
         }
         prodSer.setObjetoImpId(producServicio.getObjetoImpId());
         prodSer.setPeligroso(producServicio.getPeligroso());
+        prodSer.setEsFlete(producServicio.isEsFlete());
         prodSer.setPeso(producServicio.getPeso());
         prodSer.setTipofactor(producServicio.getTipofactor());
         prodSer.setTipoImpuesto(producServicio.getTipoImpuesto());
@@ -3696,6 +3950,8 @@ public class FacturarController implements Serializable {
     }
 
     public void setearLineas() {
+        // Si antes se eligió un flete en este concepto, su retención sugerida no debe quedarse.
+        mx.com.rocketnegocios.util.RetencionFlete.quitarSugeridas(lineas);
         lineas.setClaveProdServ(producServicio.getClaveProductServ());
         lineas.setNoIdentificacion(producServicio.getNoIdentificacion());
         lineas.setClaveUnidad(producServicio.getClaveUnidad());
@@ -3737,6 +3993,33 @@ public class FacturarController implements Serializable {
             System.out.println(lineas.getTipoImpuesto4() + " | " + lineas.getImpuesto4()
                     + " | " + lineas.getTipoFactor4() + " | " + lineas.getTipoTasa4());
         }
+        sugerirRetencionFlete();
+    }
+
+    /**
+     * Flete facturado a una persona moral: sugiere la retención del 4% de IVA (y 1.25% de ISR si el
+     * emisor es RESICO persona física) en los impuestos adicionales libres. Solo es sugerencia: el
+     * usuario la puede quitar o poner en 0.
+     */
+    private void sugerirRetencionFlete() {
+        if (producServicio == null || !producServicio.isEsFlete()) {
+            return;
+        }
+        List<mx.com.rocketnegocios.util.RetencionFlete.Sugerencia> sugerencias = mx.com.rocketnegocios.util.RetencionFlete.sugerir(true,
+                personas != null ? personas.getTipoPersonaSat() : null,
+                personas != null ? personas.getRfc() : null,
+                cfdisId != null ? cfdisId.getClaveRegimenFiscal() : null,
+                cfdisId != null ? cfdisId.getRfcEmisor() : null,
+                objetoImpDeLinea(lineas));
+        if (sugerencias.isEmpty()) {
+            return;
+        }
+        int sinLugar = mx.com.rocketnegocios.util.RetencionFlete.aplicar(lineas, sugerencias);
+        if (sinLugar > 0) {
+            JsfUtil.addWarningMessage("Flete: no hay impuestos adicionales libres para la retención sugerida; agrégala a mano si aplica.");
+        } else {
+            JsfUtil.addSuccessMessage("Flete: se sugirió la retención en «Impuestos Adicionales». La puedes quitar o poner en 0.");
+        }
     }
 
     public void buscarProdServ() {
@@ -3751,72 +4034,52 @@ public class FacturarController implements Serializable {
 
     }
 
-    public void enviarCorreo(RnGcArchivosTbl archivoId) {
-        //final String username = "conta-arc@rocketnegocios.com.mx";
-        //final String password = "ga1mJ7$4";
-        final String username = usuario.getEmail();
-        final String password = usuario.getPasswordEmail();
-        Properties props = new Properties();
-        props.put("mail.smtp.host", "smtp.ionos.mx");
-        props.put("mail.smtp.starttls.enable", "true");
-        props.put("mail.smtp.port", "587");
-        props.put("mail.smtp.auth", "true");
-        props.put("mail.smtp.ssl.trust", "*");
-        System.out.println("props: " + props);
-        //Session session = Session.getDefaultInstance(props, null);
-        Session session = Session.getInstance(props, new javax.mail.Authenticator() {
-            protected PasswordAuthentication getPasswordAuthentication() {
-                return new PasswordAuthentication(username, password);
-            }
-        });
-        MimeMessage message = new MimeMessage(session);
-        System.out.println("Persona E-mails: " + personas.getEmail() + " | " + personas.getEmail2());
+    /**
+     * R6: el PAC ya timbró, pero falló algo del guardado posterior (carta porte, complementos,
+     * pagos, folio, líneas). Vuelve a guardar el CFDI con su UUID y el archivo con su XML, sin
+     * tocar el folio, y avisa que no se vuelva a timbrar. Si tampoco se puede guardar, el XML
+     * timbrado queda en el log para recuperarlo.
+     */
+    private void guardarTimbradoTrasError(String uuid) {
         try {
-            if (personas.getEmail() != null && personas.getEmail().contains("@")) {
-                List<String> correos = new ArrayList<>();
-                correos.add(personas.getEmail());
-                if (personas.getEmail2() != null && personas.getEmail2().contains("@") && personas.getEmail2() != "-") {
-                    correos.add(personas.getEmail2());
-                }
-                InternetAddress[] destinatarios = new InternetAddress[correos.size()];
-                for (int i = 0; i < correos.size(); i++) {
-                    destinatarios[i] = new InternetAddress(correos.get(i));
-                }
-                System.out.println("Envia de " + username + " a " + destinatarios.toString());
-                session.getProperties().put("mail.smtp.strattls.enable", "true");
-                MimeBodyPart mimeBodyPart = new MimeBodyPart();
-                mimeBodyPart.setText("Factura timbrada correctamente: " + archivoId.getArchivoPdf());
-                //FileOutputStream fos = new FileOutputStream(new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/images/qr.png")));
-                FileOutputStream fos = new FileOutputStream(new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Archivos/archivoPdf.pdf")));
-                fos.write(archivoId.getArchivoPdf());
-                fos.close();
-                MimeBodyPart mimeArchivoPdf = new MimeBodyPart();
-                mimeArchivoPdf.attachFile(new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Archivos/archivoPdf.pdf")));
-                MimeBodyPart mimeArchivoXml = new MimeBodyPart();
-                mimeArchivoXml.attachFile(new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Archivos/xmlTimbrado.xml")));
+            cfdisId = cfdisFacade.refreshFromDB(cfdisId);
+            archivo.setCfdiId(cfdisId);
+            archivo = archivosFacade.refreshFromDB(archivo);
+            JsfUtil.addErrorMessage("La factura se timbró con UUID " + uuid
+                    + ", pero faltó guardar parte de sus datos. No la vuelva a timbrar; avise a soporte.");
+        } catch (Exception eGuardar) {
+            Logger.getLogger(FacturarController.class.getName()).log(Level.SEVERE,
+                    "CFDI timbrado con UUID " + uuid + " sin guardar. XML timbrado: " + cfdisId.getXmlTrama(), eGuardar);
+            JsfUtil.addErrorMessage("La factura se timbró con UUID " + uuid
+                    + ", pero no se pudo guardar. No la vuelva a timbrar; avise a soporte.");
+        }
+    }
 
-                MimeMultipart multipart = new MimeMultipart();
-                multipart.addBodyPart(mimeBodyPart);
-                multipart.addBodyPart(mimeArchivoPdf);
-                multipart.addBodyPart(mimeArchivoXml);
-                message.setFrom(new InternetAddress(username, cfdisId.getNombreEmisor()));
-                message.setSubject(cfdisId.getNombreEmisor());
-                message.addRecipients(Message.RecipientType.TO, destinatarios);
-                message.setContent(multipart);
-                //Enviar Mensaje
-                Transport transport = session.getTransport("smtp");
-                transport.connect(username, password);
-                transport.sendMessage(message, message.getAllRecipients());
-                transport.close();
-                System.out.println("Archivos enviados al correo " + personas.getEmail());
-                FacesContext.getCurrentInstance().addMessage(null, new FacesMessage("Archivos enviados al correo " + personas.getEmail()));
-            } else {
-                FacesContext.getCurrentInstance().addMessage(null, new FacesMessage("El correo " + personas.getEmail() + " no es válido"));
+    /**
+     * R4: manda el PDF y el XML timbrados al receptor con el servicio único de correo
+     * ({@code mail/RNGC}), que respeta {@code rn.gc.correo.redirigir}. Ya no usa la cuenta ni
+     * la contraseña del usuario ni archivos fijos de la carpeta web.
+     */
+    public void enviarCorreo(RnGcArchivosTbl archivoId) {
+        if (personas.getEmail() != null && personas.getEmail().contains("@")) {
+            List<String> correos = new ArrayList<>();
+            correos.add(personas.getEmail());
+            if (personas.getEmail2() != null && personas.getEmail2().contains("@") && !"-".equals(personas.getEmail2())) {
+                correos.add(personas.getEmail2());
             }
-        } catch (MessagingException | UnsupportedEncodingException ex) {
-            FacesContext.getCurrentInstance().addMessage(null, new FacesMessage("Error al enviar correo"));
-        } catch (IOException ex) {
-            FacesContext.getCurrentInstance().addMessage(null, new FacesMessage("Error al enviar mensaje"));
+            String texto = "Factura timbrada correctamente.\n\n" + ServicioCorreo.leyendaCfdi(cfdisId.getNombreEmisor());
+            List<ServicioCorreo.Adjunto> adjuntos = new ArrayList<>();
+            adjuntos.add(new ServicioCorreo.Adjunto("archivoPdf.pdf", "application/pdf", archivoId.getArchivoPdf()));
+            adjuntos.add(new ServicioCorreo.Adjunto("xmlTimbrado.xml", "text/xml", archivoId.getArchivoXml()));
+            try {
+                servicioCorreo.enviarConAdjuntos(correos, cfdisId.getNombreEmisor(), cfdisId.getNombreEmisor(), texto, adjuntos);
+                FacesContext.getCurrentInstance().addMessage(null, new FacesMessage("Archivos enviados al correo " + personas.getEmail()));
+            } catch (MessagingException | RuntimeException ex) {
+                Logger.getLogger(FacturarController.class.getName()).log(Level.WARNING, "No se pudo enviar el correo de la factura", ex);
+                FacesContext.getCurrentInstance().addMessage(null, new FacesMessage("Error al enviar correo"));
+            }
+        } else {
+            FacesContext.getCurrentInstance().addMessage(null, new FacesMessage("El correo " + personas.getEmail() + " no es válido"));
         }
     }
 
@@ -4109,7 +4372,7 @@ public class FacturarController implements Serializable {
             tipoCfdi.setValue(cfdisId.getTipoComprobante());
             rootElement.setAttributeNode(tipoCfdi);
             Attr lugarExp = doc.createAttribute("LugarExpedicion");
-            lugarExp.setValue(String.valueOf(cfdisId.getLugarExpedicion()));
+            lugarExp.setValue(mx.com.rocketnegocios.util.CodigoPostal.formatear(cfdisId.getLugarExpedicion()));
             rootElement.setAttributeNode(lugarExp);
 
             Attr cfdi = doc.createAttribute("xmlns:cfdi");
@@ -4859,7 +5122,7 @@ public class FacturarController implements Serializable {
             metodoPago.setValue(cfdisId.getMetodoPago());
             rootElement.setAttributeNode(metodoPago);
             Attr lugarExp = doc.createAttribute("LugarExpedicion");
-            lugarExp.setValue(String.valueOf(cfdisId.getLugarExpedicion()));
+            lugarExp.setValue(mx.com.rocketnegocios.util.CodigoPostal.formatear(cfdisId.getLugarExpedicion()));
             rootElement.setAttributeNode(lugarExp);
 
             Attr cfdi = doc.createAttribute("xmlns:cfdi");
@@ -5696,11 +5959,10 @@ public class FacturarController implements Serializable {
                         Attr peso = doc.createAttribute("PesoEnKg");
                         peso.setValue(new DecimalFormat("0.000").format((endDetalle.getCantidad() * endDetalle.getProductoId().getPeso())));
                         mercancia.setAttributeNode(peso);
-                        Attr materialP = doc.createAttribute("MaterialPeligroso");
-                        if (endDetalle.getProductoId().getPeligroso() != null && endDetalle.getProductoId().getPeligroso().equals("0")) {
-                            materialP.setValue("No");
-                        } else {
-                            materialP.setValue("Si");
+                        String valorPeligroso = MercanciaCartaPorte.materialPeligroso(endDetalle.getProductoId().getPeligroso());
+                        if (valorPeligroso != null) {
+                            Attr materialP = doc.createAttribute("MaterialPeligroso");
+                            materialP.setValue(valorPeligroso);
                             mercancia.setAttributeNode(materialP);
                         }
                         if (destinos.size() > 1) {
@@ -5939,7 +6201,7 @@ public class FacturarController implements Serializable {
             comprobante.setValue("T");
             rootElement.setAttributeNode(comprobante);
             Attr lugar = doc.createAttribute("LugarExpedicion");
-            lugar.setValue(String.valueOf(cfdisId.getLugarExpedicion()));
+            lugar.setValue(mx.com.rocketnegocios.util.CodigoPostal.formatear(cfdisId.getLugarExpedicion()));
             rootElement.setAttributeNode(lugar);
             Attr xmlcfdi = doc.createAttribute("xmlns:cfdi");
             xmlcfdi.setValue("http://www.sat.gob.mx/cfd/4");
@@ -5992,7 +6254,7 @@ public class FacturarController implements Serializable {
             regimenReceptor.setValue(cfdisId.getClaveRegimenFiscal());
             receptor.setAttributeNode(regimenReceptor);
             Attr domicilioReceptor = doc.createAttribute("DomicilioFiscalReceptor");
-            domicilioReceptor.setValue(String.valueOf(cfdisId.getLugarExpedicion()));
+            domicilioReceptor.setValue(mx.com.rocketnegocios.util.CodigoPostal.formatear(cfdisId.getLugarExpedicion()));
             receptor.setAttributeNode(domicilioReceptor);
 
             Element conceptos = doc.createElement("cfdi:Conceptos");
@@ -6187,11 +6449,10 @@ public class FacturarController implements Serializable {
                 Attr peso = doc.createAttribute("PesoEnKg");
                 peso.setValue(new DecimalFormat("0.000").format((endDetalle.getCantidad() * endDetalle.getProductoId().getPeso())));
                 mercancia.setAttributeNode(peso);
-                Attr materialP = doc.createAttribute("MaterialPeligroso");
-                if (endDetalle.getProductoId().getPeligroso() != null && endDetalle.getProductoId().getPeligroso().equals("0")) {
-                    materialP.setValue("No");
-                } else {
-                    materialP.setValue("Si");
+                String valorPeligroso = MercanciaCartaPorte.materialPeligroso(endDetalle.getProductoId().getPeligroso());
+                if (valorPeligroso != null) {
+                    Attr materialP = doc.createAttribute("MaterialPeligroso");
+                    materialP.setValue(valorPeligroso);
                     mercancia.setAttributeNode(materialP);
                 }
                 if (destinos.size() > 1) {
@@ -6356,6 +6617,11 @@ public class FacturarController implements Serializable {
     public boolean timbraPorte(String nombre, String cadenaOriginal, RnGcDireccionesUsuariosTbl direccRemitente) {
         System.out.println("nombre: " + nombre + " | cadenaOriginal: " + cadenaOriginal);
         boolean valorTimbra = false;
+        String bloqueoLn = bloqueoListaNegra();
+        if (bloqueoLn != null) {
+            JsfUtil.addErrorMessage(bloqueoLn);
+            return false;
+        }
         try {
             FileInputStream fis = new FileInputStream(new java.io.File(nombre));
             ByteArrayOutputStream baos = new ByteArrayOutputStream();
@@ -6372,7 +6638,7 @@ public class FacturarController implements Serializable {
             baos.close();
             String xml = new String(bytes, "UTF-8");
             //Sefactura sf = new Sefactura("http://pruebas.sefactura.com.mx:3014", "VICA840114RZ41", "VICA840114RZ41"); //Pruebas
-            Sefactura sf = new Sefactura("https://www.sefactura.com.mx", "AFC060520V16", "AFC060520V16"); //Produccion
+            Sefactura sf = mx.com.rocketnegocios.util.ConfigPac.cliente(); // antes: https://www.sefactura.com.mx //Produccion (ver ConfigPac)
             RespuestaTimbrado rt = sf.timbrado(xml);
             System.out.println("xmltimbrado: " + rt.getXml());
             System.out.println("resultado: " + rt.getResultado());
@@ -6463,7 +6729,7 @@ public class FacturarController implements Serializable {
         parametros.put("Folio_Fiscal", cfdisId.getFolio());
         parametros.put("NoSerie_CSD", cfdisId.getSerie());
         parametros.put("CodigoPostal", cfdisId.getLugarExpedicion());
-        parametros.put("FechaHora_Emision", new SimpleDateFormat("YYYY-MM-dd'T'hh:mm:ss").format(cfdisId.getFechaExpedicion()));
+        parametros.put("FechaHora_Emision", new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss").format(cfdisId.getFechaExpedicion()));
         parametros.put("tipoDocumento", "(T) Traslado");
 
         if (cfdisId.getTipoComprobante() != null) {
@@ -6696,6 +6962,22 @@ public class FacturarController implements Serializable {
     // CTR-08.3: el Traslado de IVA del comprobante solo suma lo que declaran los conceptos.
     private boolean declaraIvaEnConcepto(RnGcCfdisLineasTbl linea) {
         return declaraImpuestoEnConcepto(objetoImpDeLinea(linea), "Traslado", "002");
+    }
+
+    /**
+     * E4: los campos de impuesto del concepto (tipo, impuesto, factor, tasa e importe) solo son
+     * obligatorios si el ObjetoImp del producto declara impuestos en el XML, con la misma regla que
+     * {@link #declaraImpuestoEnConcepto}: 02 declara todo y 06, 07 y 08 una parte. Con 01, 03, 04 y 05
+     * el concepto no lleva nodo Impuestos y los campos se deshabilitan. Sin ObjetoImp vale 02.
+     */
+    public boolean declaraImpuestos(RnGcProductserviciosTbl producto) {
+        return objetoDeclaraImpuestos(producto == null || producto.getObjetoImpId() == null
+                ? null : producto.getObjetoImpId().getClave());
+    }
+
+    static boolean objetoDeclaraImpuestos(String claveObjetoImp) {
+        String c = claveObjetoImp == null ? "02" : claveObjetoImp.trim();
+        return "02".equals(c) || "06".equals(c) || "07".equals(c) || "08".equals(c);
     }
 
     private String objetoImpDeLinea(RnGcCfdisLineasTbl linea) {

@@ -1,0 +1,136 @@
+package mx.com.rocketnegocios.util;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.ArrayList;
+import java.util.List;
+import mx.com.rocketnegocios.entities.RnGcNomSolicitudesLineasTbl;
+
+/**
+ * Subsidio para el empleo como lo pide el SAT.
+ *
+ * <p>Desde el Decreto del 1/05/2024 (reformado el 31/12/2025) el subsidio se aplica contra el ISR del
+ * trabajador y no se entrega en efectivo. En el CFDI va el OtroPago 002 con Importe 0, el subsidio
+ * causado en SubsidioAlEmpleo/SubsidioCausado, y la deducción 002 (ISR) ya con el subsidio restado.
+ * La plantilla del cliente trae el ISR sin restar y el subsidio como un pago, así que el neto no cambia
+ * mientras el subsidio no pase del ISR. Si pasa, la deducción se quita (NOM96: no puede ir en 0) y lo
+ * que sobra no se paga.</p>
+ *
+ * <p>Las líneas guardadas no se modifican: la deducción de ISR ajustada es una copia.</p>
+ */
+public final class SubsidioEmpleoNomina {
+
+    /** c_TipoOtroPago 002: subsidio para el empleo. */
+    public static final String OTRO_PAGO_SUBSIDIO = "002";
+    /** c_TipoDeduccion 002: ISR. */
+    public static final String DEDUCCION_ISR = "002";
+
+    private SubsidioEmpleoNomina() {
+    }
+
+    /** Si la línea es el OtroPago 002 (subsidio para el empleo). */
+    public static boolean esSubsidio(RnGcNomSolicitudesLineasTbl otroPago) {
+        return otroPago != null && otroPago.getTipoOtroPagoId() != null
+                && OTRO_PAGO_SUBSIDIO.equals(otroPago.getTipoOtroPagoId().getCveTipoOtroPago());
+    }
+
+    private static boolean esIsr(RnGcNomSolicitudesLineasTbl deduccion) {
+        return deduccion != null && deduccion.getDeduccionId() != null
+                && DEDUCCION_ISR.equals(deduccion.getDeduccionId().getCveTipoDeduccion());
+    }
+
+    private static BigDecimal importe(RnGcNomSolicitudesLineasTbl linea) {
+        return linea.getTotalGravado() == null ? BigDecimal.ZERO : linea.getTotalGravado();
+    }
+
+    private static BigDecimal dos(BigDecimal valor) {
+        return valor.setScale(2, RoundingMode.HALF_UP);
+    }
+
+    /** Subsidio causado: lo que la plantilla trae en los OtroPago 002. */
+    public static BigDecimal subsidioCausado(List<RnGcNomSolicitudesLineasTbl> otrosPagos) {
+        BigDecimal total = BigDecimal.ZERO;
+        if (otrosPagos != null) {
+            for (RnGcNomSolicitudesLineasTbl o : otrosPagos) {
+                if (esSubsidio(o)) {
+                    total = total.add(importe(o));
+                }
+            }
+        }
+        return dos(total);
+    }
+
+    /** Importe que va en el XML: 0 para el subsidio y el de la plantilla para los demás. */
+    public static BigDecimal importeOtroPago(RnGcNomSolicitudesLineasTbl otroPago) {
+        return esSubsidio(otroPago) ? dos(BigDecimal.ZERO) : dos(importe(otroPago));
+    }
+
+    /** TotalOtrosPagos (NOM40): la suma de los Importe que van en el XML. */
+    public static BigDecimal totalOtrosPagos(List<RnGcNomSolicitudesLineasTbl> otrosPagos) {
+        BigDecimal total = BigDecimal.ZERO;
+        if (otrosPagos != null) {
+            for (RnGcNomSolicitudesLineasTbl o : otrosPagos) {
+                total = total.add(importeOtroPago(o));
+            }
+        }
+        return dos(total);
+    }
+
+    /**
+     * Deducciones con el subsidio aplicado contra el ISR, en orden. Las de ISR que quedan en 0 se quitan;
+     * las demás se regresan tal cual.
+     */
+    public static List<RnGcNomSolicitudesLineasTbl> deducciones(List<RnGcNomSolicitudesLineasTbl> deducciones,
+            BigDecimal subsidio) {
+        List<RnGcNomSolicitudesLineasTbl> resultado = new ArrayList<>();
+        if (deducciones == null) {
+            return resultado;
+        }
+        BigDecimal porAplicar = subsidio == null ? BigDecimal.ZERO : subsidio;
+        for (RnGcNomSolicitudesLineasTbl d : deducciones) {
+            if (!esIsr(d) || porAplicar.signum() <= 0) {
+                resultado.add(d);
+                continue;
+            }
+            BigDecimal isr = importe(d);
+            BigDecimal aplicado = isr.min(porAplicar);
+            porAplicar = porAplicar.subtract(aplicado);
+            BigDecimal restante = dos(isr.subtract(aplicado));
+            if (restante.signum() > 0) {
+                resultado.add(copia(d, restante));
+            }
+        }
+        return resultado;
+    }
+
+    /** TotalDeducciones: la suma de las deducciones que van en el XML. */
+    public static BigDecimal totalDeducciones(List<RnGcNomSolicitudesLineasTbl> deducciones) {
+        BigDecimal total = BigDecimal.ZERO;
+        if (deducciones != null) {
+            for (RnGcNomSolicitudesLineasTbl d : deducciones) {
+                total = total.add(importe(d));
+            }
+        }
+        return dos(total);
+    }
+
+    private static RnGcNomSolicitudesLineasTbl copia(RnGcNomSolicitudesLineasTbl d, BigDecimal importe) {
+        RnGcNomSolicitudesLineasTbl c = new RnGcNomSolicitudesLineasTbl(d.getId());
+        c.setTipoRegistro(d.getTipoRegistro());
+        c.setCreadoPor(d.getCreadoPor());
+        c.setFechaCreacion(d.getFechaCreacion());
+        c.setUltimaActualizacionPor(d.getUltimaActualizacionPor());
+        c.setUltimaFechaActualizacion(d.getUltimaFechaActualizacion());
+        c.setSolicitudTrabajadorId(d.getSolicitudTrabajadorId());
+        c.setTotalGravado(importe);
+        c.setTotalExento(d.getTotalExento());
+        c.setTipoClave(d.getTipoClave());
+        c.setTipoConcepto(d.getTipoConcepto());
+        c.setPercepcionId(d.getPercepcionId());
+        c.setDeduccionId(d.getDeduccionId());
+        c.setTipoIncapacidadId(d.getTipoIncapacidadId());
+        c.setTipoOtroPagoId(d.getTipoOtroPagoId());
+        c.setDiasIncapacidad(d.getDiasIncapacidad());
+        return c;
+    }
+}

@@ -40,6 +40,9 @@
                                            itemLabel="#{objetoItem.clave} - #{objetoItem.descripcion}"
                                            itemValue="#{objetoItem}"/>
                         </p:selectOneMenu>
+                        <p:outputLabel value="Es flete" for="esFlete" />
+                        <p:selectBooleanCheckbox id="esFlete" value="#{rnGcProductserviciosTblController.selected.esFlete}"
+                                                 title="Al facturarlo a una persona moral se sugiere la retención del 4% de IVA (y 1.25% de ISR si el emisor es RESICO)"/>
                         <p:outputLabel value="Tipo de Impuesto" for="tipoImpuesto" />
                         <p:selectOneMenu id="tipoImpuesto" style="width: 160px" value="#{rnGcProductserviciosTblController.selected.tipoImpuesto}" title="#{bundle.CreateRnGcProductserviciosTblTitle_tipoImpuesto}" required="true" requiredMessage="#{bundle.CreateRnGcProductserviciosTblRequiredMessage_tipoImpuesto}">
                             <f:selectItem itemLabel="#{bundle.SelectOneMessage}"/>

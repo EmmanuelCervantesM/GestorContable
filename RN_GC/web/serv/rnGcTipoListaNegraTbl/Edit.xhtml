@@ -13,11 +13,11 @@
                 <h:panelGroup id="display">
                     <p:panelGrid columns="4" rendered="#{rnGcTipoListaNegraTblController.selected != null}">
                         <p:outputLabel value="#{bundle.EditRnGcTipoListaNegraTblLabel_tipoLista}" for="tipoLista" />
-                        <p:inputText id="tipoLista" value="#{rnGcTipoListaNegraTblController.selected.tipoLista}" title="#{bundle.EditRnGcTipoListaNegraTblTitle_tipoLista}" />
+                        <p:inputText id="tipoLista" value="#{rnGcTipoListaNegraTblController.selected.tipoLista}" required="true" requiredMessage="El tipo de lista es obligatorio." title="#{bundle.EditRnGcTipoListaNegraTblTitle_tipoLista}" />
                         <p:outputLabel value="#{bundle.EditRnGcTipoListaNegraTblLabel_fechaPublicacion}" for="fechaPublicacion" />
-                        <p:calendar id="fechaPublicacion" pattern="MM/dd/yyyy" value="#{rnGcTipoListaNegraTblController.selected.fechaPublicacion}" title="#{bundle.EditRnGcTipoListaNegraTblTitle_fechaPublicacion}"  showOn="button"/>
+                        <p:calendar id="fechaPublicacion" pattern="dd/MM/yyyy" value="#{rnGcTipoListaNegraTblController.selected.fechaPublicacion}" required="true" requiredMessage="La fecha de publicación es obligatoria." title="#{bundle.EditRnGcTipoListaNegraTblTitle_fechaPublicacion}"  showOn="button"/>
                         <p:outputLabel value="#{bundle.EditRnGcTipoListaNegraTblLabel_folioPublicacion}" for="folioPublicacion" />
-                        <p:inputText id="folioPublicacion" value="#{rnGcTipoListaNegraTblController.selected.folioPublicacion}" title="#{bundle.EditRnGcTipoListaNegraTblTitle_folioPublicacion}" />
+                        <p:inputText id="folioPublicacion" value="#{rnGcTipoListaNegraTblController.selected.folioPublicacion}" required="true" requiredMessage="El folio de publicación es obligatorio." title="#{bundle.EditRnGcTipoListaNegraTblTitle_folioPublicacion}" />
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcTipoListaNegraTblController.update}" value="#{bundle.Save}" update="display,:RnGcTipoListaNegraTblListForm:datalist,:growl" oncomplete="handleSubmit(args, 'RnGcTipoListaNegraTblEditDialog');"/>
                     <p:commandButton value="#{bundle.Cancel}" onclick="RnGcTipoListaNegraTblEditDialog.hide()"/>

@@ -163,24 +163,6 @@ public class RnGcNomSolicitudesLineasTblFacade extends AbstractFacade<RnGcNomSol
         return listaLineas;
     }
 
-    public BigDecimal obtenerTotalPercepciones(Integer soliTrabajadorId) {
-        try {
-            BigDecimal total = em.createNamedQuery("RnGcNomSolicitudesLineasTbl.obtenerTotalPercepciones", BigDecimal.class)
-                    .setParameter("solicitudTrabajadorId", soliTrabajadorId)
-                    .getSingleResult();
-
-            // Si viene null, devuelvo 0.00
-            if (total == null) {
-                return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
-            }
-            // Devuelvo con 2 decimales
-            return total.setScale(2, RoundingMode.HALF_UP);
-
-        } catch (NoResultException ex) {
-            return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
-        }
-    }
-    
     public BigDecimal obtenerTotalDeducciones(Integer soliTrabajadorId) {
         try {
             BigDecimal total = em.createNamedQuery("RnGcNomSolicitudesLineasTbl.obtenerTotalDeducciones", BigDecimal.class)

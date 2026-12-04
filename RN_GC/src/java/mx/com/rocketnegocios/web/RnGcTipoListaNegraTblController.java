@@ -71,8 +71,38 @@ public class RnGcTipoListaNegraTblController implements Serializable {
         return selected;
     }
 
+    /** CTR-12 (D4): mensajes de los campos obligatorios que faltan; vacío si está completo. */
+    static List<String> faltantes(RnGcTipoListaNegraTbl t) {
+        List<String> f = new ArrayList<>();
+        if (t == null || t.getTipoLista() == null || t.getTipoLista().trim().isEmpty()) {
+            f.add(REQ_TIPO_LISTA);
+        }
+        if (t == null || t.getFechaPublicacion() == null) {
+            f.add(REQ_FECHA);
+        }
+        if (t == null || t.getFolioPublicacion() == null || t.getFolioPublicacion().trim().isEmpty()) {
+            f.add(REQ_FOLIO);
+        }
+        return f;
+    }
+
+    static final String REQ_TIPO_LISTA = "El tipo de lista es obligatorio.";
+    static final String REQ_FECHA = "La fecha de publicación es obligatoria.";
+    static final String REQ_FOLIO = "El folio de publicación es obligatorio.";
+
+    /** Valida en el servidor lo mismo que los required de Create/Edit; si falta algo no se guarda. */
+    private boolean completo() {
+        List<String> f = faltantes(selected);
+        if (f.isEmpty()) {
+            return true;
+        }
+        JsfUtil.addErrorMessages(f);
+        FacesContext.getCurrentInstance().validationFailed(); // el diálogo sigue abierto
+        return false;
+    }
+
     public void create() {
-        if (!soloAdministrador()) {
+        if (!soloAdministrador() || !completo()) {
             return;
         }
         persist(PersistAction.CREATE, ResourceBundle.getBundle("/Bundle").getString("RnGcTipoListaNegraTblCreated"));
@@ -82,7 +112,7 @@ public class RnGcTipoListaNegraTblController implements Serializable {
     }
 
     public void update() {
-        if (!soloAdministrador()) {
+        if (!soloAdministrador() || !completo()) {
             return;
         }
         persist(PersistAction.UPDATE, ResourceBundle.getBundle("/Bundle").getString("RnGcTipoListaNegraTblUpdated"));

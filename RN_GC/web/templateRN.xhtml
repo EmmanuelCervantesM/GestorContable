@@ -6,15 +6,31 @@
       xmlns:p="http://primefaces.org/ui"
       xmlns:f="http://xmlns.jcp.org/jsf/core">
 
+    <!-- CTR-12 (E3): vista en español de México para que los p:calendar salgan en español.
+         Se usa es_MX y no "es": con "es" los f:convertNumber de moneda pasarían a 1.234,50. -->
+    <f:view locale="es_MX">
     <h:head>
         <title><ui:insert name="title">Default Title</ui:insert></title>
         <h:outputStylesheet library="css" name="jsfcrudRN.css"/>
         <h:outputScript library="js" name="jsfcrud.js"/>
+        <!-- CTR-12 (E3): textos del calendario en español; calendar_es.js los registra como "es"
+             y el calendario de PrimeFaces 6.2 busca la clave exacta del locale de la vista. -->
+        <h:outputScript library="js" name="calendar_es.js"/>
+        <h:outputScript>
+            //<![CDATA[
+            if (window.PrimeFaces && PrimeFaces.locales && PrimeFaces.locales['es']) {
+                PrimeFaces.locales['es_MX'] = PrimeFaces.locales['es'];
+            }
+            //]]>
+        </h:outputScript>
     </h:head>
 
     <h:body>
 
         <p:growl id="growl" life="10000" showDetail="true"/>
+
+        <!-- CTR-12 (B1): alerta de listas negras al iniciar sesión (una vez por sesión). -->
+        <ui:include src="/serv/rnGcListaNegraTbl/AvisoInicioListaNegra.xhtml"/>
 
         <!-- Aviso global de Opinión/Constancia SAT generadas en segundo plano.
              Solo con sesion iniciada; el poll arranca si hay trabajos en curso o
@@ -189,5 +205,6 @@
 
         </p:layout>
     </h:body>
+    </f:view>
 
 </html>

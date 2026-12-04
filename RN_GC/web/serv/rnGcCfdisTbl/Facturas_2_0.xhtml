@@ -36,7 +36,12 @@
                         <p:commandButton value="Vista Previa Factura" ajax="false" icon="ui-icon-arrowthickstop-1-s" actionListener="#{facturarContoller.vistaPreviaPDF()}" >
                             <p:fileDownload value="#{facturarContoller.downLoadFile4}"/>
                         </p:commandButton>
-                        <p:commandButton value="Facturar" ajax="false" icon="fa fa-check" update="tabEmisorReceptor" disabled="#{facturarContoller.validarCliente()}"
+                        <!-- CTR-12: primero revisa listas negras (bloquea si el RFC de la cuenta es Presunto o Definitivo;
+                             pide confirmar si lo es el receptor) y, si puede seguir, dispara el botón oculto que timbra. -->
+                        <p:commandButton value="Facturar" icon="fa fa-check" disabled="#{facturarContoller.validarCliente()}" process="@this"
+                                         actionListener="#{facturarContoller.revisarAntesDeTimbrar()}" update=":growl"
+                                         oncomplete="if (args &amp;&amp; args.continuar) { document.getElementById('tabEmisorReceptor:facturarTimbrar').click(); }"/>
+                        <p:commandButton id="facturarTimbrar" value="Facturar" ajax="false" style="display:none" update="tabEmisorReceptor" disabled="#{facturarContoller.validarCliente()}"
                                          actionListener="#{facturarContoller.createFactura()}" onclick="PrimeFaces.monitorDownload(start, stop);">
                             <p:fileDownload value="#{facturarContoller.downLoadFile3}"/>
                         </p:commandButton>                        
@@ -405,14 +410,14 @@
                                 <f:selectItem itemLabel="Moral" itemValue="Moral"/>
                             </p:selectOneMenu>
                             <p:outputLabel value="País:" style="font-weight: 900" for="pais"/>
-                            <p:selectOneMenu id="pais" required="true" requiredMessage="El país del receptor es necesario" value="#{facturarContoller.personas.pais}" style="width: 160px">
+                            <p:selectOneMenu id="pais" value="#{facturarContoller.personas.pais}" style="width: 160px">
                                 <f:selectItems value="#{rnGcPaisesTblController.itemsAvailableSelectOne}"
                                                var="paisesItem"
                                                itemLabel="#{paisesItem.CPais} - #{paisesItem.descripcion}"
                                                itemValue="#{paisesItem.CPais}"/>
                             </p:selectOneMenu>
                             <p:outputLabel value="Estado:" style="font-weight: 900" for="estado"/>
-                            <p:selectOneMenu id="estado" filter="true" filterMatchMode="contains" value="#{facturarContoller.personas.estado}" required="true" requiredMessage="El estado para el receptor es necesario" style="width: 160px">
+                            <p:selectOneMenu id="estado" filter="true" filterMatchMode="contains" value="#{facturarContoller.personas.estado}" style="width: 160px">
                                 <f:selectItem itemLabel="#{bundle.SelectOneMessage}" itemValue=" "/>
                                 <f:selectItems value="#{rnGcEstadosTblController.itemsAvailableSelectOne}"
                                                var="estadoItem"
@@ -844,7 +849,7 @@
                             <p:ajax update="saldoInsoluto"/>
                             <p:ajax update="addButton"/>
                         </p:inputText>
-                        <p:outputLabel value="Saldo Insoluto:" style="font-weight: 900"/>
+                        <p:outputLabel value="Saldo Insoluto:" style="font-weight: 900" for="saldoInsoluto"/>
                         <p:selectOneMenu id="saldoInsoluto" style="width: 160px" value="#{facturarContoller.cfdiRelacionado.saldoInsoluto}" title="Probando" required="true" requiredMessage="El saldo insoluto es requerido." editable="false">
                             <f:selectItem itemLabel="#{facturarContoller.calcularSaldoInsoluto(facturarContoller.cfdiRelacionado.saldoPagar)}"
                                           itemValue="#{facturarContoller.calcularSaldoInsoluto(facturarContoller.cfdiRelacionado.saldoPagar)}"/>
@@ -862,14 +867,15 @@
                     <h:panelGroup id="display">
                         <p:scrollPanel mode="native" style="height: 375px">
                             <h:panelGrid columns="4">
-                                <p:selectOneMenu value="#{facturarContoller.producServicio2}" style="width: 145px" filter="true" filterMatchMode="contains" >
+                                <p:selectOneMenu id="buscarProducto" value="#{facturarContoller.producServicio2}" style="width: 145px" filter="true" filterMatchMode="contains" >
                                     <f:selectItem itemLabel="Buscar Producto/Servicio"/>
                                     <f:selectItems value="#{rnGcProductserviciosTblController.itemscreadoPor()}"
                                                    var="prodServItem"
                                                    itemLabel="#{prodServItem.descripcion}"
                                                    itemValue="#{prodServItem}"/>
                                 </p:selectOneMenu>
-                                <p:commandButton value="Buscar Producto/Servicio" actionListener="#{facturarContoller.buscarProdServ()}" update="CfdisLineasTblCreateForm"/>
+                                <!-- Solo se procesa el producto elegido: con @form, los obligatorios vacíos del concepto impedían buscarlo -->
+                                <p:commandButton value="Buscar Producto/Servicio" process="@this buscarProducto" actionListener="#{facturarContoller.buscarProdServ()}" update="CfdisLineasTblCreateForm :growl"/>
                                 <p:commandButton value="Guardar Edición" actionListener="#{facturarContoller.guardarProdEditado()}" update="CfdisLineasTblCreateForm"/>
                                 <p:commandButton value="Guardar Nuevo" actionListener="#{facturarContoller.guardarProdNuevo()}" update="CfdisLineasTblCreateForm"/>
                             </h:panelGrid>
@@ -883,7 +889,7 @@
                                     <p:ajax update="addButton"/>
                                 </p:inputText>
 
-                                <a target="_blank" href="http://pys.sat.gob.mx/PyS/catPyS.aspx">Clave de Producto/Servicio</a>
+                                <h:panelGroup><a target="_blank" href="http://pys.sat.gob.mx/PyS/catPyS.aspx">Clave de Producto/Servicio</a><span class="ui-outputlabel-rfi">*</span></h:panelGroup>
                                 <p:inputText id="claveProducto" style="width: 160px" value="#{facturarContoller.producServicio.claveProductServ}" title="#{bundle.CreateRnGcCfdisLineasTblTitle_claveProdServ}" required="true" requiredMessage="#{bundle.CreateRnGcCfdisLineasTblRequiredMessage_claveProdServ}"/>
 
                                 <p:outputLabel value="No. Identificacion" for="noIdentificacion" />
@@ -891,7 +897,7 @@
                                     <p:ajax update="addButton"/>
                                 </p:inputText>
 
-                                <a target="_blank" href="http://200.57.3.89/PyS/catUnidades.aspx">Clave de Unidad</a>
+                                <h:panelGroup><a target="_blank" href="http://200.57.3.89/PyS/catUnidades.aspx">Clave de Unidad</a><span class="ui-outputlabel-rfi">*</span></h:panelGroup>
                                 <p:inputText id="claveUnidad" style="width: 160px" value="#{facturarContoller.producServicio.claveUnidad}" required="true" requiredMessage="#{bundle.CreateRnGcCfdisLineasTblRequiredMessage_claveUnidad}"/>
 
                                 <p:outputLabel value="Unidad" for="unidad" />
@@ -912,7 +918,7 @@
                                 </p:inputText>
 
                                 <p:outputLabel value="Tipo de Impuesto" for="tipoImpuesto"/>
-                                <p:selectOneMenu id="tipoImpuesto" style="width: 145px" value="#{facturarContoller.producServicio.tipoImpuesto}" required="true" requiredMessage="El tipo de Impuesto es necesario">
+                                <p:selectOneMenu id="tipoImpuesto" style="width: 145px" value="#{facturarContoller.producServicio.tipoImpuesto}" required="#{facturarContoller.declaraImpuestos(facturarContoller.producServicio)}" disabled="#{not facturarContoller.declaraImpuestos(facturarContoller.producServicio)}" requiredMessage="El tipo de Impuesto es necesario">
                                     <f:selectItem itemLabel="#{bundle.SelectOneMessage}" itemValue="-"/>
                                     <f:selectItems value="#{rnGcTipoimpuestoTblController.itemsAvailableSelectOne}"
                                                    var="tipoImpuesto"
@@ -922,8 +928,8 @@
                                 </p:selectOneMenu>
 
                                 <p:outputLabel value="Impuesto" for="impuesto"/>
-                                <p:selectOneMenu id="impuesto" style="width: 145px" value="#{facturarContoller.producServicio.impuesto}">
-                                    <f:selectItem itemLabel="#{bundle.SelectOneMessage}" itemValue="-"/>
+                                <p:selectOneMenu id="impuesto" style="width: 145px" value="#{facturarContoller.producServicio.impuesto}" required="#{facturarContoller.declaraImpuestos(facturarContoller.producServicio)}" disabled="#{not facturarContoller.declaraImpuestos(facturarContoller.producServicio)}" requiredMessage="El impuesto es necesario">
+                                    <f:selectItem itemLabel="#{bundle.SelectOneMessage}" itemValue="-" noSelectionOption="true"/>
                                     <f:selectItems value="#{rnGcImpuestosTblController.itemsAvailableSelectOne}"
                                                    var="impuestoItem"
                                                    itemLabel="#{impuestoItem.CImpuesto} - #{impuestoItem.descripcion}"
@@ -932,7 +938,7 @@
                                 </p:selectOneMenu>
 
                                 <p:outputLabel value="Tipo Factor" for="tipoFactor" />
-                                <p:selectOneMenu id="tipoFactor" style="width: 145px" value="#{facturarContoller.producServicio.tipofactor}" title="#{bundle.CreateRnGcCfdisLineasTblTitle_tipoFactor}" required="true" requiredMessage="#{bundle.CreateRnGcCfdisLineasTblRequiredMessage_tipoFactor}">
+                                <p:selectOneMenu id="tipoFactor" style="width: 145px" value="#{facturarContoller.producServicio.tipofactor}" title="#{bundle.CreateRnGcCfdisLineasTblTitle_tipoFactor}" required="#{facturarContoller.declaraImpuestos(facturarContoller.producServicio)}" disabled="#{not facturarContoller.declaraImpuestos(facturarContoller.producServicio)}" requiredMessage="#{bundle.CreateRnGcCfdisLineasTblRequiredMessage_tipoFactor}">
                                     <f:selectItem itemLabel="#{bundle.SelectOneMessage}" itemValue="-"/>
                                     <f:selectItem itemLabel="Tasa" itemValue="Tasa"/>
                                     <f:selectItem itemLabel="Cuota" itemValue="Cuota"/>
@@ -941,7 +947,7 @@
                                 </p:selectOneMenu>
 
                                 <p:outputLabel value="Tasa o Cuota" for="tipoTasa" />
-                                <p:selectOneMenu id="tipoTasa" style="width: 160px" value="#{facturarContoller.producServicio.tipoTasa}" title="Probando" required="true" requiredMessage="La tasa o cuota es necesaria." editable="true">
+                                <p:selectOneMenu id="tipoTasa" style="width: 160px" value="#{facturarContoller.producServicio.tipoTasa}" title="Probando" required="#{facturarContoller.declaraImpuestos(facturarContoller.producServicio)}" disabled="#{not facturarContoller.declaraImpuestos(facturarContoller.producServicio)}" requiredMessage="La tasa o cuota es necesaria." editable="true">
                                     <f:selectItems value="#{rnGcTasacuotaTblController.listaTasasCuotas(facturarContoller.lineas.tipoImpuesto, facturarContoller.lineas.tipoFactor, facturarContoller.lineas.impuesto)}"
                                                    var="tasaCuotaItem"
                                                    itemLabel="#{String.valueof(tasaCuotaItem)}"
@@ -950,7 +956,7 @@
                                 </p:selectOneMenu>
 
                                 <p:outputLabel value="Importe Impuesto" for="importeImpuesto"/>
-                                <p:selectOneMenu id="importeImpuesto" style="width: 145px" value="#{facturarContoller.lineas.importeimpuesto}" required="true">
+                                <p:selectOneMenu id="importeImpuesto" style="width: 145px" value="#{facturarContoller.lineas.importeimpuesto}" required="#{facturarContoller.declaraImpuestos(facturarContoller.producServicio)}" disabled="#{not facturarContoller.declaraImpuestos(facturarContoller.producServicio)}">
                                     <f:selectItem itemLabel="#{facturarContoller.calcularImporteImpuesto(facturarContoller.lineas.tipoTasa, facturarContoller.lineas.cantidad, facturarContoller.lineas.valorUnit, facturarContoller.lineas.descuento)}"
                                                   itemValue="#{facturarContoller.calcularImporteImpuesto(facturarContoller.lineas.tipoTasa, facturarContoller.lineas.cantidad, facturarContoller.lineas.valorUnit, facturarContoller.lineas.descuento)}"/>
                                 </p:selectOneMenu>
@@ -982,6 +988,8 @@
                                 <p:inputText id="cuentaPredial" value="#{facturarContoller.lineas.noCuentaPredial}"  style="width: 160px"/>-->
                             </p:panelGrid>
 
+                            <h:outputText rendered="#{not facturarContoller.declaraImpuestos(facturarContoller.producServicio)}" style="color: #555; font-style: italic"
+                                          value="Con el Objeto de impuesto #{facturarContoller.producServicio.objetoImpId.clave} el concepto no lleva impuestos en el XML; no se llenan."/>
                             <p:panel header="Impuestos Adicionales" toggleable="true" collapsed="true">
                                 <p:panelGrid columns="4">
                                     <p:outputLabel value="Tipo de Impuesto" for="tipoImpuesto2"/>
@@ -1118,13 +1126,13 @@
                                     <p:ajax update="importeImpuesto4"/>
                                 </p:inputText>
 
-                                <a target="_blank" href="http://pys.sat.gob.mx/PyS/catPyS.aspx">Clave de Producto/Servicio</a>
+                                <h:panelGroup><a target="_blank" href="http://pys.sat.gob.mx/PyS/catPyS.aspx">Clave de Producto/Servicio</a><span class="ui-outputlabel-rfi">*</span></h:panelGroup>
                                 <p:inputText id="claveProducto" style="width: 160px" value="#{facturarContoller.selectedLinea.claveProdServ}" title="#{bundle.CreateRnGcCfdisLineasTblTitle_claveProdServ}" required="true" requiredMessage="#{bundle.CreateRnGcCfdisLineasTblRequiredMessage_claveProdServ}"/>
 
                                 <p:outputLabel value="No. Identificacion" for="noIdentificacion" />
                                 <p:inputText id="noIdentificacion" style="width: 160px" value="#{facturarContoller.selectedLinea.noIdentificacion}" />
 
-                                <a target="_blank" href="http://200.57.3.89/PyS/catUnidades.aspx">Clave de Unidad</a>
+                                <h:panelGroup><a target="_blank" href="http://200.57.3.89/PyS/catUnidades.aspx">Clave de Unidad</a><span class="ui-outputlabel-rfi">*</span></h:panelGroup>
                                 <p:inputText id="claveUnidad" style="width: 160px" value="#{facturarContoller.selectedLinea.claveUnidad}" required="true" requiredMessage="#{bundle.CreateRnGcCfdisLineasTblRequiredMessage_claveUnidad}"/>
 
                                 <p:outputLabel value="Unidad" for="unidad" />
@@ -1144,7 +1152,7 @@
                                 </p:inputText>
 
                                 <p:outputLabel value="Tipo de Impuesto" for="tipoImpuesto"/>
-                                <p:selectOneMenu id="tipoImpuesto" style="width: 145px" value="#{facturarContoller.selectedLinea.tipoImpuesto}" required="true" requiredMessage="El tipo de Impuesto es necesario">
+                                <p:selectOneMenu id="tipoImpuesto" style="width: 145px" value="#{facturarContoller.selectedLinea.tipoImpuesto}" required="#{facturarContoller.declaraImpuestos(facturarContoller.selectedLinea.productoId)}" disabled="#{not facturarContoller.declaraImpuestos(facturarContoller.selectedLinea.productoId)}" requiredMessage="El tipo de Impuesto es necesario">
                                     <f:selectItem itemLabel="#{bundle.SelectOneMessage}" itemValue="-"/>
                                     <f:selectItems value="#{rnGcTipoimpuestoTblController.itemsAvailableSelectOne}"
                                                    var="tipoImpuesto"
@@ -1153,8 +1161,8 @@
                                 </p:selectOneMenu>
 
                                 <p:outputLabel value="Impuesto" for="impuesto"/>
-                                <p:selectOneMenu id="impuesto" style="width: 145px" value="#{facturarContoller.selectedLinea.impuesto}">
-                                    <f:selectItem itemLabel="#{bundle.SelectOneMessage}" itemValue="-"/>
+                                <p:selectOneMenu id="impuesto" style="width: 145px" value="#{facturarContoller.selectedLinea.impuesto}" required="#{facturarContoller.declaraImpuestos(facturarContoller.selectedLinea.productoId)}" disabled="#{not facturarContoller.declaraImpuestos(facturarContoller.selectedLinea.productoId)}" requiredMessage="El impuesto es necesario">
+                                    <f:selectItem itemLabel="#{bundle.SelectOneMessage}" itemValue="-" noSelectionOption="true"/>
                                     <f:selectItems value="#{rnGcImpuestosTblController.itemsAvailableSelectOne}"
                                                    var="impuestoItem"
                                                    itemLabel="#{impuestoItem.CImpuesto} - #{impuestoItem.descripcion}"
@@ -1162,7 +1170,7 @@
                                 </p:selectOneMenu>
 
                                 <p:outputLabel value="Tipo Factor" for="tipoFactor" />
-                                <p:selectOneMenu id="tipoFactor" style="width: 145px" value="#{facturarContoller.selectedLinea.tipoFactor}" title="#{bundle.CreateRnGcCfdisLineasTblTitle_tipoFactor}" required="true" requiredMessage="#{bundle.CreateRnGcCfdisLineasTblRequiredMessage_tipoFactor}">
+                                <p:selectOneMenu id="tipoFactor" style="width: 145px" value="#{facturarContoller.selectedLinea.tipoFactor}" title="#{bundle.CreateRnGcCfdisLineasTblTitle_tipoFactor}" required="#{facturarContoller.declaraImpuestos(facturarContoller.selectedLinea.productoId)}" disabled="#{not facturarContoller.declaraImpuestos(facturarContoller.selectedLinea.productoId)}" requiredMessage="#{bundle.CreateRnGcCfdisLineasTblRequiredMessage_tipoFactor}">
                                     <f:selectItem itemLabel="#{bundle.SelectOneMessage}" itemValue="-"/>
                                     <f:selectItem itemLabel="Tasa" itemValue="Tasa"/>
                                     <f:selectItem itemLabel="Cuota" itemValue="Cuota"/>
@@ -1170,12 +1178,12 @@
                                 </p:selectOneMenu>
 
                                 <p:outputLabel value="Tasa o Cuota" for="tipoTasa" />
-                                <p:inputText id="tipoTasa" style="width: 160px" value="#{facturarContoller.selectedLinea.tipoTasa}" title="Probando" required="true" requiredMessage="La tasa o cuota es necesaria.">
+                                <p:inputText id="tipoTasa" style="width: 160px" value="#{facturarContoller.selectedLinea.tipoTasa}" title="Probando" required="#{facturarContoller.declaraImpuestos(facturarContoller.selectedLinea.productoId)}" disabled="#{not facturarContoller.declaraImpuestos(facturarContoller.selectedLinea.productoId)}" requiredMessage="La tasa o cuota es necesaria.">
                                     <p:ajax update="importeImpuesto" listener="#{facturarContoller.calcularImporteImpuesto(facturarContoller.selectedLinea.tipoTasa, facturarContoller.selectedLinea.cantidad, facturarContoller.selectedLinea.valorUnit, facturarContoller.selectedLinea.descuento)}"/>
                                 </p:inputText>
 
                                 <p:outputLabel value="Importe Impuesto" for="importeImpuesto"/>
-                                <p:inputText id="importeImpuesto" style="width: 160px" value="#{facturarContoller.selectedLinea.importeimpuesto}"/>
+                                <p:inputText id="importeImpuesto" disabled="#{not facturarContoller.declaraImpuestos(facturarContoller.selectedLinea.productoId)}" style="width: 160px" value="#{facturarContoller.selectedLinea.importeimpuesto}"/>
 
                                 <p:outputLabel value="Descuento" for="descuento"/>
                                 <p:inputText id="descuento" value="#{facturarContoller.selectedLinea.descuento}"  style="width: 160px">
@@ -1208,6 +1216,8 @@
                                 </p:selectOneMenu>-->
                             </p:panelGrid>
 
+                            <h:outputText rendered="#{not facturarContoller.declaraImpuestos(facturarContoller.selectedLinea.productoId)}" style="color: #555; font-style: italic"
+                                          value="Con el Objeto de impuesto #{facturarContoller.selectedLinea.productoId.objetoImpId.clave} el concepto no lleva impuestos en el XML; no se llenan."/>
                             <p:panel header="Impuestos Adicionales" toggleable="true" collapsed="true">
                                 <p:panelGrid columns="4">
                                     <p:outputLabel value="Tipo de Impuesto" for="tipoImpuesto2"/>
@@ -1909,7 +1919,7 @@
                                         <f:facet name="header">
                                             <h:outputText value="Material peligroso"/>
                                         </f:facet>
-                                        <h:outputText value="#{dtMaterial.descuento}"/>
+                                        <h:outputText value="#{dtMaterial.productoId ne null and dtMaterial.productoId.peligroso eq '1' ? 'Sí' : 'No'}"/>
                                     </p:column>
                                 <f:facet name="footer">
                                     <p:commandButton id="dir1" value="Agregar a destino 1" actionListener="#{facturarContoller.configDestino1()}" update="addComplementPorteForm:direcciones, materiales"/>
@@ -2046,7 +2056,7 @@
                                             <f:facet name="header">
                                                 <h:outputText value="Material peligroso"/>
                                             </f:facet>
-                                            <h:outputText value="#{dtMaterial.descuento}"/>
+                                            <h:outputText value="#{dtMaterial.productoId ne null and dtMaterial.productoId.peligroso eq '1' ? 'Sí' : 'No'}"/>
                                         </p:column>
                                     <f:facet name="footer">
                                         <p:commandButton id="dirOut1" value="Quitar de destino 1" actionListener="#{facturarContoller.quitarProducto()}" update="addComplementPorteForm:direcciones, addComplementPorteForm:materiales"/>
@@ -2177,7 +2187,7 @@
                                             <f:facet name="header">
                                                 <h:outputText value="Material peligroso"/>
                                             </f:facet>
-                                            <h:outputText value="#{dtMaterial.descuento}"/>
+                                            <h:outputText value="#{dtMaterial.productoId ne null and dtMaterial.productoId.peligroso eq '1' ? 'Sí' : 'No'}"/>
                                         </p:column>
                                     <f:facet name="footer">
                                         <p:commandButton id="dirOut2" value="Quitar de destino 2" actionListener="#{facturarContoller.quitarProducto2()}" update="addComplementPorteForm:direcciones, addComplementPorteForm:materiales"/>
@@ -2309,7 +2319,7 @@
                                             <f:facet name="header">
                                                 <h:outputText value="Material peligroso"/>
                                             </f:facet>
-                                            <h:outputText value="#{dtMaterial.descuento}"/>
+                                            <h:outputText value="#{dtMaterial.productoId ne null and dtMaterial.productoId.peligroso eq '1' ? 'Sí' : 'No'}"/>
                                         </p:column>
                                     <f:facet name="footer">
                                         <p:commandButton id="dirOut3" value="Quitar de destino 3" actionListener="#{facturarContoller.quitarProducto3()}" update="addComplementPorteForm:direcciones, addComplementPorteForm:materiales"/>
@@ -2499,6 +2509,41 @@
     </h:form>
 </p:dialog>
 
+
+            <!-- CTR-12: aviso al elegir el receptor y confirmación antes de timbrar a un RFC en listas negras -->
+            <ui:include src="/serv/rnGcListaNegraTbl/AlertaListaNegra.xhtml">
+                <ui:param name="coincidencias" value="#{facturarContoller.alertaListaNegra}"/>
+                <ui:param name="texto" value="El RFC del receptor aparece en las listas negras del SAT. Puede facturarle; revise su situación antes de operar con este contribuyente."/>
+            </ui:include>
+            <p:dialog id="ConfirmarTimbradoListaNegraDlg" widgetVar="ConfirmarTimbradoListaNegraDialog" modal="true" resizable="false"
+                      appendTo="@(body)" header="Atención: listas negras" width="900">
+                <h:form id="ConfirmarTimbradoListaNegraForm">
+                    <ui:fragment rendered="#{not empty facturarContoller.alertaListaNegra}">
+                        <p style="margin-top:0">
+                            <ui:repeat value="#{facturarContoller.alertaListaNegra}" var="c">
+                                El RFC #{c.tipoPersona eq 'Cuenta que timbra' ? 'de la cuenta que timbra' : 'del receptor'} está en la lista #{c.lista} como #{c.situacion}.
+                            </ui:repeat>
+                        </p>
+                        <ui:include src="/serv/rnGcListaNegraTbl/SemaforoListaNegra.xhtml">
+                            <ui:param name="coincidencias" value="#{facturarContoller.alertaListaNegra}"/>
+                            <ui:param name="mostrarPersona" value="#{false}"/>
+                        </ui:include>
+                    </ui:fragment>
+                    <ui:fragment rendered="#{not empty facturarContoller.sinResolucionListaNegra}">
+                        <p>Estos RFC ya no están vigentes en la lista, pero tienen otros episodios que todavía no tienen resolución:</p>
+                        <ui:include src="/serv/rnGcListaNegraTbl/SemaforoListaNegra.xhtml">
+                            <ui:param name="coincidencias" value="#{facturarContoller.sinResolucionListaNegra}"/>
+                            <ui:param name="mostrarPersona" value="#{true}"/>
+                            <ui:param name="etiquetaPersona" value="Cuenta / receptor"/>
+                        </ui:include>
+                    </ui:fragment>
+                    <p>¿Timbrar de todas formas?</p>
+                    <p:commandButton value="Timbrar de todas formas" type="button" icon="fa fa-check" style="margin-top:10px"
+                                     onclick="PF('ConfirmarTimbradoListaNegraDialog').hide(); document.getElementById('tabEmisorReceptor:facturarTimbrar').click();"/>
+                    <p:commandButton value="No timbrar" type="button" icon="fa fa-remove" style="margin-top:10px"
+                                     onclick="PF('ConfirmarTimbradoListaNegraDialog').hide()"/>
+                </h:form>
+            </p:dialog>
 
             <!-- ///////////////////////////// -->
         </ui:define>

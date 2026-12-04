@@ -2,7 +2,8 @@
 <!--
     CTR-12: aviso al registrar un cliente o proveedor cuyo RFC está en listas negras.
     Avisa y no bloquea (regla v2.34): el registro ya quedó guardado.
-    Parámetro (ui:param): coincidencias  lista de CoincidenciaListaNegra
+    Parámetros (ui:param): coincidencias  lista de CoincidenciaListaNegra
+                           texto          opcional, el párrafo de arriba (por omisión, el del registro)
 -->
 <ui:composition xmlns="http://www.w3.org/1999/xhtml"
                 xmlns:ui="http://xmlns.jcp.org/jsf/facelets"
@@ -15,8 +16,7 @@
         <h:form id="AlertaListaNegraForm">
             <p:outputPanel>
                 <p style="margin-top:0">
-                    El RFC que acaba de registrar aparece en las listas negras del SAT. El registro sí se guardó;
-                    revise la situación antes de operar con este contribuyente.
+                    #{empty texto ? 'El RFC que acaba de registrar aparece en las listas negras del SAT. El registro sí se guardó; revise la situación antes de operar con este contribuyente.' : texto}
                 </p>
                 <ui:include src="/serv/rnGcListaNegraTbl/SemaforoListaNegra.xhtml">
                     <ui:param name="coincidencias" value="#{coincidencias}"/>

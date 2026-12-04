@@ -1,0 +1,199 @@
+package mx.com.rocketnegocios.util;
+
+import com.itextpdf.text.pdf.BarcodeQRCode;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.Image;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.UnsupportedEncodingException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+import javax.imageio.ImageIO;
+import javax.xml.XMLConstants;
+import javax.xml.parsers.DocumentBuilderFactory;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.NodeList;
+
+/**
+ * Lee lo que regresa el PAC al timbrar (R3, R8 y R17 del plan de nómina): el timbre se busca por
+ * espacio de nombres, no por el prefijo {@code tfd:}, y solo cuenta si trae un UUID válido. Si el
+ * PAC no manda el QR, se arma con los datos del CFDI como pide el Anexo 20.
+ */
+public final class RespuestaPac {
+
+    static final String NS_TFD = "http://www.sat.gob.mx/TimbreFiscalDigital";
+    static final String NS_CFDI = "http://www.sat.gob.mx/cfd/4";
+    static final String URL_VERIFICACION = "https://verificacfdi.facturaelectronica.sat.gob.mx/default.aspx";
+
+    private RespuestaPac() {
+    }
+
+    /** Datos del TimbreFiscalDigital y del comprobante que hacen falta para guardar y para el QR. */
+    public static final class Timbre {
+
+        private String uuid;
+        private String selloSat;
+        private String noCertificadoSat;
+        private String fechaTimbrado;
+        private String selloCfd;
+        private String rfcProvCertif;
+        private String rfcEmisor;
+        private String rfcReceptor;
+        private String total;
+        private String sello;
+
+        public String getUuid() {
+            return uuid;
+        }
+
+        public String getSelloSat() {
+            return selloSat;
+        }
+
+        public String getNoCertificadoSat() {
+            return noCertificadoSat;
+        }
+
+        public String getFechaTimbrado() {
+            return fechaTimbrado;
+        }
+
+        public String getSelloCfd() {
+            return selloCfd;
+        }
+
+        public String getRfcProvCertif() {
+            return rfcProvCertif;
+        }
+
+        public String getRfcEmisor() {
+            return rfcEmisor;
+        }
+
+        public String getRfcReceptor() {
+            return rfcReceptor;
+        }
+
+        public String getTotal() {
+            return total;
+        }
+
+        public String getSello() {
+            return sello;
+        }
+    }
+
+    /**
+     * Lee el timbre del XML que regresó el PAC. Regresa {@code null} si no hay XML, no se puede leer,
+     * no trae {@code TimbreFiscalDigital} o su UUID no es válido: en esos casos no está timbrado.
+     */
+    public static Timbre leer(String xmlTimbrado) {
+        if (xmlTimbrado == null || xmlTimbrado.trim().isEmpty()) {
+            return null;
+        }
+        Document doc;
+        try {
+            DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+            factory.setNamespaceAware(true);
+            factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+            factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+            doc = factory.newDocumentBuilder().parse(new ByteArrayInputStream(xmlTimbrado.getBytes(StandardCharsets.UTF_8)));
+        } catch (Exception e) {
+            return null;
+        }
+        NodeList timbres = doc.getElementsByTagNameNS(NS_TFD, "TimbreFiscalDigital");
+        if (timbres.getLength() == 0) {
+            return null;
+        }
+        Element tfd = (Element) timbres.item(0);
+        Timbre t = new Timbre();
+        t.uuid = tfd.getAttribute("UUID");
+        if (!TimbradoUtil.esUuid(t.uuid)) {
+            return null;
+        }
+        t.selloSat = tfd.getAttribute("SelloSAT");
+        t.noCertificadoSat = tfd.getAttribute("NoCertificadoSAT");
+        t.fechaTimbrado = tfd.getAttribute("FechaTimbrado");
+        t.selloCfd = tfd.getAttribute("SelloCFD");
+        t.rfcProvCertif = tfd.getAttribute("RfcProvCertif");
+        Element comprobante = doc.getDocumentElement();
+        t.total = comprobante.getAttribute("Total");
+        t.sello = comprobante.getAttribute("Sello");
+        t.rfcEmisor = atributoDeHijo(comprobante, "Emisor", "Rfc");
+        t.rfcReceptor = atributoDeHijo(comprobante, "Receptor", "Rfc");
+        return t;
+    }
+
+    private static String atributoDeHijo(Element comprobante, String hijo, String atributo) {
+        NodeList nodos = comprobante.getElementsByTagNameNS(NS_CFDI, hijo);
+        return nodos.getLength() == 0 ? "" : ((Element) nodos.item(0)).getAttribute(atributo);
+    }
+
+    /**
+     * F1: al reenviar el mismo XML sellado, el PAC regresa el timbre que ya tenía, marcado «CFDI
+     * previamente timbrado», y no lo cobra.
+     */
+    public static boolean esPreviamenteTimbrado(String resultado) {
+        return resultado != null && resultado.toLowerCase().contains("previamente timbrado");
+    }
+
+    /**
+     * QR del recibo (R3): el que manda el PAC si llega y es una imagen; si no, uno armado con los
+     * datos del CFDI. Regresa {@code null} solo si tampoco se pudo armar.
+     */
+    public static byte[] qr(String qrDelPac, Timbre timbre) {
+        if (qrDelPac != null && !qrDelPac.trim().isEmpty()) {
+            try {
+                byte[] imagen = Base64.getMimeDecoder().decode(qrDelPac.trim());
+                if (ImageIO.read(new ByteArrayInputStream(imagen)) != null) {
+                    return imagen;
+                }
+            } catch (IllegalArgumentException | IOException e) {
+                // Se arma abajo con los datos del CFDI.
+            }
+        }
+        return timbre == null ? null : generarQr(urlVerificacion(timbre));
+    }
+
+    /**
+     * Liga de verificación del SAT (Anexo 20, CFDI 4.0): id = UUID, re = RFC del emisor, rr = RFC
+     * del receptor, tt = total y fe = los últimos 8 caracteres del sello del comprobante.
+     */
+    public static String urlVerificacion(Timbre timbre) {
+        String sello = timbre.sello == null ? "" : timbre.sello;
+        return URL_VERIFICACION
+                + "?id=" + timbre.uuid
+                + "&re=" + codificar(timbre.rfcEmisor)
+                + "&rr=" + codificar(timbre.rfcReceptor)
+                + "&tt=" + timbre.total
+                + "&fe=" + codificar(sello.length() > 8 ? sello.substring(sello.length() - 8) : sello);
+    }
+
+    private static String codificar(String texto) {
+        try {
+            return URLEncoder.encode(texto == null ? "" : texto, "UTF-8");
+        } catch (UnsupportedEncodingException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static byte[] generarQr(String contenido) {
+        try {
+            Image awt = new BarcodeQRCode(contenido, 300, 300, null).createAwtImage(Color.BLACK, Color.WHITE);
+            BufferedImage imagen = new BufferedImage(awt.getWidth(null), awt.getHeight(null), BufferedImage.TYPE_INT_RGB);
+            Graphics2D g = imagen.createGraphics();
+            g.drawImage(awt, 0, 0, null);
+            g.dispose();
+            ByteArrayOutputStream png = new ByteArrayOutputStream();
+            ImageIO.write(imagen, "png", png);
+            return png.toByteArray();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+}

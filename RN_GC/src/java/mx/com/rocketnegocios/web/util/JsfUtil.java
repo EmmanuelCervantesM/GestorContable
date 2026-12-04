@@ -43,15 +43,16 @@ public class JsfUtil {
     }
 
     public static void addErrorMessage(String msg) {
-        // El texto va solo en el resumen; el detalle queda en null para que
-        // p:growl/p:messages con showDetail="true" lo muestre una sola vez.
-        FacesMessage facesMsg = new FacesMessage(FacesMessage.SEVERITY_ERROR, msg, null);
+        // El texto va solo en el resumen y el detalle vacío (""): con null, JSF
+        // devuelve el resumen como detalle (FacesMessage.getDetail) y el growl con
+        // showDetail="true" lo mostraba dos veces.
+        FacesMessage facesMsg = new FacesMessage(FacesMessage.SEVERITY_ERROR, msg, "");
         FacesContext.getCurrentInstance().addMessage(null, facesMsg);
     }
 
     public static void addWarningMessage(String msg) {
         // Igual que arriba: solo resumen, sin duplicar el detalle.
-        FacesMessage facesMsg = new FacesMessage(FacesMessage.SEVERITY_WARN, msg, null);
+        FacesMessage facesMsg = new FacesMessage(FacesMessage.SEVERITY_WARN, msg, "");
         FacesContext.getCurrentInstance().addMessage(null, facesMsg);
     }
 
@@ -62,10 +63,10 @@ public class JsfUtil {
     }
 
     public static void addSuccessMessage(String msg) {
-        // Solo resumen (detalle en null) para no duplicar el texto; clientId
+        // Solo resumen (detalle "" para no duplicar el texto); clientId
         // global (null) para que lo muestre cualquier p:growl/p:messages sin `for`,
         // como los errores.
-        FacesMessage facesMsg = new FacesMessage(FacesMessage.SEVERITY_INFO, msg, null);
+        FacesMessage facesMsg = new FacesMessage(FacesMessage.SEVERITY_INFO, msg, "");
         FacesContext.getCurrentInstance().addMessage(null, facesMsg);
     }
 

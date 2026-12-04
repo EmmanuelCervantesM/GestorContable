@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Recibo de nómina ficticio, sellado de mentira, con el RFC de pruebas EWE1709045U0. Solo para validar contra los XSD. -->
+<cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" xmlns:nomina12="http://www.sat.gob.mx/nomina12" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.sat.gob.mx/cfd/4 http://www.sat.gob.mx/sitio_internet/cfd/4/cfdv40.xsd http://www.sat.gob.mx/nomina12 http://www.sat.gob.mx/sitio_internet/cfd/nomina/nomina12.xsd"
+    Version="4.0" Serie="N" Folio="1" Fecha="2026-12-28T19:33:00"
+    Sello="AAAA" NoCertificado="30001000000500003416" Certificado="AAAA"
+    SubTotal="1000.00" Descuento="0.00" Moneda="MXN" Total="1000.00" TipoDeComprobante="N" Exportacion="01" MetodoPago="PUE" LugarExpedicion="06060">
+  <cfdi:Emisor Rfc="EWE1709045U0" Nombre="ESCUELA WILSON ESQUIVEL" RegimenFiscal="601"/>
+  <cfdi:Receptor Rfc="XAXX010101000" Nombre="TRABAJADOR DE PRUEBA" DomicilioFiscalReceptor="06060" RegimenFiscalReceptor="605" UsoCFDI="CN01"/>
+  <cfdi:Conceptos>
+    <cfdi:Concepto ClaveProdServ="84111505" Cantidad="1" ClaveUnidad="ACT" Descripcion="Pago de nómina" ValorUnitario="1000.00" Importe="1000.00" Descuento="0.00" ObjetoImp="01"/>
+  </cfdi:Conceptos>
+  <cfdi:Complemento>
+    <nomina12:Nomina Version="1.2" TipoNomina="O" FechaPago="2026-12-31" FechaInicialPago="2026-12-16" FechaFinalPago="2026-12-31" NumDiasPagados="15" TotalPercepciones="1000.00">
+      <nomina12:Emisor RegistroPatronal="Y5634567105"/>
+      <nomina12:Receptor Curp="XEXX010101HNEXXXA4" NumSeguridadSocial="12345678901" FechaInicioRelLaboral="2020-01-01" Antigüedad="P363W" TipoContrato="01" Sindicalizado="Sí" TipoJornada="01" TipoRegimen="02" NumEmpleado="1" RiesgoPuesto="1" PeriodicidadPago="04" SalarioDiarioIntegrado="70.00" ClaveEntFed="CMX"/>
+      <nomina12:Percepciones TotalSueldos="1000.00" TotalGravado="1000.00" TotalExento="0.00">
+        <nomina12:Percepcion TipoPercepcion="001" Clave="001" Concepto="Sueldo" ImporteGravado="1000.00" ImporteExento="0.00"/>
+      </nomina12:Percepciones>
+    </nomina12:Nomina>
+  </cfdi:Complemento>
+</cfdi:Comprobante>

@@ -87,6 +87,7 @@
 	<parameter name="antiguedad" class="java.lang.String"/>
 	<parameter name="tipoContrato" class="java.lang.String"/>
 	<parameter name="sindicalizado" class="java.lang.String"/>
+	<parameter name="horarioTrabajo" class="java.lang.String"/>
 	<parameter name="tipoJornada" class="java.lang.String"/>
 	<parameter name="tipoRegimen" class="java.lang.String"/>
 	<parameter name="banco" class="java.lang.String"/>
@@ -107,7 +108,7 @@
 		<band splitType="Stretch"/>
 	</background>
 	<title>
-		<band height="372" splitType="Stretch">
+		<band height="406" splitType="Stretch">
 			<frame>
 				<reportElement mode="Opaque" x="0" y="178" width="554" height="20" backcolor="#C1BFAD" uuid="a67e1b69-9b20-4f5e-bd20-7032b9531d96"/>
 			</frame>
@@ -167,7 +168,7 @@
 				<textElement textAlignment="Center">
 					<font size="8" isBold="true"/>
 				</textElement>
-				<text><![CDATA[CFDI Versión 3.3]]></text>
+				<text><![CDATA[CFDI Versión 4.0]]></text>
 			</staticText>
 			<staticText>
 				<reportElement x="2" y="95" width="90" height="11" uuid="d115ad99-cbb6-47d3-ba13-b1dc8fb9ceed"/>
@@ -226,7 +227,9 @@
 				<text><![CDATA[Tipo de Comprobante:]]></text>
 			</staticText>
 			<staticText>
-				<reportElement x="347" y="85" width="28" height="11" uuid="2bed29e4-a335-4936-809b-d90be9ee84a3"/>
+				<reportElement x="347" y="85" width="28" height="11" uuid="2bed29e4-a335-4936-809b-d90be9ee84a3">
+					<printWhenExpression><![CDATA[$P{NoSerie_CSD} != null && !$P{NoSerie_CSD}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<textElement verticalAlignment="Middle">
 					<font size="8" isBold="true"/>
 				</textElement>
@@ -356,7 +359,7 @@
 			<staticText>
 				<reportElement x="2" y="291" width="60" height="11" uuid="949e800a-7515-4f29-8a11-eedcc745591b"/>
 				<textElement verticalAlignment="Middle">
-					<font size="8" isBold="true"/>
+					<font size="7" isBold="true"/>
 				</textElement>
 				<text><![CDATA[Departamento:]]></text>
 			</staticText>
@@ -377,9 +380,9 @@
 			<staticText>
 				<reportElement x="2" y="322" width="60" height="21" uuid="260e2d39-905b-4413-bdb5-0fbabb6ec035"/>
 				<textElement verticalAlignment="Middle">
-					<font size="8" isBold="true"/>
+					<font size="7" isBold="true"/>
 				</textElement>
-				<text><![CDATA[Riesgo De Puesto:]]></text>
+				<text><![CDATA[Riesgo del puesto:]]></text>
 			</staticText>
 			<staticText>
 				<reportElement x="372" y="260" width="77" height="11" uuid="6e30cc3b-30ad-437f-9aa5-9cc75a181530"/>
@@ -556,14 +559,14 @@
 				</textElement>
 				<textFieldExpression><![CDATA[$P{banco}]]></textFieldExpression>
 			</textField>
-			<textField isBlankWhenNull="true">
+			<textField pattern="#,##0.00" isBlankWhenNull="true">
 				<reportElement x="448" y="280" width="103" height="11" isRemoveLineWhenBlank="true" uuid="abf77cb3-edaf-43fe-b614-458485664599"/>
 				<textElement>
 					<font size="8"/>
 				</textElement>
 				<textFieldExpression><![CDATA[$P{salarioBase}]]></textFieldExpression>
 			</textField>
-			<textField isBlankWhenNull="true">
+			<textField pattern="#,##0.00" isBlankWhenNull="true">
 				<reportElement x="448" y="290" width="103" height="13" isRemoveLineWhenBlank="true" uuid="5bdd712f-76bb-41e7-a372-513df66eb6df"/>
 				<textElement>
 					<font size="8"/>
@@ -738,28 +741,28 @@
 				</textElement>
 				<text><![CDATA[IMPORTE CON LETRA:]]></text>
 			</staticText>
-			<textField isBlankWhenNull="true">
+			<textField pattern="#,##0.00" isBlankWhenNull="true">
 				<reportElement x="471" y="211" width="83" height="12" isRemoveLineWhenBlank="true" uuid="4306f9a7-36ba-47b0-809b-3c50908be665"/>
 				<textElement textAlignment="Right" verticalAlignment="Middle">
 					<font size="8"/>
 				</textElement>
 				<textFieldExpression><![CDATA[$P{Subtotal}]]></textFieldExpression>
 			</textField>
-			<textField isBlankWhenNull="true">
+			<textField pattern="#,##0.00" isBlankWhenNull="true">
 				<reportElement x="471" y="222" width="83" height="12" isRemoveLineWhenBlank="true" uuid="3eef918e-5e65-41a0-926a-ae7ee942d3a1"/>
 				<textElement textAlignment="Right" verticalAlignment="Middle">
 					<font size="8"/>
 				</textElement>
 				<textFieldExpression><![CDATA[$P{descuento}]]></textFieldExpression>
 			</textField>
-			<textField isBlankWhenNull="true">
+			<textField pattern="#,##0.00" isBlankWhenNull="true">
 				<reportElement x="471" y="233" width="83" height="12" isRemoveLineWhenBlank="true" uuid="d07f154b-55d3-4c20-b89c-07dd0bfdccd9"/>
 				<textElement textAlignment="Right" verticalAlignment="Middle">
 					<font size="9"/>
 				</textElement>
 				<textFieldExpression><![CDATA[$P{Total}]]></textFieldExpression>
 			</textField>
-			<textField isBlankWhenNull="true">
+			<textField pattern="#,##0.00" isBlankWhenNull="true">
 				<reportElement x="366" y="198" width="66" height="10" uuid="e5b1dc9a-2539-48f5-818c-1481b65298a4"/>
 				<box topPadding="0">
 					<pen lineWidth="0.5" lineStyle="Solid"/>
@@ -773,7 +776,7 @@
 				</textElement>
 				<textFieldExpression><![CDATA[$P{valorUnitario}]]></textFieldExpression>
 			</textField>
-			<textField isBlankWhenNull="true">
+			<textField pattern="#,##0.00" isBlankWhenNull="true">
 				<reportElement x="432" y="198" width="66" height="10" uuid="b6722698-3de7-491a-bb15-33a77fb1eb8a"/>
 				<box>
 					<pen lineWidth="0.5"/>
@@ -787,7 +790,7 @@
 				</textElement>
 				<textFieldExpression><![CDATA[$P{importe}]]></textFieldExpression>
 			</textField>
-			<textField isBlankWhenNull="true">
+			<textField pattern="#,##0.00" isBlankWhenNull="true">
 				<reportElement x="498" y="198" width="56" height="10" uuid="6922ebe2-4ade-4b86-848d-6ba2b8765ae9"/>
 				<box>
 					<pen lineWidth="0.5"/>
@@ -908,49 +911,49 @@ unidad]]></text>
 				<text><![CDATA[Clave del producto
 y/o servicio]]></text>
 			</staticText>
-			<textField>
+			<textField isBlankWhenNull="true">
 				<reportElement x="94" y="85" width="240" height="11" uuid="dc6388d2-5b54-484a-9613-3f567440ee0b"/>
 				<textElement>
 					<font size="8"/>
 				</textElement>
 				<textFieldExpression><![CDATA[$P{EfectoComprobante}]]></textFieldExpression>
 			</textField>
-			<textField>
+			<textField isBlankWhenNull="true">
 				<reportElement x="94" y="119" width="240" height="11" uuid="c65f9215-9f88-462f-ad08-32ee89a327d2"/>
 				<textElement>
 					<font size="8"/>
 				</textElement>
 				<textFieldExpression><![CDATA[$P{Uso_CFDI}]]></textFieldExpression>
 			</textField>
-			<textField>
+			<textField isBlankWhenNull="true">
 				<reportElement x="94" y="129" width="240" height="11" uuid="fa0286e9-d90e-4a55-bceb-3b20be98cf72"/>
 				<textElement>
 					<font size="8"/>
 				</textElement>
 				<textFieldExpression><![CDATA[$P{FormaPago}]]></textFieldExpression>
 			</textField>
-			<textField>
+			<textField isBlankWhenNull="true">
 				<reportElement x="94" y="139" width="240" height="11" uuid="3873afda-7800-431b-8213-fc27613031e6"/>
 				<textElement>
 					<font size="8"/>
 				</textElement>
 				<textFieldExpression><![CDATA[$P{MetodoPago}]]></textFieldExpression>
 			</textField>
-			<textField>
+			<textField isBlankWhenNull="true">
 				<reportElement x="409" y="126" width="143" height="11" uuid="dd80291c-178a-4f7d-bcee-071c9b2bda0c"/>
 				<textElement>
 					<font size="8"/>
 				</textElement>
 				<textFieldExpression><![CDATA[$P{moneda}]]></textFieldExpression>
 			</textField>
-			<textField>
+			<textField isBlankWhenNull="true">
 				<reportElement x="62" y="270" width="100" height="11" uuid="4e9a8e55-b650-47b7-95ce-106f425a3689"/>
 				<textElement>
 					<font size="8"/>
 				</textElement>
 				<textFieldExpression><![CDATA[$P{NSS_Receptor}]]></textFieldExpression>
 			</textField>
-			<textField>
+			<textField isBlankWhenNull="true">
 				<reportElement x="448" y="270" width="103" height="11" uuid="70777b2b-eb0b-4423-ae2c-c4fe1d5c400c"/>
 				<textElement>
 					<font size="8"/>
@@ -964,6 +967,29 @@ y/o servicio]]></text>
 				</textElement>
 				<text><![CDATA[Concepto]]></text>
 			</staticText>
+			<staticText>
+				<reportElement x="2" y="366" width="553" height="11" uuid="6d1f3a52-8c1e-4b7a-9f20-31c0a5e4b101"/>
+				<textElement verticalAlignment="Middle">
+					<font size="7" isBold="true"/>
+				</textElement>
+				<text><![CDATA[HORAS EXTRAS TRABAJADAS EN EL PERIODO: NINGUNA.]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="2" y="377" width="553" height="11" uuid="6d1f3a52-8c1e-4b7a-9f20-31c0a5e4b102"/>
+				<textElement verticalAlignment="Middle">
+					<font size="7" isBold="true"/>
+				</textElement>
+				<text><![CDATA[NO SE ME ADEUDAN HORAS EXTRAS, NI ALGÚN OTRA CANTIDAD POR CONCEPTO DE INGRESOS.]]></text>
+			</staticText>
+			<textField isBlankWhenNull="true">
+				<reportElement x="2" y="388" width="553" height="11" isRemoveLineWhenBlank="true" uuid="6d1f3a52-8c1e-4b7a-9f20-31c0a5e4b103">
+					<printWhenExpression><![CDATA[$P{horarioTrabajo} != null && !$P{horarioTrabajo}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
+				<textElement verticalAlignment="Middle">
+					<font size="7" isBold="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA["HORARIO DE TRABAJO: " + $P{horarioTrabajo}.trim()]]></textFieldExpression>
+			</textField>
 		</band>
 	</title>
 	<detail>
@@ -1010,35 +1036,35 @@ y/o servicio]]></text>
 						<dataSourceExpression><![CDATA[new net.sf.jasperreports.engine.data.JRBeanCollectionDataSource($P{listaPercepciones})]]></dataSourceExpression>
 					</datasetRun>
 					<jr:listContents height="18" width="294">
-						<textField>
+						<textField isBlankWhenNull="true">
 							<reportElement x="92" y="1" width="117" height="17" uuid="5c735784-a2be-4d5f-9693-543ed8643a15"/>
 							<textElement>
 								<font size="8"/>
 							</textElement>
 							<textFieldExpression><![CDATA[$F{tipoConcepto}]]></textFieldExpression>
 						</textField>
-						<textField>
+						<textField pattern="#,##0.00" isBlankWhenNull="true">
 							<reportElement x="210" y="1" width="42" height="17" uuid="21dd3284-0796-45bc-ad2f-441a2bcce2b9"/>
 							<textElement textAlignment="Right" verticalAlignment="Top">
 								<font size="8"/>
 							</textElement>
 							<textFieldExpression><![CDATA[$F{totalGravado}]]></textFieldExpression>
 						</textField>
-						<textField>
+						<textField pattern="#,##0.00" isBlankWhenNull="true">
 							<reportElement x="252" y="1" width="42" height="17" uuid="39e79642-cc0b-4292-a2fa-9ba6f0c8b805"/>
 							<textElement textAlignment="Right" verticalAlignment="Top">
 								<font size="8"/>
 							</textElement>
 							<textFieldExpression><![CDATA[$F{totalExento}]]></textFieldExpression>
 						</textField>
-						<textField>
+						<textField isBlankWhenNull="true">
 							<reportElement x="0" y="1" width="66" height="17" uuid="910d5577-e57d-4e20-aaeb-8d47c893620f"/>
 							<textElement verticalAlignment="Top">
 								<font size="8"/>
 							</textElement>
 							<textFieldExpression><![CDATA[$F{tipoClave}]]></textFieldExpression>
 						</textField>
-						<textField>
+						<textField isBlankWhenNull="true">
 							<reportElement x="66" y="1" width="25" height="17" uuid="cd4b4862-8705-40bd-8a84-fdce3cb03a07"/>
 							<textElement textAlignment="Center" verticalAlignment="Top">
 								<font size="8"/>
@@ -1055,28 +1081,28 @@ y/o servicio]]></text>
 						<dataSourceExpression><![CDATA[new net.sf.jasperreports.engine.data.JRBeanCollectionDataSource($P{listaDeducciones})]]></dataSourceExpression>
 					</datasetRun>
 					<jr:listContents height="17" width="256">
-						<textField>
+						<textField isBlankWhenNull="true">
 							<reportElement x="1" y="0" width="66" height="17" uuid="486fdb61-54fb-4b0e-bc04-0b1fcaaa034b"/>
 							<textElement verticalAlignment="Top">
 								<font size="8"/>
 							</textElement>
-							<textFieldExpression><![CDATA[$F{tipoClave}]]></textFieldExpression>
+							<textFieldExpression><![CDATA[$F{tipoClave} != null ? $F{tipoClave} : $F{deduccionId}]]></textFieldExpression>
 						</textField>
-						<textField>
+						<textField isBlankWhenNull="true">
 							<reportElement x="94" y="0" width="117" height="17" uuid="86d7543f-8ff5-4ec3-9105-676a15636a91"/>
 							<textElement verticalAlignment="Top">
 								<font size="8"/>
 							</textElement>
 							<textFieldExpression><![CDATA[$F{tipoConcepto}]]></textFieldExpression>
 						</textField>
-						<textField>
+						<textField isBlankWhenNull="true">
 							<reportElement x="68" y="0" width="25" height="17" uuid="a2426abc-b8a0-49b5-b99a-715c3a2111d2"/>
 							<textElement textAlignment="Center" verticalAlignment="Top">
 								<font size="8"/>
 							</textElement>
 							<textFieldExpression><![CDATA[$F{deduccionId}]]></textFieldExpression>
 						</textField>
-						<textField>
+						<textField pattern="#,##0.00" isBlankWhenNull="true">
 							<reportElement x="212" y="0" width="42" height="17" uuid="fcce4718-444d-4f89-bf9e-c5e832b07ac7"/>
 							<textElement textAlignment="Right" verticalAlignment="Top">
 								<font size="8"/>
@@ -1164,7 +1190,7 @@ y/o servicio]]></text>
 				<textElement textAlignment="Center">
 					<font size="7" isBold="true"/>
 				</textElement>
-				<text><![CDATA[Cadena original del complemento de certificación digital del SAT:]]></text>
+				<text><![CDATA[Cadena original del timbre fiscal digital del SAT:]]></text>
 			</staticText>
 			<textField pattern="dd-MM-yyyy&apos;T&apos;HH:mm:ss" isBlankWhenNull="true">
 				<reportElement x="434" y="102" width="120" height="10" uuid="f55f67f5-ed51-4250-a640-88167389368d"/>
@@ -1238,12 +1264,12 @@ y/o servicio]]></text>
 				</textElement>
 				<text><![CDATA[Total Percepciones:]]></text>
 			</staticText>
-			<textField>
+			<textField isBlankWhenNull="true">
 				<reportElement x="212" y="0" width="82" height="16" uuid="b664d18d-7a09-468d-bd5d-e358f4f020d8"/>
 				<textElement textAlignment="Center" verticalAlignment="Middle">
 					<font size="8"/>
 				</textElement>
-				<textFieldExpression><![CDATA[$P{totalPercepciones}]]></textFieldExpression>
+				<textFieldExpression><![CDATA[$P{totalPercepciones} == null ? null : new java.text.DecimalFormat("#,##0.00").format(Double.valueOf($P{totalPercepciones}))]]></textFieldExpression>
 			</textField>
 			<staticText>
 				<reportElement x="300" y="0" width="100" height="16" uuid="40537a17-91cf-4555-b946-8b106faf763d"/>
@@ -1252,24 +1278,24 @@ y/o servicio]]></text>
 				</textElement>
 				<text><![CDATA[Total Deducciones:]]></text>
 			</staticText>
-			<textField>
+			<textField isBlankWhenNull="true">
 				<reportElement x="510" y="0" width="45" height="16" uuid="7530a7d8-94a6-4c8f-8165-8f9ec7c3e5d0"/>
 				<textElement textAlignment="Right" verticalAlignment="Middle">
 					<font size="8"/>
 				</textElement>
-				<textFieldExpression><![CDATA[$P{totalDeducciones}]]></textFieldExpression>
+				<textFieldExpression><![CDATA[$P{totalDeducciones} == null ? null : new java.text.DecimalFormat("#,##0.00").format(Double.valueOf($P{totalDeducciones}))]]></textFieldExpression>
 			</textField>
 			<staticText>
-				<reportElement x="0" y="36" width="72" height="16" uuid="f93da938-3762-44d0-9354-81cf14f1d4a8"/>
+				<reportElement x="0" y="36" width="88" height="16" uuid="f93da938-3762-44d0-9354-81cf14f1d4a8"/>
 				<textElement verticalAlignment="Middle">
 					<font isBold="true"/>
 				</textElement>
 				<text><![CDATA[Total a Pagar:]]></text>
 			</staticText>
-			<textField>
-				<reportElement x="72" y="36" width="108" height="16" uuid="ed7fbcc7-2ff8-4631-8890-6a6176ca06c2"/>
+			<textField isBlankWhenNull="true">
+				<reportElement x="88" y="36" width="108" height="16" uuid="ed7fbcc7-2ff8-4631-8890-6a6176ca06c2"/>
 				<textElement textAlignment="Center" verticalAlignment="Middle"/>
-				<textFieldExpression><![CDATA[$P{importeNeto}]]></textFieldExpression>
+				<textFieldExpression><![CDATA[$P{importeNeto} == null ? null : new java.text.DecimalFormat("#,##0.00").format(Double.valueOf($P{importeNeto}))]]></textFieldExpression>
 			</textField>
 			<staticText>
 				<reportElement x="199" y="36" width="113" height="16" uuid="9a580938-f9c6-4ab3-9742-b80ad95ca320"/>
@@ -1278,7 +1304,7 @@ y/o servicio]]></text>
 				</textElement>
 				<text><![CDATA[Firma del Trabajador:]]></text>
 			</staticText>
-			<textField>
+			<textField isBlankWhenNull="true">
 				<reportElement x="312" y="36" width="241" height="16" uuid="7cdf4485-f8ba-401d-ae82-6ceb9321ff40"/>
 				<textFieldExpression><![CDATA[$P{Nombre_Receptor}]]></textFieldExpression>
 			</textField>

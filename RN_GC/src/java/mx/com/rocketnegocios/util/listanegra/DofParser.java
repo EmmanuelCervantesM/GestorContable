@@ -125,6 +125,15 @@ public final class DofParser {
         return numero.trim().replaceAll("\\s*-\\s*", "-").replaceAll("\\s+", " ");
     }
 
+    /**
+     * Título de un oficio del artículo 69-B o 69-B Bis (presunción, definitivo, desvirtuados,
+     * sentencia): "Oficio 500-05-... listado global ... artículo 69-B ...".
+     */
+    public static boolean es69B(String titulo) {
+        String t = SemaforoListaNegra.normalizar(titulo);
+        return t.startsWith("oficio") && t.contains("69-b");
+    }
+
     /** Título de un oficio de 49 Bis fracción X: "Oficio ... fracción X del artículo 49 Bis ...". */
     public static boolean es49BisX(String titulo) {
         String t = SemaforoListaNegra.normalizar(titulo);

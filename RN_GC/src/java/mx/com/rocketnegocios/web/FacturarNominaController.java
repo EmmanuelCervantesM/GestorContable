@@ -13,7 +13,6 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.Serializable;
-import java.io.UnsupportedEncodingException;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyFactory;
 import java.security.PrivateKey;
@@ -52,6 +51,7 @@ import mx.com.rocketnegocios.entities.RnGcDireccionesUsuariosTbl;
 import mx.com.rocketnegocios.entities.RnGcPersonasTbl;
 import mx.com.rocketnegocios.entities.RnGcUsuariosTbl;
 import mx.com.rocketnegocios.util.UsuarioFirmado;
+import mx.com.rocketnegocios.util.listanegra.CoincidenciaListaNegra;
 import mx.com.rocketnegocios.web.util.JsfUtil;
 import org.w3c.dom.Attr;
 import org.w3c.dom.Element;
@@ -59,22 +59,14 @@ import org.w3c.dom.Document;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Properties;
 import java.util.jar.JarOutputStream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import javax.faces.application.FacesMessage;
 import javax.faces.context.FacesContext;
 import javax.faces.event.ActionEvent;
-import javax.mail.Message;
 import javax.mail.MessagingException;
-import javax.mail.PasswordAuthentication;
-import javax.mail.Session;
-import javax.mail.Transport;
-import javax.mail.internet.InternetAddress;
-import javax.mail.internet.MimeBodyPart;
-import javax.mail.internet.MimeMessage;
-import javax.mail.internet.MimeMultipart;
+import mx.com.rocketnegocios.beans.ServicioCorreo;
 import javax.xml.transform.Result;
 import javax.xml.transform.Source;
 import mx.com.rocketnegocios.beans.RnGcArchivosTblFacade;
@@ -143,6 +135,14 @@ public class FacturarNominaController implements Serializable {
 
     @EJB
     private RnGcCfdisTblFacade cfdisFacade;
+    /** E7: correo de la nómina con la cuenta global ({@code mail/RNGC}). */
+    @EJB
+    private ServicioCorreo servicioCorreo;
+    /** CTR-12: en el timbrado manual solo se avisa; timbrar o no es decisión de quien factura. */
+    @EJB
+    private mx.com.rocketnegocios.beans.ListaNegraService listaNegraService;
+    /** CTR-12: coincidencias vigentes del emisor o del receptor que se muestran en la confirmación. */
+    private List<CoincidenciaListaNegra> alertaListaNegra = new ArrayList<>();
 
     @EJB
     private RnGcCfdisLineasTblFacade lineasCfdisFacade;
@@ -621,6 +621,60 @@ public class FacturarNominaController implements Serializable {
         persist(PersistAction.CREATE, ResourceBundle.getBundle("/Bundle").getString("RnGcCfdisTblCreated"));
     }
 
+    /**
+     * CTR-12: botón Facturar del timbrado manual. No bloquea: si el RFC emisor o el del receptor
+     * está como Presunto o Definitivo, muestra la confirmación y solo se timbra si el usuario
+     * acepta; si no hay coincidencias, la página dispara el timbrado (callback "continuar").
+     */
+    public void revisarAntesDeTimbrar() {
+        List<CoincidenciaListaNegra> vigentes = new ArrayList<>();
+        String rfcEmisor = cfdisId != null && cfdisId.getRfcEmisor() != null && !cfdisId.getRfcEmisor().trim().isEmpty()
+                ? cfdisId.getRfcEmisor()
+                : usuariosFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario()).getRfc();
+        vigentes.addAll(vigentesSinFallar(rfcEmisor));
+        if (personas != null) {
+            vigentes.addAll(vigentesSinFallar(personas.getRfc()));
+        }
+        if (vigentes.isEmpty()) {
+            org.primefaces.PrimeFaces.current().ajax().addCallbackParam("continuar", true);
+            return;
+        }
+        alertaListaNegra = vigentes;
+        org.primefaces.PrimeFaces.current().ajax().update("ConfirmarTimbradoListaNegraForm");
+        org.primefaces.PrimeFaces.current().executeScript("PF('ConfirmarTimbradoListaNegraDialog').show()");
+    }
+
+    /** Si no se pudo revisar el RFC, no se detiene el timbrado; solo se registra en el log. */
+    private List<CoincidenciaListaNegra> vigentesSinFallar(String rfc) {
+        if (rfc == null || rfc.trim().isEmpty()) {
+            return new ArrayList<>();
+        }
+        try {
+            return FacturarController.vigentes(listaNegraService.coincidencias(rfc));
+        } catch (Exception ex) {
+            Logger.getLogger(FacturarNominaController.class.getName()).log(Level.WARNING, "CTR-12: no se pudo revisar un RFC de la nómina en listas negras", ex);
+            return new ArrayList<>();
+        }
+    }
+
+    /** Texto de la confirmación: "Este RFC está en la lista X como Y. ¿Timbrar de todas formas?". */
+    static String mensajeConfirmacion(List<CoincidenciaListaNegra> vigentes) {
+        StringBuilder m = new StringBuilder();
+        for (CoincidenciaListaNegra c : vigentes) {
+            m.append("El RFC ").append(c.getRfc()).append(" está en la lista ").append(c.getLista())
+                    .append(" como ").append(c.getSituacion()).append(". ");
+        }
+        return m.append("¿Timbrar de todas formas?").toString();
+    }
+
+    public List<CoincidenciaListaNegra> getAlertaListaNegra() {
+        return alertaListaNegra;
+    }
+
+    public String getMensajeConfirmacionListaNegra() {
+        return mensajeConfirmacion(alertaListaNegra);
+    }
+
     private void persist(PersistAction persistAction, String successMessage) throws Exception {
         if (cfdisId != null && personas != null) {
             setEmbeddableKeysExist();
@@ -1023,9 +1077,11 @@ public class FacturarNominaController implements Serializable {
         List<String> listaCodigos = new ArrayList<>();
         usuario = usuariosFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario());
         listaDirUsuario = dirUsuarioFacade.obtenerDireccionesporUsuario(usuario);
-        listaCodigos.add(usuario.getCodigoPostal() + " - " + usuario.getProveedorId());
+        listaCodigos.add(mx.com.rocketnegocios.util.CodigoPostal.opcion(usuario.getCodigoPostal(), usuario.getProveedorId()));
         for (int i = 0; i < listaDirUsuario.size(); i++) {
-            listaCodigos.add(listaDirUsuario.get(i).getCodigoPostal() + " - " + listaDirUsuario.get(i).getTipo());
+            if (listaDirUsuario.get(i).getCodigoPostal() != null) {
+                listaCodigos.add(mx.com.rocketnegocios.util.CodigoPostal.opcion(listaDirUsuario.get(i).getCodigoPostal(), listaDirUsuario.get(i).getTipo()));
+            }
         }
         return listaCodigos;
     }
@@ -1400,7 +1456,7 @@ public class FacturarNominaController implements Serializable {
             String xml = new String(bytes, "UTF-8");
             //Produccion https://www.sefactura.com.mx AFC060520V16 AFC060520V16
             //Sefactura sf = new Sefactura(" http://www.jonima.com.mx:3014", "VICA840114RZ4", "VICA840114RZ4"); //Desarrollo
-            Sefactura sf = new Sefactura("https://www.sefactura.com.mx", "AFC060520V16", "AFC060520V16"); //Produccion
+            Sefactura sf = mx.com.rocketnegocios.util.ConfigPac.cliente(); // antes: https://www.sefactura.com.mx //Produccion (ver ConfigPac)
             RespuestaTimbrado rt = sf.timbrado(xml);
             System.out.println("xmlTimbrado: " + rt.getXml());
             System.out.println("resultado: " + rt.getResultado());
@@ -1519,7 +1575,7 @@ public class FacturarNominaController implements Serializable {
             //parametros.put("Folio_Fiscal", cfdisId.getFolio());
             parametros.put("NoSerie_CSD", cfdisId.getSerie());
             parametros.put("CodigoPostal", cfdisId.getLugarExpedicion());
-            parametros.put("FechaHora_Emision", new SimpleDateFormat("YYYY-MM-dd'T'hh:mm:ss").format(cfdisId.getFechaExpedicion()));
+            parametros.put("FechaHora_Emision", new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss").format(cfdisId.getFechaExpedicion()));
             parametros.put("QR", imagenqr);
             parametros.put("Logo", imagenLogo);
 
@@ -1703,7 +1759,7 @@ public class FacturarNominaController implements Serializable {
         parametros.put("Folio_Fiscal", cfdisId.getFolio());
         parametros.put("NoSerie_CSD", cfdisId.getSerie());
         parametros.put("CodigoPostal", cfdisId.getLugarExpedicion());
-        parametros.put("FechaHora_Emision", new SimpleDateFormat("YYYY-MM-dd'T'hh:mm:ss").format(cfdisId.getFechaExpedicion()));
+        parametros.put("FechaHora_Emision", new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss").format(cfdisId.getFechaExpedicion()));
         parametros.put("importeLetra", cfdisId.getImporteLetra());
         parametros.put("rfcProvCertif", rfcProvCertif);
 
@@ -2287,68 +2343,31 @@ public class FacturarNominaController implements Serializable {
         producServicio2 = null;
     }
 
+    /**
+     * E7: manda el PDF y el XML timbrados al receptor con el servicio único de correo
+     * ({@code mail/RNGC}); ya no hay cuenta ni contraseña en el código.
+     */
     public void enviarCorreo(RnGcArchivosTbl archivoId) {
-        final String username = "conta-arc@rocketnegocios.com.mx";
-        final String password = "ga1mJ7$4";
-        Properties props = new Properties();
-        props.put("mail.smtp.host", "rocketnegocios.com.mx");
-        props.put("mail.smtp.starttls.enable", "true");
-        props.put("mail.smtp.port", "587");
-        props.put("mail.smtp.auth", "true");
-        props.put("mail.smtp.ssl.trust", "*");
-        System.out.println("props: " + props);
-        //Session session = Session.getDefaultInstance(props, null);
-        Session session = Session.getInstance(props, new javax.mail.Authenticator() {
-            protected PasswordAuthentication getPasswordAuthentication() {
-                return new PasswordAuthentication(username, password);
-            }
-        });
-        MimeMessage message = new MimeMessage(session);
         System.out.println("Persona E-mails: " + personas.getEmail() + " | " + personas.getEmail2());
-        try {
-            if (personas.getEmail().contains("@") && personas.getEmail() != null) {
-                List<String> correos = new ArrayList<>();
-                correos.add(personas.getEmail());
-                if (personas.getEmail2() != null && personas.getEmail2().contains("@") && personas.getEmail2() != "-") {
-                    correos.add(personas.getEmail2());
-                }
-                InternetAddress[] destinatarios = new InternetAddress[correos.size()];
-                for (int i = 0; i < correos.size(); i++) {
-                    destinatarios[i] = new InternetAddress(correos.get(i));
-                }
-                session.getProperties().put("mail.smtp.strattls.enable", "true");
-                MimeBodyPart mimeBodyPart = new MimeBodyPart();
-                mimeBodyPart.setText("Factura timbrada correctamente: " + archivoId.getArchivoPdf());
-                //FileOutputStream fos = new FileOutputStream(new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/images/qr.png")));
-                FileOutputStream fos = new FileOutputStream(new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Archivos/archivoPdf.pdf")));
-                fos.write(archivoId.getArchivoPdf());
-                fos.close();
-                MimeBodyPart mimeArchivoPdf = new MimeBodyPart();
-                mimeArchivoPdf.attachFile(new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Archivos/archivoPdf.pdf")));
-                MimeBodyPart mimeArchivoXml = new MimeBodyPart();
-                mimeArchivoXml.attachFile(new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Archivos/xmlTimbrado.xml")));
-
-                MimeMultipart multipart = new MimeMultipart();
-                multipart.addBodyPart(mimeBodyPart);
-                multipart.addBodyPart(mimeArchivoPdf);
-                multipart.addBodyPart(mimeArchivoXml);
-                message.setFrom(new InternetAddress(username, cfdisId.getNombreEmisor()));
-                message.setSubject(cfdisId.getNombreEmisor());
-                message.addRecipients(Message.RecipientType.TO, destinatarios);
-                message.setContent(multipart);
-                //Enviar Mensaje
-                Transport transport = session.getTransport("smtp");
-                transport.connect(username, password);
-                transport.sendMessage(message, message.getAllRecipients());
-                transport.close();
-                FacesContext.getCurrentInstance().addMessage(null, new FacesMessage("Archivos enviados al correo " + personas.getEmail()));
-            } else {
-                FacesContext.getCurrentInstance().addMessage(null, new FacesMessage("El correo " + personas.getEmail() + " no es válido"));
+        if (personas.getEmail() != null && personas.getEmail().contains("@")) {
+            List<String> correos = new ArrayList<>();
+            correos.add(personas.getEmail());
+            if (personas.getEmail2() != null && personas.getEmail2().contains("@") && !"-".equals(personas.getEmail2())) {
+                correos.add(personas.getEmail2());
             }
-        } catch (MessagingException | UnsupportedEncodingException ex) {
-            FacesContext.getCurrentInstance().addMessage(null, new FacesMessage("Error al enviar correo"));
-        } catch (IOException ex) {
-            FacesContext.getCurrentInstance().addMessage(null, new FacesMessage("Error al enviar mensaje"));
+            String texto = "Factura timbrada correctamente.\n\n" + ServicioCorreo.leyendaCfdi(cfdisId.getNombreEmisor());
+            List<ServicioCorreo.Adjunto> adjuntos = new ArrayList<>();
+            adjuntos.add(new ServicioCorreo.Adjunto("archivoPdf.pdf", "application/pdf", archivoId.getArchivoPdf()));
+            adjuntos.add(new ServicioCorreo.Adjunto("xmlTimbrado.xml", "text/xml", archivoId.getArchivoXml()));
+            try {
+                servicioCorreo.enviarConAdjuntos(correos, cfdisId.getNombreEmisor(), cfdisId.getNombreEmisor(), texto, adjuntos);
+                FacesContext.getCurrentInstance().addMessage(null, new FacesMessage("Archivos enviados al correo " + personas.getEmail()));
+            } catch (MessagingException | RuntimeException ex) {
+                Logger.getLogger(FacturarNominaController.class.getName()).log(Level.WARNING, "No se pudo enviar el correo de la nómina", ex);
+                FacesContext.getCurrentInstance().addMessage(null, new FacesMessage("Error al enviar correo"));
+            }
+        } else {
+            FacesContext.getCurrentInstance().addMessage(null, new FacesMessage("El correo " + personas.getEmail() + " no es válido"));
         }
     }
 
@@ -2528,7 +2547,7 @@ public class FacturarNominaController implements Serializable {
                 rootElement.setAttributeNode(folio1);
             }//*/
             Attr fecha = doc.createAttribute("Fecha");
-            fecha.setValue(new SimpleDateFormat("YYYY-MM-dd'T'hh:mm:ss").format(cfdisId.getFechaExpedicion()));
+            fecha.setValue(new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss").format(cfdisId.getFechaExpedicion()));
             rootElement.setAttributeNode(fecha);
             Attr sello = doc.createAttribute("Sello");
             sello.setValue("");
@@ -2557,7 +2576,7 @@ public class FacturarNominaController implements Serializable {
             tipoCfdi.setValue(cfdisId.getTipoComprobante());
             rootElement.setAttributeNode(tipoCfdi);
             Attr lugarExp = doc.createAttribute("LugarExpedicion");
-            lugarExp.setValue(String.valueOf(cfdisId.getLugarExpedicion()));
+            lugarExp.setValue(mx.com.rocketnegocios.util.CodigoPostal.formatear(cfdisId.getLugarExpedicion()));
             rootElement.setAttributeNode(lugarExp);
 
             Attr cfdi = doc.createAttribute("xmlns:cfdi");
@@ -2780,7 +2799,7 @@ public class FacturarNominaController implements Serializable {
                 rootElement.setAttributeNode(folio1);
             }//*/
             Attr fecha = doc.createAttribute("Fecha");
-            fecha.setValue(new SimpleDateFormat("YYYY-MM-dd'T'hh:mm:ss").format(cfdisId.getFechaExpedicion()));
+            fecha.setValue(new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss").format(cfdisId.getFechaExpedicion()));
             rootElement.setAttributeNode(fecha);
             Attr sello = doc.createAttribute("Sello");
             sello.setValue("");
@@ -2830,7 +2849,7 @@ public class FacturarNominaController implements Serializable {
             metodoPago.setValue(cfdisId.getMetodoPago());
             rootElement.setAttributeNode(metodoPago);
             Attr lugarExp = doc.createAttribute("LugarExpedicion");
-            lugarExp.setValue(String.valueOf(cfdisId.getLugarExpedicion()));
+            lugarExp.setValue(mx.com.rocketnegocios.util.CodigoPostal.formatear(cfdisId.getLugarExpedicion()));
             rootElement.setAttributeNode(lugarExp);
 
             Attr cfdi = doc.createAttribute("xmlns:cfdi");

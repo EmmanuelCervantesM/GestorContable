@@ -686,50 +686,6 @@ public class RnGcDocumentosFiscalesTblController implements Serializable {
         return usuarioId.getTipoUsuario();
     }
 
-    public void updatePass() {
-        final String username = "conta-arc@rocketnegocios.com.mx";
-        final String password = "ga1mJ7$4";
-        Properties props = new Properties();
-        props.put("mail.smtp.host", "rocketnegocios.com.mx");
-        props.put("mail.smtp.starttls.enable", "true");
-        props.put("mail.smtp.port", "587");
-        props.put("mail.smtp.auth", "true");
-        props.put("mail.smtp.ssl.trust", "*");
-        System.out.println("props: " + props);
-        //Session session = Session.getDefaultInstance(props, null);
-        Session session = Session.getInstance(props, new javax.mail.Authenticator() {
-            protected PasswordAuthentication getPasswordAuthentication() {
-                return new PasswordAuthentication(username, password);
-            }
-        });
-        MimeMessage message = new MimeMessage(session);
-        try {
-            if (selected.getUsuarioClave().contains("@")) {
-                //Crear cuerpo del mensaje
-                session.getProperties().put("mail.smtp.strattls.enable", "true");
-                MimeBodyPart mimeBodyPart = new MimeBodyPart();
-                mimeBodyPart.setText("Su contraseña fue cambiada a " + selected.getContrasenia());
-
-                MimeMultipart multiPart = new MimeMultipart();
-                multiPart.addBodyPart(mimeBodyPart);
-                message.setFrom(new InternetAddress(username, "Cambio de contraseña"));                                     //Agregar remitente
-                message.setSubject("Cambio de contraseña");                                                                       //Agregar asunto al correo
-                message.addRecipient(Message.RecipientType.TO, new InternetAddress(selected.getUsuarioClave()));        //Agregar destinatario(s)
-                message.setContent(multiPart);                                                                                       //Agregar cuerpo del mensaje
-                //Enviar mensaje
-                Transport transport = session.getTransport("smtp");
-                transport.connect(username, password);
-                transport.sendMessage(message, message.getAllRecipients());
-                transport.close();
-                persist(PersistAction.UPDATE, ResourceBundle.getBundle("/Bundle").getString("RnGcUsuariosTblUpdatedPass") + selected.getUsuarioClave());
-            } else {
-                FacesContext.getCurrentInstance().addMessage(null, new FacesMessage("El correo " + selected.getUsuarioClave() + " no es valido"));
-            }
-        } catch (MessagingException | UnsupportedEncodingException ex) {
-            FacesContext.getCurrentInstance().addMessage(password, new FacesMessage("Error al enviar Correo"));
-        }
-    }
-
     public void onRowSelect(SelectEvent event) {
         JsfUtil.addSuccessMessage("Usuario seleccionado: " + ((RnGcUsuariosTbl) event.getObject()).getUsuarioClave());
     }

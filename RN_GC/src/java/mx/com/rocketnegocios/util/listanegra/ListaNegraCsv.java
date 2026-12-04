@@ -6,9 +6,13 @@ import java.nio.charset.Charset;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Calendar;
+import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import mx.com.rocketnegocios.entities.RnGcListaNegraTbl;
 
@@ -24,6 +28,15 @@ public final class ListaNegraCsv {
 
     public static final Pattern RFC_VALIDO = Pattern.compile("[A-ZÑ&]{3,4}[0-9]{6}[A-Z0-9]{3}");
 
+    /** Máscara que usa el SAT cuando no publica el RFC (solo X, de 11 a 13 caracteres). */
+    public static final Pattern RFC_NO_PUBLICADO = Pattern.compile("X{11,13}");
+
+    /** Título del CSV: "Información actualizada al 31 de octubre de 2026; ...". */
+    static final Pattern ACTUALIZADA_AL = Pattern.compile("actualizada al (\\d{1,2}) de ([a-z]+) de (\\d{4})", Pattern.CASE_INSENSITIVE);
+
+    private static final List<String> MESES = Arrays.asList("enero", "febrero", "marzo", "abril", "mayo", "junio",
+            "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre");
+
     private ListaNegraCsv() {
     }
 
@@ -31,12 +44,30 @@ public final class ListaNegraCsv {
     public static class Resultado {
 
         private final List<RnGcListaNegraTbl> filas = new ArrayList<>();
+        private final List<RnGcListaNegraTbl> sinRfc = new ArrayList<>();
         private final List<String> errores = new ArrayList<>();
         private final List<String> repetidos = new ArrayList<>();
         private String error;
+        private Date actualizadoAl;
+
+        /**
+         * Fecha de "Información actualizada al ..." del título del archivo: es la fecha de la
+         * publicación del SAT. Null si el título no la trae.
+         */
+        public Date getActualizadoAl() {
+            return actualizadoAl;
+        }
 
         public List<RnGcListaNegraTbl> getFilas() {
             return filas;
+        }
+
+        /**
+         * Contribuyentes que el SAT publica sin RFC (viene como {@code XXXXXXXXXXXX}): traen
+         * nombre y situación, se guardan con RFC vacío y no cuentan como error.
+         */
+        public List<RnGcListaNegraTbl> getSinRfc() {
+            return sinRfc;
         }
 
         /** Registros que no se cargaron, con el motivo ("Registro 12: RFC ..."). */
@@ -45,8 +76,8 @@ public final class ListaNegraCsv {
         }
 
         /**
-         * RFC que vienen más de una vez (episodios distintos): se queda solo el episodio
-         * que empezó al último y los demás se informan aquí.
+         * Episodios de un RFC que vienen más de una vez y no se muestran: se queda el del último
+         * movimiento y los demás se informan aquí (los abiertos se guardan aparte, CTR-12.2).
          */
         public List<String> getRepetidos() {
             return repetidos;
@@ -55,6 +86,34 @@ public final class ListaNegraCsv {
         /** Error que rechaza el archivo completo; null si el archivo se leyó. */
         public String getError() {
             return error;
+        }
+    }
+
+    /** Folio de la cabecera de una carga del CSV: "SAT 69-B actualizado al 31/10/2026". */
+    public static String folio(TipoListaNegra tipo, Date actualizadoAl) {
+        return "SAT " + tipo.getEtiqueta() + " actualizado al " + new java.text.SimpleDateFormat("dd/MM/yyyy").format(actualizadoAl);
+    }
+
+    /** La fecha de "actualizada al D de mes de AAAA" del texto, o null si no viene o no es válida. */
+    static Date actualizadaAl(String texto) {
+        Matcher m = ACTUALIZADA_AL.matcher(texto == null ? "" : texto);
+        if (!m.find()) {
+            return null;
+        }
+        String mes = m.group(2).toLowerCase(java.util.Locale.ROOT);
+        int numMes = MESES.indexOf("setiembre".equals(mes) ? "septiembre" : mes);
+        int dia = Integer.parseInt(m.group(1));
+        if (numMes < 0 || dia < 1 || dia > 31) {
+            return null;
+        }
+        Calendar c = Calendar.getInstance();
+        c.clear();
+        c.setLenient(false);
+        c.set(Integer.parseInt(m.group(3)), numMes, dia);
+        try {
+            return c.getTime();
+        } catch (IllegalArgumentException ex) {
+            return null; // 31 de noviembre, etc.
         }
     }
 
@@ -68,7 +127,7 @@ public final class ListaNegraCsv {
         int encabezado = -1;
         for (int i = 0; i < registros.size() && i < 10; i++) {
             List<String> reg = registros.get(i);
-            if (reg.size() > 1 && "RFC".equalsIgnoreCase(reg.get(1).trim())) {
+            if (reg.size() > tipo.getColumnaRfc() && "RFC".equalsIgnoreCase(reg.get(tipo.getColumnaRfc()).trim())) {
                 encabezado = i;
                 break;
             }
@@ -77,14 +136,16 @@ public final class ListaNegraCsv {
             r.error = "No se encontró el encabezado (columna RFC). El archivo no es un listado del SAT.";
             return r;
         }
+        for (int i = 0; i < encabezado && r.actualizadoAl == null; i++) {
+            r.actualizadoAl = actualizadaAl(String.join(",", registros.get(i)));
+        }
         int columnas = registros.get(encabezado).size();
         if (columnas != tipo.getColumnasCsv()) {
             r.error = "El archivo tiene " + columnas + " columnas y la lista " + tipo.getEtiqueta()
                     + " lleva " + tipo.getColumnasCsv() + ". Revise que eligió la lista correcta.";
             return r;
         }
-        Map<String, RnGcListaNegraTbl> porRfc = new LinkedHashMap<>();
-        Map<String, Integer> registroDe = new LinkedHashMap<>();
+        Map<String, List<Episodio>> porRfc = new LinkedHashMap<>();
         for (int i = encabezado + 1; i < registros.size(); i++) {
             List<String> reg = registros.get(i);
             int fila = i + 1;
@@ -95,54 +156,94 @@ public final class ListaNegraCsv {
                 r.errores.add("Registro " + fila + ": trae " + reg.size() + " columnas en lugar de " + columnas + ".");
                 continue;
             }
-            String rfc = limpiarRfc(reg.get(1));
-            if (!RFC_VALIDO.matcher(rfc).matches()) {
-                r.errores.add("Registro " + fila + ": RFC «" + reg.get(1).trim() + "» no tiene formato válido.");
+            String rfc = limpiarRfc(reg.get(tipo.getColumnaRfc()));
+            if (RFC_NO_PUBLICADO.matcher(rfc).matches()) {
+                r.sinRfc.add(mapear(tipo, "", reg));
                 continue;
             }
-            RnGcListaNegraTbl nueva = tipo == TipoListaNegra.LISTA_69B ? mapear69B(rfc, reg) : mapear69BBis(rfc, reg);
-            RnGcListaNegraTbl previa = porRfc.get(rfc);
-            if (previa == null) {
-                porRfc.put(rfc, nueva);
-                registroDe.put(rfc, fila);
-            } else if (masReciente(nueva, previa)) {
-                r.repetidos.add("RFC " + rfc + ": se tomó el registro " + fila + " (" + nueva.getSituacionContribuyente()
-                        + ") en lugar del " + registroDe.get(rfc) + " (" + previa.getSituacionContribuyente() + ").");
-                porRfc.put(rfc, nueva);
-                registroDe.put(rfc, fila);
-            } else {
-                r.repetidos.add("RFC " + rfc + ": se tomó el registro " + registroDe.get(rfc) + " (" + previa.getSituacionContribuyente()
-                        + ") en lugar del " + fila + " (" + nueva.getSituacionContribuyente() + ").");
+            if (!RFC_VALIDO.matcher(rfc).matches()) {
+                r.errores.add("Registro " + fila + ": RFC «" + reg.get(tipo.getColumnaRfc()).trim() + "» no tiene formato válido.");
+                continue;
             }
+            RnGcListaNegraTbl nueva = mapear(tipo, rfc, reg);
+            // la columna «No» solo la traen los listados que tienen el RFC en la segunda columna
+            String no = tipo.getColumnaRfc() > 0 ? reg.get(0) : "";
+            porRfc.computeIfAbsent(rfc, k -> new ArrayList<>()).add(new Episodio(fila, no, nueva));
         }
-        r.filas.addAll(porRfc.values());
+        for (Map.Entry<String, List<Episodio>> e : porRfc.entrySet()) {
+            r.filas.add(elegir(e.getKey(), e.getValue(), r.repetidos));
+        }
         return r;
     }
 
+    /** Un renglón del CSV: su número de registro en el archivo, la columna «No» y sus datos. */
+    private static final class Episodio {
+
+        final int fila;
+        final String no;
+        final RnGcListaNegraTbl ln;
+
+        Episodio(int fila, String no, RnGcListaNegraTbl ln) {
+            this.fila = fila;
+            this.no = no;
+            this.ln = ln;
+        }
+    }
+
     /**
-     * Entre dos episodios del mismo RFC, el vigente es el que empezó al último (la
-     * fecha más antigua de su renglón). Si empatan, gana el estado más grave.
+     * CTR-12.2: de los episodios de un RFC se muestra el del último movimiento; los demás se
+     * informan en {@code repetidos} y los que siguen en Presunto o Definitivo se guardan en el
+     * elegido como episodios abiertos, del movimiento más nuevo al más viejo.
+     */
+    private static RnGcListaNegraTbl elegir(String rfc, List<Episodio> episodios, List<String> repetidos) {
+        Episodio elegido = episodios.get(0);
+        for (Episodio e : episodios) {
+            if (masReciente(e.ln, elegido.ln)) {
+                elegido = e;
+            }
+        }
+        List<Episodio> otros = new ArrayList<>();
+        for (Episodio e : episodios) {
+            if (e != elegido) {
+                otros.add(e);
+                repetidos.add("RFC " + rfc + ": se tomó el registro " + elegido.fila + " (" + elegido.ln.getSituacionContribuyente()
+                        + ") en lugar del " + e.fila + " (" + e.ln.getSituacionContribuyente() + ").");
+            }
+        }
+        otros.sort((a, b) -> masReciente(a.ln, b.ln) ? -1 : masReciente(b.ln, a.ln) ? 1 : 0);
+        List<EpisodioAbierto> abiertos = new ArrayList<>();
+        for (Episodio e : otros) {
+            EpisodioAbierto abierto = EpisodioAbierto.de(e.no, e.ln);
+            if (abierto != null) {
+                abiertos.add(abierto);
+            }
+        }
+        elegido.ln.setEpisodiosAbiertos(EpisodioAbierto.aTexto(abiertos));
+        return elegido.ln;
+    }
+
+    /**
+     * CTR-12.2: entre dos episodios del mismo RFC se muestra el del último movimiento (la fecha
+     * más nueva de cualquiera de sus publicaciones, en el SAT o en el DOF). Si empatan, gana el
+     * estado más grave.
      */
     static boolean masReciente(RnGcListaNegraTbl a, RnGcListaNegraTbl b) {
-        int cmp = Long.compare(inicio(a), inicio(b));
+        int cmp = Long.compare(ultimoMovimiento(a), ultimoMovimiento(b));
         if (cmp != 0) {
             return cmp > 0;
         }
         return gravedad(a.getSituacionContribuyente()) > gravedad(b.getSituacionContribuyente());
     }
 
-    private static long inicio(RnGcListaNegraTbl ln) {
-        long min = Long.MAX_VALUE;
+    private static long ultimoMovimiento(RnGcListaNegraTbl ln) {
+        long max = 0;
         for (String f : new String[]{ln.getPublicacionSATpresuntos(), ln.getPublicacionDOFpresuntos(),
             ln.getPublicacionSATdesvirtuados(), ln.getPublicacionDOFdesvirtuados(),
             ln.getPublicacionSATdefinitivos(), ln.getPublicacionDOFdefinitivos(),
             ln.getPublicacionSATsentencia(), ln.getPublicacionDOFsentencia()}) {
-            long t = fecha(f);
-            if (t > 0 && t < min) {
-                min = t;
-            }
+            max = Math.max(max, fecha(f));
         }
-        return min == Long.MAX_VALUE ? 0 : min;
+        return max;
     }
 
     /**
@@ -197,12 +298,40 @@ public final class ListaNegraCsv {
         return SemaforoListaNegra.VERDE.equals(c) ? 1 : 0;
     }
 
-    /** RFC en mayúsculas y sin espacios; en un RFC, U+FFFD solo pudo haber sido una "Ñ". */
+    /** RFC en mayúsculas y sin espacios (también el espacio duro 0xA0); en un RFC, U+FFFD solo pudo haber sido una "Ñ". */
     public static String limpiarRfc(String rfc) {
         if (rfc == null) {
             return "";
         }
-        return rfc.replace('�', 'Ñ').replaceAll("\\s+", "").toUpperCase();
+        return rfc.replace('�', 'Ñ').replaceAll("[\\s\u00A0]+", "").toUpperCase();
+    }
+
+    private static RnGcListaNegraTbl mapear(TipoListaNegra tipo, String rfc, List<String> c) {
+        switch (tipo) {
+            case LISTA_69B:
+                return mapear69B(rfc, c);
+            case LISTA_69_FIRMES:
+            case LISTA_69_EXIGIBLES:
+            case LISTA_69_NO_LOCALIZADOS:
+            case LISTA_69_SENTENCIAS:
+                return mapear69(rfc, c);
+            default:
+                return mapear69BBis(rfc, c);
+        }
+    }
+
+    /**
+     * Artículo 69: RFC, razón social, tipo de persona, supuesto, fecha de primera publicación y
+     * entidad. El supuesto («FIRMES») es la situación y la fecha de primera publicación se guarda
+     * como publicación del SAT.
+     */
+    private static RnGcListaNegraTbl mapear69(String rfc, List<String> c) {
+        RnGcListaNegraTbl ln = new RnGcListaNegraTbl();
+        ln.setRfc(rfc);
+        ln.setNombreContribuyente(texto(c.get(1)));
+        ln.setSituacionContribuyente(texto(c.get(3)));
+        ln.setPublicacionSATdefinitivos(texto(c.get(4)));
+        return ln;
     }
 
     private static RnGcListaNegraTbl mapear69B(String rfc, List<String> c) {

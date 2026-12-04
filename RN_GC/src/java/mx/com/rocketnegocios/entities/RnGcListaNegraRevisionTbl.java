@@ -37,7 +37,7 @@ public class RnGcListaNegraRevisionTbl implements Serializable {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id")
     private Integer id;
-    @Column(name = "fuente")
+    @Column(name = "fuente", length = LARGO_FUENTE)
     private String fuente;
     @Column(name = "fecha")
     @Temporal(TemporalType.DATE)
@@ -53,6 +53,9 @@ public class RnGcListaNegraRevisionTbl implements Serializable {
     @Column(name = "fechaRevision")
     @Temporal(TemporalType.TIMESTAMP)
     private Date fechaRevision;
+
+    /** Largo de la columna fuente (varchar); «CSV 69 Créditos firmes» lleva 22 caracteres. */
+    public static final int LARGO_FUENTE = 50;
 
     /** Fuente de un CSV del SAT, p. ej. "CSV 69-B". */
     public static String fuenteCsv(String etiquetaLista) {
