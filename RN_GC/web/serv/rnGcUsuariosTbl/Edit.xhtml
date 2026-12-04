@@ -22,9 +22,7 @@
                         <p:outputLabel value="#{bundle.CreateRnGcUsuariosTblLabel_usuarioClave}"  for="usuarioClave" />
                         <p:inputText id="usuarioClave" value="#{rnGcUsuariosTblController.selected.usuarioClave}" style="width: 160px" title="#{bundle.CreateRnGcUsuariosTblTitle_usuarioClave}" required="true" requiredMessage="#{bundle.CreateRnGcUsuariosTblRequiredMessage_usuarioClave}"/>
                         <p:outputLabel value="#{bundle.CreateRnGcUsuariosTblLabel_contrasenia}" for="contrasenia" />
-                        <p:inputText id="contrasenia" value="#{rnGcUsuariosTblController.selected.contrasenia}" style="width: 160px" title="#{bundle.CreateRnGcUsuariosTblTitle_contrasenia}" required="true" requiredMessage="#{bundle.CreateRnGcUsuariosTblRequiredMessage_contrasenia}">
-                            <f:validateLength minimum="8"/>
-                        </p:inputText>
+                        <p:password id="contrasenia" value="#{rnGcUsuariosTblController.nuevaContrasenia}" style="width: 160px" title="#{bundle.CreateRnGcUsuariosTblTitle_contrasenia}" placeholder="Vacía: no se cambia" redisplay="false"/>
                         <p:outputLabel value="E-mail: "  for="correo" />
                         <p:inputText id="correo" value="#{rnGcUsuariosTblController.selected.email}" style="width: 160px" title="E-mail" required="true" requiredMessage="Se requiere el E-mail"/>
                         <p:outputLabel value="Contraseña e-mail:" for="contraseniaCorreo" />

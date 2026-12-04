@@ -91,6 +91,8 @@ public class RnGcUsuariosTblController implements Serializable {
     private int totalUsuarios;
     private boolean valor = true, editar = false;
     private RnGcUsuariosTbl usuarioEditar;
+    /** Contraseña nueva escrita en la edición; vacía deja la que ya tiene el usuario. */
+    private String nuevaContrasenia;
     private List<RnGcPerfilesTbl> listaPerfiles = null;
     private RnGcUsuariosTbl usuarioCert, user;
 
@@ -306,8 +308,15 @@ public class RnGcUsuariosTblController implements Serializable {
     public void update() {
         usuarioId = usuarioFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario());
         if (selected != null) {
+            String nueva = nuevaContrasenia;
+            nuevaContrasenia = null;
+            String error = errorContraseniaNueva(nueva);
+            if (error != null) {
+                JsfUtil.addErrorMessage(error);
+                return;
+            }
             try {
-                selected.setContrasenia(encriptarPwd(selected.getContrasenia()));
+                selected.setContrasenia(contraseniaAlEditar(selected.getContrasenia(), nueva));
                 if (usuarioId.getTipoUsuario().equals("CO")) {
                     if (selected.getRfc().equals(usuarioId.getRfc())) {
                         eliminarUsuarioPerfil(selected);
@@ -323,6 +332,33 @@ public class RnGcUsuariosTblController implements Serializable {
                 Logger.getLogger(RnGcUsuariosTblController.class.getName()).log(Level.SEVERE, null, ex);
             }
         }
+    }
+
+    /**
+     * Contraseña que se guarda al editar un usuario. La guardada ya está cifrada: si el campo de la
+     * edición viene vacío se deja igual; si trae una nueva, se cifra una sola vez, como al crearlo.
+     */
+    static String contraseniaAlEditar(String guardada, String nueva) throws Exception {
+        if (nueva == null || nueva.isEmpty()) {
+            return guardada;
+        }
+        return new TrippleDes().encrypt(nueva);
+    }
+
+    /** Mensaje de error para la contraseña nueva de la edición, o null si está bien (vacía = no cambia). */
+    static String errorContraseniaNueva(String nueva) {
+        if (nueva != null && !nueva.isEmpty() && nueva.length() < 8) {
+            return "La contraseña nueva debe tener al menos 8 caracteres.";
+        }
+        return null;
+    }
+
+    public String getNuevaContrasenia() {
+        return nuevaContrasenia;
+    }
+
+    public void setNuevaContrasenia(String nuevaContrasenia) {
+        this.nuevaContrasenia = nuevaContrasenia;
     }
 
     public void destroy() {
