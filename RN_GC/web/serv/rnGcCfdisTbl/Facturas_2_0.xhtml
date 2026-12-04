@@ -1940,18 +1940,6 @@
                             <p:calendar id="fechaL" pattern="dd/MM/yyyy HH:mm:ss" value="#{facturarContoller.variableFecha}" showOn="button" locale="es"/>
                             <h:outputText value="Distancia a recorrer (km): " style="font-weight: bold;"/>
                             <p:inputText value="#{facturarContoller.variable}" style="width: 200px"/>
-                            <!--<h:outputText value="Selecciona una dirección:  " style="font-weight: bold;"/>
-                            <p:selectOneMenu id="direcc1" disabled="#{facturarContoller.isdFactura()}" filter="true" filterMatchMode="contains" value = "#{facturarContoller.direccion1}" style="width: 155px; margin-top: 9px">
-                                <f:selectItem itemLabel="Selecciona uno..."/>
-                                <f:selectItems value="#{rnGcDireccionesTblController.getItemsSelectOne(facturarContoller.cartaPorte.clienteProveedorId)}" 
-                                               var="dire1"
-                                               itemLabel="#{dire1.nombreCalle} No. #{dire1.numeroExterior}, #{dire1.colonia}, #{dire1.estado}"
-                                               itemValue="#{dire1}"/>
-                                <p:ajax update="direcciones"/>
-                            </p:selectOneMenu>
-                            <p:commandButton value="Usar dirección fiscal" style="width: 190px" id="factura" actionListener="#{facturarContoller.direccionFiscal()}" rendered="#{!facturarContoller.isdFactura()}" update="direccion1" />
-                            <p:commandButton value="Dejar de usar dirección fiscal" style="width: 190px" styleClass="ui-priority-secondary" id="factura1" actionListener="#{facturarContoller.direccionFiscal()}" rendered="#{facturarContoller.isdFactura()}" update="direccion1" />
-                            -->
                             
                         </h:panelGrid>
                         <h:panelGrid columns="8" cellpadding="4">
