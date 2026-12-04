@@ -16,7 +16,16 @@ public enum TipoListaNegra {
      * solo avisa, aunque sea el RFC de la cuenta; el proceso automático sí bloquea.
      */
     LISTA_69_FIRMES("69 Créditos firmes", 6, 0, false,
-            "https://wu1agsprosta001.blob.core.windows.net/agsc-publicaciones/Datos_abiertos/Documents_AGR/Firmes.csv");
+            "https://wu1agsprosta001.blob.core.windows.net/agsc-publicaciones/Datos_abiertos/Documents_AGR/Firmes.csv"),
+    /** Artículo 69 del CFF, créditos exigibles; mismo formato y regla que créditos firmes. */
+    LISTA_69_EXIGIBLES("69 Créditos exigibles", 6, 0, false,
+            "https://wu1agsprosta001.blob.core.windows.net/agsc-publicaciones/Datos_abiertos/Documents_AGR/Exigibles.csv"),
+    /** Artículo 69 del CFF, no localizados; mismo formato y regla que créditos firmes. */
+    LISTA_69_NO_LOCALIZADOS("69 No localizados", 6, 0, false,
+            "https://wu1agsprosta001.blob.core.windows.net/agsc-publicaciones/Datos_abiertos/Documents_AGR/No_localizados.csv"),
+    /** Artículo 69 del CFF, sentencias condenatorias por delito fiscal; mismo formato y regla que créditos firmes. */
+    LISTA_69_SENTENCIAS("69 Sentencias", 6, 0, false,
+            "https://wu1agsprosta001.blob.core.windows.net/agsc-publicaciones/Datos_abiertos/Documents_AGR/Sentencias.csv");
 
     private final String etiqueta;
     private final int columnasCsv;

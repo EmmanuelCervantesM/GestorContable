@@ -332,8 +332,13 @@ public class RnGcListaNegraTblController implements Serializable {
 
     /** Listas que se cargan desde el CSV del SAT. */
     public List<String> getTiposCsv() {
-        return Arrays.asList(TipoListaNegra.LISTA_69B.getEtiqueta(), TipoListaNegra.LISTA_69B_BIS.getEtiqueta(),
-                TipoListaNegra.LISTA_69_FIRMES.getEtiqueta());
+        List<String> tipos = new ArrayList<>();
+        for (TipoListaNegra t : TipoListaNegra.values()) {
+            if (t.getUrlCsv() != null) {
+                tipos.add(t.getEtiqueta());
+            }
+        }
+        return tipos;
     }
 
     /** Últimas revisiones de la actualización automática (solo administrador). */
@@ -376,14 +381,14 @@ public class RnGcListaNegraTblController implements Serializable {
         JsfUtil.addSuccessMessage("Se inició la revisión en segundo plano. Pulse \"Actualizar tabla\" en unos minutos para ver el resultado.");
     }
 
-    /** Carga el CSV del SAT de la lista elegida (69-B, 69-B Bis o 69 Créditos firmes). */
+    /** Carga el CSV del SAT de la lista elegida (69-B, 69-B Bis o una del artículo 69). */
     public void importarCsv(FileUploadEvent event) {
         if (!soloAdministrador()) {
             return;
         }
         TipoListaNegra tipo = TipoListaNegra.porEtiqueta(tipoImportar);
         if (tipo == null || tipo.getColumnasCsv() == 0) {
-            JsfUtil.addErrorMessage("Elija la lista (69-B, 69-B Bis o 69 Créditos firmes) antes de cargar el archivo.");
+            JsfUtil.addErrorMessage("Elija la lista (69-B, 69-B Bis o una del artículo 69) antes de cargar el archivo.");
             return;
         }
         ListaNegraCsv.Resultado lectura;

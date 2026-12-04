@@ -17,7 +17,7 @@
                     <ui:fragment rendered="#{rnGcListaNegraTblController.selected != null}">
                         <ui:param name="ln" value="#{rnGcListaNegraTblController.selected}"/>
                         <ui:param name="es49" value="#{ln.idTipoLista.tipoLista == '49 Bis X'}"/>
-                        <ui:param name="es69" value="#{ln.idTipoLista.tipoLista == '69 Créditos firmes'}"/>
+                        <ui:param name="es69" value="#{ln.idTipoLista.tipoLista.startsWith('69 ')}"/>
                         <p:panelGrid columns="2" style="margin-bottom:10px">
                             <h:outputText value="RFC"/>
                             <h:outputText value="#{empty ln.rfc ? 'Sin RFC publicado por el SAT' : ln.rfc}"/>

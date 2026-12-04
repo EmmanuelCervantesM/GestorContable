@@ -149,7 +149,7 @@
             <p:dialog id="AutomaticaDlg" widgetVar="AutomaticaDialog" modal="true" resizable="false" appendTo="@(body)" header="Actualización automática" width="900">
                 <h:form id="AutomaticaForm">
                     <p style="margin-top:0">
-                        El sistema revisa solo: los CSV del SAT (69-B, 69-B Bis y 69 Créditos firmes) diario a las 6:30, y solo los carga si el archivo cambió;
+                        El sistema revisa solo: los CSV del SAT (69-B, 69-B Bis y las del artículo 69: créditos firmes, créditos exigibles, no localizados y sentencias) diario a las 6:30, y solo los carga si el archivo cambió;
                         el DOF (49 Bis X) cada hora, día por día desde el 01/01/2026; y cada hora cruza los CFDI nuevos o modificados
                         contra las listas. Un CSV con error se reintenta cada hora y un día del DOF en cada revisión, hasta 3 veces;
                         al 3er fallo se avisa al administrador por correo y en esta pantalla.

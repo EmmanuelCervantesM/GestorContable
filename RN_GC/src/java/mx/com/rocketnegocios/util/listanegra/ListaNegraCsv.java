@@ -298,12 +298,12 @@ public final class ListaNegraCsv {
         return SemaforoListaNegra.VERDE.equals(c) ? 1 : 0;
     }
 
-    /** RFC en mayúsculas y sin espacios; en un RFC, U+FFFD solo pudo haber sido una "Ñ". */
+    /** RFC en mayúsculas y sin espacios (también el espacio duro 0xA0); en un RFC, U+FFFD solo pudo haber sido una "Ñ". */
     public static String limpiarRfc(String rfc) {
         if (rfc == null) {
             return "";
         }
-        return rfc.replace('�', 'Ñ').replaceAll("\\s+", "").toUpperCase();
+        return rfc.replace('�', 'Ñ').replaceAll("[\\s\u00A0]+", "").toUpperCase();
     }
 
     private static RnGcListaNegraTbl mapear(TipoListaNegra tipo, String rfc, List<String> c) {
@@ -311,6 +311,9 @@ public final class ListaNegraCsv {
             case LISTA_69B:
                 return mapear69B(rfc, c);
             case LISTA_69_FIRMES:
+            case LISTA_69_EXIGIBLES:
+            case LISTA_69_NO_LOCALIZADOS:
+            case LISTA_69_SENTENCIAS:
                 return mapear69(rfc, c);
             default:
                 return mapear69BBis(rfc, c);
