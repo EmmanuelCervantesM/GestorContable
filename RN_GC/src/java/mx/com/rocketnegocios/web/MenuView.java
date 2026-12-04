@@ -24,9 +24,13 @@ import org.primefaces.model.menu.DefaultMenuItem;
 import org.primefaces.model.menu.DefaultMenuModel;
 import org.primefaces.model.menu.DefaultSubMenu;
 import org.primefaces.model.menu.MenuModel;
+// para los timepos de espera 
+import javax.faces.bean.SessionScoped;
+import java.io.Serializable;
 
 @ManagedBean
-public class MenuView {
+@SessionScoped
+public class MenuView implements Serializable{
 
     @EJB
     private RnGcUsuariosPerfilesTblFacade usuarioPerfilFacade;
@@ -48,6 +52,7 @@ public class MenuView {
     private List<RnGcFuncionesTbl> funsiones;
 
     private MenuModel model;
+    private Integer idUsuarioMenu;
 
     @PostConstruct
     public void init() {
@@ -249,6 +254,7 @@ public class MenuView {
                 }else{*/
         // 
         asignacionMenuModuloFunciones();
+        idUsuarioMenu = usuarioFirmado.obtenerIdUsuario();
         //}
         //}
 
@@ -276,8 +282,14 @@ public class MenuView {
         }//*/
     //   asignacionMenuModuloFunciones();
     // }
+    // EL meni se arma una vez por sesion; si cambia elusuario firmado se vuelve a armar 
     public MenuModel getModel() {
-        return model;
+        int idActual = usuarioFirmado.obtenerIdUsuario();
+        if (model == null || idUsuarioMenu == null || idUsuarioMenu != idActual){
+            asignacionMenuModuloFunciones();
+            idUsuarioMenu = idActual; 
+        }
+        return model; 
     }
 
     public void save() {

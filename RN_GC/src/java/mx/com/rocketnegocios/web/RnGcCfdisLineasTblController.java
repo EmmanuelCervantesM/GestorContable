@@ -2269,7 +2269,7 @@ public class RnGcCfdisLineasTblController implements Serializable {
             if (usuarioFirmado.esAdministrador()) {
                 emitidos = cfdisFacade.findAll();
             } else {
-                emitidos = cfdisFacade.obtenerEmitidos(usuario.getRfc());
+                emitidos = cfdisFacade.obtenerEmitidosPorRfcs(obtenerRfcsAlcance());
             }
         } catch (NoResultException ex) {
             ex.printStackTrace();
@@ -2283,13 +2283,25 @@ public class RnGcCfdisLineasTblController implements Serializable {
             if (usuarioFirmado.esAdministrador()) {
                 recibidos = cfdisFacade.findAll();
             } else {
-                recibidos = cfdisFacade.obtenerRecibidos(usuario.getRfc());
+                recibidos = cfdisFacade.obtenerRecibidosPorRfcs(obtenerRfcsAlcance());
             }
         } catch (NoResultException ex) {
             ex.printStackTrace();
         }
         return recibidos;
     }
+
+    private List<String> obtenerRfcsAlcance() {
+        List<String> rfcs = new ArrayList<>();
+        for (Integer id : usuarioFirmado.obtenerIdsAlcance()) {
+            RnGcUsuariosTbl u = usuarioFacade.obtenerUsuarioPorId(id);
+            if (u != null && u.getRfc() != null) {
+                rfcs.add(u.getRfc());
+            }
+        }
+        return rfcs;
+    }
+
 
     public void cancelarFactura(RnGcCfdisTbl cfdi) throws Exception {
         Sefactura sf = mx.com.rocketnegocios.util.ConfigPac.cliente(); // antes: http://www.jonima.com.mx:3014 (ver ConfigPac)

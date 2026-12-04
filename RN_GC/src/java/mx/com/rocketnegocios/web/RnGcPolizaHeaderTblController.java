@@ -189,28 +189,47 @@ public class RnGcPolizaHeaderTblController implements Serializable {
 
     /** Se llama al dar clic en "Aceptar" del modal */
     public void agregarNuevaLinea() {
-        if (nuevaLinea == null) {
-            FacesContext.getCurrentInstance().addMessage(null,
-                new FacesMessage(FacesMessage.SEVERITY_ERROR,
-                                 "Error", "No hay información de la nueva línea"));
+        String error = validarAsiento(nuevaLinea);
+        if (error != null) {
+            JsfUtil.addErrorMessage(error);
+            FacesContext.getCurrentInstance().validationFailed();
             return;
         }
-
-        nuevaLinea.setPolizaHeaderId(selected);
-
-        if (itemsPolizaLineas == null) {
-            itemsPolizaLineas = new ArrayList<>();
-        }
-
-        itemsPolizaLineas.add(nuevaLinea);
-
-        // Recalcular totales al agregar
+        getItemsPolizaLineas().add(nuevaLinea);
         calcularSuma();
-
-        // Dejar lista una nueva línea para el siguiente asiento
         nuevaLinea = new RnGcPolizaLineasTbl();
     }
-    
+
+    private double monto(Double valor) {
+        return valor == null ? 0.0 : Math.round(valor * 100.0) / 100.0;
+    }
+
+    /** Devuelve el error del asiento, o null si es correcto. */
+    private String validarAsiento(RnGcPolizaLineasTbl linea) {
+        if (linea == null || linea.getCatalogoCuentasId() == null) {
+            return "Selecciona la cuenta del asiento.";
+        }
+        double c = monto(linea.getCargo());
+        double a = monto(linea.getAbono());
+        linea.setCargo(c);
+        linea.setAbono(a);
+        if (c < 0 || a < 0) {
+            return "El cargo y el abono no pueden ser negativos.";
+        }
+        if (c > 0 && a > 0) {
+            return "Captura solo cargo o solo abono, no los dos.";
+        }
+        if (c == 0 && a == 0) {
+            return "Captura un cargo o un abono mayor a cero.";
+        }
+        return null;
+    }
+
+    /** Se compara con == porque los asientos nuevos todavía no tienen id. */
+    public void quitarAsiento(RnGcPolizaLineasTbl linea) {
+        getItemsPolizaLineas().removeIf(l -> l == linea);
+        calcularSuma();
+    }
     // getItemsPolizaLineas debe asegurar que nunca sea null:
     public List<RnGcPolizaLineasTbl> getItemsPolizaLineas() {
         if (itemsPolizaLineas == null) {
@@ -331,6 +350,12 @@ public class RnGcPolizaHeaderTblController implements Serializable {
         selected = new RnGcPolizaHeaderTbl();
         lineaSelected = new RnGcPolizaLineasTbl();
         tipoPolizaIdSeleccionado = null;
+        itemsPolizaLineas = new ArrayList<>();
+        nuevaLinea = new RnGcPolizaLineasTbl();
+        cargos = 0.0;
+        abonos = 0.0;
+        diferencia = 0.0;
+        selected.setEstatus("V");
         initializeEmbeddableKey();
 
         // 1. Obtener el id del usuario firmado
@@ -525,39 +550,38 @@ public class RnGcPolizaHeaderTblController implements Serializable {
         }
     }
 
-    public void crear(){
-        System.out.println("selected: " + selected + " receptor: " + selected.getReceptor());
-        try{
-            // 1) Primero validamos que cuadre la póliza
+    public void crear() {
+        try {
             if (!validarPolizaCuadrada()) {
-                // Si no cuadra, NO guardamos nada
                 return;
             }
-
-            // 2) Ya cuadra, ahora sí seguimos con la lógica que ya tenías
-            if (actualizarNumeroPoliza()) {
-                System.out.println("Dentro de If --------");
-                setEmbeddableKeys();
-                selected.setFechaCreacion(new Date());
-                selected.setCreadoPor(usuarioFirmado.obtenerIdUsuario());
-                selected = getFacade().refreshFromDB(selected);
-                System.out.println("Creo encabezado de poliza: " + selected.getId());
-                guardarAciento();
-                obtenerpolizasPorUsuario();
-            } else {
-                // actualizarNumeroPoliza() ya agrego el mensaje de error
+            if (!actualizarNumeroPoliza()) {
                 FacesContext.getCurrentInstance().validationFailed();
                 return;
             }
+            Date ahora = new Date();
+            Integer uid = usuarioFirmado.obtenerIdUsuario();
+            setEmbeddableKeys();
+            selected.setFechaCreacion(ahora);
+            selected.setCreadoPor(uid);
+            for (RnGcPolizaLineasTbl linea : itemsPolizaLineas) {
+                linea.setSucursal("-");
+                linea.setCreadoPor(uid);
+                linea.setFechaCreacion(ahora);
+                linea.setUltimaActualizacionPor(uid);
+                linea.setUltimaFechaActualizacion(ahora);
+            }
+            RnGcPolizaHeaderTbl guardada = ejbFacade.guardarConLineas(selected, itemsPolizaLineas);
+            JsfUtil.addSuccessMessage("Póliza " + guardada.getNumeroPoliza() + " guardada.");
+            obtenerpolizasPorUsuario();
             itemsPolizaLineas = new ArrayList<>();
             selected = new RnGcPolizaHeaderTbl();
-        } catch(Exception e){
-            System.out.print("ErrorCrearPoliza: "+ e.getLocalizedMessage());
+        } catch (Exception e) {
+            Logger.getLogger(getClass().getName()).log(Level.SEVERE, "Error al crear la póliza", e);
             JsfUtil.addErrorMessage("No se pudo guardar la póliza: " + e.getLocalizedMessage());
             FacesContext.getCurrentInstance().validationFailed();
         }
     }
-
     public void guardarAciento() {
         if (itemsPolizaLineas != null && !itemsPolizaLineas.isEmpty()) {
             for (RnGcPolizaLineasTbl linea : itemsPolizaLineas) {
@@ -586,8 +610,8 @@ public class RnGcPolizaHeaderTblController implements Serializable {
         }
 
         for (RnGcPolizaLineasTbl item : itemsPolizaLineas) {
-            cargos = cargos + item.getCargo();
-            abonos = abonos + item.getAbono();
+            cargos = cargos + monto(item.getCargo());
+            abonos = abonos + monto(item.getAbono());
         }
         diferencia = cargos - abonos;
     }
@@ -856,12 +880,25 @@ public class RnGcPolizaHeaderTblController implements Serializable {
             FacesContext.getCurrentInstance().validationFailed();
             return false;
         }
-
+        // nuevo 2026 
+        if (itemsPolizaLineas.size() < 2) {
+            JsfUtil.addErrorMessage("La póliza debe tener al menos dos asientos.");
+            FacesContext.getCurrentInstance().validationFailed();
+            return false;
+        }
+        for (RnGcPolizaLineasTbl linea : itemsPolizaLineas) {
+            String error = validarAsiento(linea);
+            if (error != null) {
+                JsfUtil.addErrorMessage(error);
+                FacesContext.getCurrentInstance().validationFailed();
+                return false;
+            }
+        }
         // Diferencia entre cargos y abonos
         diferencia = cargos - abonos;
 
         // Tolerancia por si después usas decimales
-        double tolerancia = 0.000001;
+        double tolerancia = 0.005;
         if (Math.abs(diferencia) > tolerancia) {
             String detalle = String.format("Cargos: %.2f | Abonos: %.2f | Diferencia: %.2f",
                                            cargos, abonos, diferencia);

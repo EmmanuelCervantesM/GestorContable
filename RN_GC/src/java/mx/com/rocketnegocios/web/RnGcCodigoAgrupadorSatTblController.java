@@ -124,10 +124,15 @@ public class RnGcCodigoAgrupadorSatTblController implements Serializable {
         return getFacade().findAll();
     }
 
-    public List<RnGcCodigoAgrupadorSatTbl> getItemsAvailableSelectOne() {
-        return getFacade().findAll();
-    }
+    // Los códigos SAT casi no cambian: se leen una vez por sesión
+    private List<RnGcCodigoAgrupadorSatTbl> itemsSelectOne;
 
+    public List<RnGcCodigoAgrupadorSatTbl> getItemsAvailableSelectOne() {
+        if (itemsSelectOne == null) {
+            itemsSelectOne = getFacade().findAll();
+        }
+        return itemsSelectOne;
+    }
     @FacesConverter(forClass = RnGcCodigoAgrupadorSatTbl.class)
     public static class RnGcCodigoAgrupadorSatTblControllerConverter implements Converter {
 

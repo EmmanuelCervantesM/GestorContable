@@ -16,6 +16,8 @@ import javax.validation.ConstraintViolation;
 import javax.validation.ConstraintViolationException;
 import mx.com.rocketnegocios.entities.RnGcPolizaHeaderTbl;
 import mx.com.rocketnegocios.entities.RnGcUsuariosTbl;
+///////////////Polizas//////
+import mx.com.rocketnegocios.entities.RnGcPolizaLineasTbl;
 
 /**
  *
@@ -154,5 +156,15 @@ public class RnGcPolizaHeaderTblFacade extends AbstractFacade<RnGcPolizaHeaderTb
             System.out.println("No hay polizas para ese grupo de ususarios");
         }
         return lista;
+    }
+    public RnGcPolizaHeaderTbl guardarConLineas(RnGcPolizaHeaderTbl header, List<RnGcPolizaLineasTbl>lineas){
+        RnGcPolizaHeaderTbl guardada = em.merge(header);
+        em.flush();
+        for (RnGcPolizaLineasTbl linea : lineas){
+            linea.setPolizaHeaderId(guardada);
+            em.merge(linea);
+        }
+        em.flush();
+        return guardada;
     }
 }

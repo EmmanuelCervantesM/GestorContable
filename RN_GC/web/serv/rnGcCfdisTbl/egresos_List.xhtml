@@ -14,9 +14,10 @@
         </ui:define>
 
         <ui:define name="body">
+        <f:event type="preRenderView" listener="#{rnGcCfdisTblController.cargarRecibidos()}"/>
             <h:form id="RnGcCfdisFacturasTblListForm">
                 <p:panel header="Recibidos">
-                    <p:dataTable id="datalist" value="#{rnGcCfdisTblController.obtenerRecibidos()}" var="item"
+                    <p:dataTable id="datalist" value="#{rnGcCfdisTblController.listaRecibidos}" var="item"
                                  selectionMode="single" selection="#{rnGcCfdisLineasTblController.cfdiId}"
                                  paginator="true" scrollable="true"
                                  rowKey="#{item.id}" resizableColumns="true"

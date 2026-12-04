@@ -78,7 +78,7 @@
                                 <p:ajax update="codigoPostal"/>
                             </p:selectOneMenu>
                             <p:outputLabel value="Municipio" for="ciudad" />
-                            <p:inputText id="ciudad" style="width: 160px" value="#{rnGcPersonas_clientesTblController.selected.ciudad}" required="true" requiredMessage="La ciudad es necesaria." title="#{bundle.CreateRnGcPersonasTblTitle_ciudad}" />
+                            <p:inputText id="ciudad" style="width: 160px" value="#{rnGcPersonas_clientesTblController.selected.ciudad}" title="#{bundle.CreateRnGcPersonasTblTitle_ciudad}" />
                             <p:outputLabel value="#{bundle.CreateRnGcPersonasTblLabel_localidad}" for="localidad" />
                             <p:inputText id="localidad" style="width: 160px" value="#{rnGcPersonas_clientesTblController.selected.localidad}" title="#{bundle.CreateRnGcPersonasTblTitle_localidad}"/>
                             <p:outputLabel value="#{bundle.CreateRnGcPersonasTblLabel_codigoPostal}" for="codigoPostal" />
@@ -90,7 +90,7 @@
                                                itemValue="#{codPostal.CCodigoPostal}"/>
                             </p:selectOneMenu>
                             <p:outputLabel value="#{bundle.CreateRnGcPersonasTblLabel_calle}" for="calle" />
-                            <p:inputText id="calle" style="width: 160px" value="#{rnGcPersonas_clientesTblController.selected.domicilio}" title="#{bundle.CreateRnGcPersonasTblTitle_calle}" required="true" requiredMessage="#{bundle.CreateRnGcPersonasTblRequiredMessage_calle}"/>
+                            <p:inputText id="calle" style="width: 160px" value="#{rnGcPersonas_clientesTblController.selected.domicilio}" title="#{bundle.CreateRnGcPersonasTblTitle_calle}"/>
                             <p:outputLabel value="#{bundle.CreateRnGcPersonasTblLabel_noExt}" for="noExt" />
                             <p:inputText id="noExt" style="width: 160px" value="#{rnGcPersonas_clientesTblController.selected.noExt}" title="#{bundle.CreateRnGcPersonasTblTitle_noExt}" required="true" requiredMessage="#{bundle.CreateRnGcPersonasTblRequiredMessage_noExt}"/>
                             <p:outputLabel value="#{bundle.CreateRnGcPersonasTblLabel_noInt}" for="noInt" />

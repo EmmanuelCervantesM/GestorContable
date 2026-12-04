@@ -14,6 +14,7 @@ import javax.persistence.JoinColumn;
 import javax.persistence.ManyToOne;
 import javax.persistence.NamedQueries;
 import javax.persistence.NamedQuery;
+import javax.persistence.OneToMany;
 import javax.persistence.PrePersist;
 import javax.persistence.PreUpdate;
 import javax.persistence.Table;
@@ -22,6 +23,7 @@ import javax.persistence.TemporalType;
 import javax.persistence.Transient;
 import javax.validation.constraints.Size;
 import javax.xml.bind.annotation.XmlTransient;
+
 
 @Entity
 @Table(name = "rn_gc_catalogo_cuentas_tbl")
@@ -45,8 +47,13 @@ import javax.xml.bind.annotation.XmlTransient;
     @NamedQuery(
         name = "RnGcCatalogoCuentasTbl.findByRfcUser",
         query = "SELECT c FROM RnGcCatalogoCuentasTbl c WHERE c.rfc = :rfc AND c.creadoPor = :creadoPor AND c.adicional1 = :diot"
+    ),
+    @NamedQuery(
+        name = "RnGcCatalogoCuentasTbl.findByRfc",
+        query = "SELECT c FROM RnGcCatalogoCuentasTbl c WHERE c.rfc = :rfc"
     )
 })
+
 public class RnGcCatalogoCuentasTbl implements Serializable {
 
     private static final long serialVersionUID = 1L;
@@ -129,6 +136,7 @@ public class RnGcCatalogoCuentasTbl implements Serializable {
     @ManyToOne(optional = false)
     
     private RnGcCodigoAgrupadorSatTbl codigoAgrupadorSatId;
+    @OneToMany(mappedBy = "catalogoCuentasId")
     private Collection<RnGcPolizaLineasTbl> rnGcPolizaLineasTblCollection;
 
     // ===== CONSTRUCTORES =====

@@ -28,6 +28,7 @@ public class RnGcCatalogosusosTblController implements Serializable {
     @EJB
     private mx.com.rocketnegocios.beans.RnGcCatalogosusosTblFacade ejbFacade;
     private List<RnGcCatalogosusosTbl> items = null;
+    private List<RnGcCatalogosusosTbl> itemsSelectOne = null;
     private RnGcCatalogosusosTbl selected;
     private UsuarioFirmado usuarioFirmado = new UsuarioFirmado();
 
@@ -66,11 +67,13 @@ public class RnGcCatalogosusosTblController implements Serializable {
         persist(PersistAction.CREATE, ResourceBundle.getBundle("/Bundle").getString("RnGcCatalogosusosTblCreated"));
         if (!JsfUtil.isValidationFailed()) {
             items = null;    // Invalidate list of items to trigger re-query.
+            itemsSelectOne = null;
         }
     }
 
     public void update() {
         persist(PersistAction.UPDATE, ResourceBundle.getBundle("/Bundle").getString("RnGcCatalogosusosTblUpdated"));
+        itemsSelectOne = null;
     }
 
     public void destroy() {
@@ -78,6 +81,7 @@ public class RnGcCatalogosusosTblController implements Serializable {
         if (!JsfUtil.isValidationFailed()) {
             selected = null; // Remove selection
             items = null;    // Invalidate list of items to trigger re-query.
+            itemsSelectOne = null;
         }
     }
 
@@ -125,7 +129,10 @@ public class RnGcCatalogosusosTblController implements Serializable {
     }
 
     public List<RnGcCatalogosusosTbl> getItemsAvailableSelectOne() {
-        return getFacade().findAll();
+        if (itemsSelectOne == null) {
+            itemsSelectOne = getFacade().findAll();
+        }
+        return itemsSelectOne;
     }
 
     @FacesConverter(forClass = RnGcCatalogosusosTbl.class)

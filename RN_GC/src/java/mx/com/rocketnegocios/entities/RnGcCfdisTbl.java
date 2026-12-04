@@ -16,6 +16,7 @@ import javax.persistence.Basic;
 import javax.persistence.CascadeType;
 import javax.persistence.Column;
 import javax.persistence.Entity;
+import javax.persistence.FetchType;
 import javax.persistence.GeneratedValue;
 import javax.persistence.GenerationType;
 import javax.persistence.Id;
@@ -242,6 +243,7 @@ public class RnGcCfdisTbl implements Serializable {
     @JoinColumn(name = "certificados_Id", referencedColumnName = "Id")
     @ManyToOne
     private RnGcCertificadosTbl certificados_Id;
+    @Basic(fetch = FetchType.LAZY)
     @Column(name = "xmlTrama")
     private String xmlTrama;
     @Size(max = 250)

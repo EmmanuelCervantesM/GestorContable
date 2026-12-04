@@ -7,11 +7,7 @@ package mx.com.rocketnegocios.beans;
 
 import javax.annotation.security.PermitAll;
 import java.math.BigDecimal;
-import java.util.ArrayList;
-import java.util.Calendar;
-import java.util.Collections;
-import java.util.Date;
-import java.util.List;
+
 import javax.ejb.Stateless;
 import javax.persistence.EntityManager;
 import javax.persistence.NoResultException;
@@ -1342,5 +1338,24 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
             System.out.println("No hay cuentas para ese grupo de usuarios :(");
         }
         return lista; 
+    }
+    
+    /**
+     * Guarda varias cuentas en una sola transacción.
+     * Si una falla, se revierte todo y no queda ninguna guardada.
+     */
+    public void crearVarias(List<RnGcCatalogoCuentasTbl> cuentas) {
+        for (RnGcCatalogoCuentasTbl c : cuentas) {
+            em.persist(c);
+        }
+        em.flush();
+    }
+    //Cuantos renglones de poliza usan esta cuenta
+    public long contarMovimientos(RnGcCatalogoCuentasTbl cuenta) {
+        Long n = em.createQuery(
+                "SELECT COUNT(l) FROM RnGcPolizaLineasTbl l WHERE l.catalogoCuentasId = :cuenta", Long.class)
+            .setParameter("cuenta", cuenta)
+            .getSingleResult();
+        return n == null ? 0 : n;
     }
 }

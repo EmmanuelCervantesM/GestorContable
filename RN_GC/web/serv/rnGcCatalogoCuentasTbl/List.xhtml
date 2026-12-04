@@ -15,16 +15,15 @@
         </ui:define>
 
         <ui:define name="body">
-            <h:form id="RnGcCatalogoCuentasTblListForm">
+                        <h:form id="RnGcCatalogoCuentasTblListForm">
+                <f:event type="preRenderView" listener="#{rnGcCatalogoCuentasTblController.alEntrarPantalla}"/>
                 <p:growl id="mssg" life="5000" showDetail="true"/>
                 <p:panel header="#{bundle.ListRnGcCatalogoCuentasTblTitle}">
-                    <p:dataTable id="datalist" value="#{rnGcCatalogoCuentasTblController.obtenerCuentasPorUsuario()}" var="item" scrollable="true"
+                    <p:dataTable id="datalist" value="#{rnGcCatalogoCuentasTblController.cuentasUsuario}" var="item" scrollable="true"
                                  selectionMode="single" selection="#{rnGcCatalogoCuentasTblController.selected}" paginator="true"
                                  rowKey="#{item.id}" rows="10" widgetVar="catalogoCuentasTable" rowsPerPageTemplate="10,20,30,40,50">
-
-                        <p:ajax event="rowSelect"   update="createButton viewButton editButton deleteButton cargaMasivaButton"/>
-                        <p:ajax event="rowUnselect" update="createButton viewButton editButton deleteButton cargaMasivaButton"/>
-
+                        <p:ajax event="rowSelect"   update="viewButton editButton deleteButton"/>
+                        <p:ajax event="rowUnselect" update="viewButton editButton deleteButton"/>
                         <f:facet name="header">
                             <p:outputPanel>
                                 <h:outputText value="Buscar en todos los campos:" />
@@ -119,11 +118,10 @@
                                                             } else {
                                                                 PF('PeriodoNoActivoDialogo').show();
                                                             }"/>
-                            <p:commandButton value="Exportar en excel" ajax="false" actionListener="#{rnGcCatalogoCuentasTblController.exportarExcel(ActionEvent)}"/>
-                            <p:commandButton value="Exportar en pdf" ajax="false" actionListener="#{rnGcCatalogoCuentasTblController.exportarPdf()}">
-                                <p:fileDownload value="#{rnGcCatalogoCuentasTblController.downLoadFile}" />
+                                                      <p:commandButton value="Exportar en XML" ajax="false" icon="fa fa-arrow-down"
+                                             actionListener="#{rnGcCatalogoCuentasTblController.catalogoCuentasXML()}">
+                                <p:fileDownload value="#{rnGcCatalogoCuentasTblController.downLoadFile1}"/>
                             </p:commandButton>
-                            <p:commandButton value="Exportar en XML" ajax="false" icon="fa fa-arrow-down"><p:fileDownload value="#{rnGcCatalogoCuentasTblController.downLoadFile}"/></p:commandButton> 
                             <p:commandButton value="Descargar Plantilla" ajax="false" actionListener="#{rnGcCatalogoCuentasTblController.decargarPlantilla1()}">
                                 <p:fileDownload value="#{rnGcCatalogoCuentasTblController.downLoadFileP}" />
                             </p:commandButton>
