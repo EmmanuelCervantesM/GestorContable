@@ -428,6 +428,11 @@ public class RnGcListaNegraTblController implements Serializable {
             JsfUtil.addErrorMessage("La carga falló y no se guardó nada: " + ex.getLocalizedMessage());
             return;
         }
+        if (!r.isConfirmada()) {
+            Logger.getLogger(this.getClass().getName()).log(Level.SEVERE, "CTR-12: la carga del CSV {0} se revirtió", tipo.getEtiqueta());
+            JsfUtil.addErrorMessage("La carga se revirtió y no se guardó nada (la transacción no se confirmó, posible timeout). Intente de nuevo.");
+            return;
+        }
         if (r.getAvisos() > 0) {
             correoAvisos.enviarResumenes(inicio);
         }

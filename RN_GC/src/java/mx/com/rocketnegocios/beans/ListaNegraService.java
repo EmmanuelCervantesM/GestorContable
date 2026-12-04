@@ -22,9 +22,13 @@ import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import javax.annotation.Resource;
 import javax.ejb.Stateless;
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
+import javax.transaction.Status;
+import javax.transaction.Synchronization;
+import javax.transaction.TransactionSynchronizationRegistry;
 import mx.com.rocketnegocios.entities.RnGcListaNegraAvisoTbl;
 import mx.com.rocketnegocios.entities.RnGcListaNegraDofTbl;
 import mx.com.rocketnegocios.entities.RnGcListaNegraRevisionTbl;
@@ -53,8 +57,14 @@ public class ListaNegraService {
     @PersistenceContext(unitName = "RN_GCPU")
     private EntityManager em;
 
+    @Resource
+    private TransactionSynchronizationRegistry registroTx;
+
     /** Resultado de una carga. */
     public static class Resumen {
+
+        /** True solo si la transacción de la carga se confirmó (la escribe {@link #vigilar}). */
+        private volatile boolean confirmada;
 
         private int nuevos;
         private int actualizados;
@@ -98,6 +108,14 @@ public class ListaNegraService {
         /** Contribuyentes que el SAT publica sin RFC ({@code XXXXXXXXXXXX}); se guardan con RFC vacío. */
         public int getSinRfc() {
             return sinRfc;
+        }
+
+        /**
+         * True si la carga quedó guardada. GlassFish revierte sin lanzar excepción la transacción
+         * que excede su timeout, así que regresar de importar no basta para saber que se guardó.
+         */
+        public boolean isConfirmada() {
+            return confirmada;
         }
     }
 
@@ -172,6 +190,8 @@ public class ListaNegraService {
      */
     public Resumen importar(TipoListaNegra tipo, List<RnGcListaNegraTbl> filas, List<RnGcListaNegraTbl> sinRfc,
             int idUsuario, String folio, Date fechaPublicacion, boolean listadoCompleto) {
+        Resumen resumen = new Resumen();
+        registroTx.registerInterposedSynchronization(vigilar(resumen));
         Date ahora = new Date();
         RnGcTipoListaNegraTbl cabecera = new RnGcTipoListaNegraTbl();
         cabecera.setTipoLista(tipo.getEtiqueta());
@@ -199,7 +219,6 @@ public class ListaNegraService {
             }
         }
 
-        Resumen resumen = new Resumen();
         List<Cambio> cambios = new ArrayList<>();
         Set<String> enArchivo = new HashSet<>();
         int pendientes = 0;
@@ -274,6 +293,20 @@ public class ListaNegraService {
         }
         resumen.avisos += cruzarCfdiDeRfcs(entraron, ahora);
         return resumen;
+    }
+
+    /** Anota en el resumen si la transacción de la carga se confirmó o se revirtió. */
+    static Synchronization vigilar(Resumen resumen) {
+        return new Synchronization() {
+            @Override
+            public void beforeCompletion() {
+            }
+
+            @Override
+            public void afterCompletion(int status) {
+                resumen.confirmada = status == Status.STATUS_COMMITTED;
+            }
+        };
     }
 
     /**

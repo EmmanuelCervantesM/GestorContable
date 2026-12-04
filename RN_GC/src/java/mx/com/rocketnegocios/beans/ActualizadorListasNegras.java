@@ -153,6 +153,13 @@ public class ActualizadorListasNegras {
             Date inicioCarga = new Date();
             ListaNegraService.Resumen r = servicio.importar(tipo, lectura.getFilas(), lectura.getSinRfc(), USUARIO_SISTEMA,
                     folio, fechaPublicacion, true);
+            if (!r.isConfirmada()) {
+                // Sin la marca del archivo, para que el reintento lo vuelva a bajar y cargar.
+                registrar(fuente, null, RnGcListaNegraRevisionTbl.ERROR, null,
+                        "La carga del archivo publicado el " + publicado + " (" + lectura.getFilas().size()
+                        + " RFC) se revirtió y no se guardó nada; la transacción no se confirmó (posible timeout).");
+                return;
+            }
             registrar(fuente, null, RnGcListaNegraRevisionTbl.OK, cab.getEtag(),
                     "Cargado el archivo publicado el " + publicado + ": " + lectura.getFilas().size() + " RFC ("
                     + r.getNuevos() + " nuevos, " + r.getActualizados() + " actualizados, " + r.getSinCambios()

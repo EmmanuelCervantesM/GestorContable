@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE glassfish-ejb-jar PUBLIC "-//GlassFish.org//DTD GlassFish Application Server 3.1 EJB 3.1//EN" "http://glassfish.org/dtds/glassfish-ejb-jar_3_1-1.dtd">
+<!--
+    CTR-12: la carga completa del artículo 69 (créditos firmes, unos 260 mil RFC) va en una sola
+    transacción y tarda varios minutos. Con el timeout por omisión, GlassFish la revertía sin
+    lanzar excepción. Se da media hora solo a ListaNegraService.
+-->
+<glassfish-ejb-jar>
+  <enterprise-beans>
+    <ejb>
+      <ejb-name>ListaNegraService</ejb-name>
+      <cmt-timeout-in-seconds>1800</cmt-timeout-in-seconds>
+    </ejb>
+  </enterprise-beans>
+</glassfish-ejb-jar>
