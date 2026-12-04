@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<cfdi:Comprobante xsi:schemaLocation="http://www.sat.gob.mx/cfd/4 http://www.sat.gob.mx/sitio_internet/cfd/4/cfdv40.xsd http://www.sat.gob.mx/CartaPorte31 http://www.sat.gob.mx/sitio_internet/cfd/CartaPorte/CartaPorte31.xsd" Version="4.0" Fecha="2026-10-23T17:27:28" Sello="QUJD" FormaPago="03" NoCertificado="30001000000500003416" Certificado="QUJD" SubTotal="11910.71" Moneda="MXN" Total="13340.00" TipoDeComprobante="I" Exportacion="01" MetodoPago="PUE" LugarExpedicion="90200" xmlns:cfdi="http://www.sat.gob.mx/cfd/4" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:cartaporte31="http://www.sat.gob.mx/CartaPorte31">
+  <cfdi:Emisor Rfc="XIQB891116QE4" Nombre="OPERADOR DE PRUEBA" RegimenFiscal="612" />
+  <cfdi:Receptor Rfc="EKU9003173C9" Nombre="EMPRESA DE PRUEBA" DomicilioFiscalReceptor="03340" RegimenFiscalReceptor="601" UsoCFDI="G03" />
+  <cfdi:Conceptos>
+    <cfdi:Concepto ClaveProdServ="78121603" Cantidad="1.00" ClaveUnidad="E48" Unidad="Unidad de servicio" Descripcion="SERVICIO DE GRUA" ValorUnitario="11910.71" Importe="11910.710000" ObjetoImp="02">
+      <cfdi:Impuestos>
+        <cfdi:Traslados>
+          <cfdi:Traslado Base="11910.710000" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="1905.720000" />
+        </cfdi:Traslados>
+        <cfdi:Retenciones>
+          <cfdi:Retencion Base="11910.710000" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.040000" Importe="476.428400" />
+        </cfdi:Retenciones>
+      </cfdi:Impuestos>
+    </cfdi:Concepto>
+  </cfdi:Conceptos>
+  <cfdi:Impuestos TotalImpuestosTrasladados="1905.72" TotalImpuestosRetenidos="476.43">
+    <cfdi:Retenciones>
+      <cfdi:Retencion Impuesto="002" Importe="476.43" />
+    </cfdi:Retenciones>
+    <cfdi:Traslados>
+      <cfdi:Traslado Base="11910.71" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="1905.72" />
+    </cfdi:Traslados>
+  </cfdi:Impuestos>
+  <cfdi:Complemento>
+    <cartaporte31:CartaPorte Version="3.1" IdCCP="CCC5CE2A-69A8-4DFB-898D-945E80F9CBCB" TranspInternac="No" TotalDistRec="256">
+      <cartaporte31:Ubicaciones>
+        <cartaporte31:Ubicacion TipoUbicacion="Origen" RFCRemitenteDestinatario="EKU9003173C9" FechaHoraSalidaLlegada="2026-10-26T00:00:00">
+          <cartaporte31:Domicilio Calle="CALLE UNO" Referencia="CALLE UNO CERCA DE CASA VARGAS" Municipio="006" Estado="TLA" Pais="MEX" CodigoPostal="90218" />
+        </cartaporte31:Ubicacion>
+        <cartaporte31:Ubicacion TipoUbicacion="Destino" RFCRemitenteDestinatario="EKU9003173C9" FechaHoraSalidaLlegada="2026-10-26T00:00:00" DistanciaRecorrida="256.00">
+          <cartaporte31:Domicilio Calle="CALLE DOS" NumeroExterior="24" Localidad="01" Referencia="SAN ANTONIO DE LA PUNTA" Municipio="014" Estado="QUE" Pais="MEX" CodigoPostal="76136" />
+        </cartaporte31:Ubicacion>
+      </cartaporte31:Ubicaciones>
+      <cartaporte31:Mercancias PesoBrutoTotal="2500.000" UnidadPeso="KGM" NumTotalMercancias="1">
+        <cartaporte31:Mercancia BienesTransp="25101611" Descripcion="TRACTOCAMION" Cantidad="1.000000" ClaveUnidad="H87" PesoEnKg="2500" />
+        <cartaporte31:Autotransporte PermSCT="TPAF01" NumPermisoSCT="PERMISO000001">
+          <cartaporte31:IdentificacionVehicular ConfigVehicular="GPLATA" PesoBrutoVehicular="2500.00" PlacaVM="ABC123" AnioModeloVM="2018" />
+          <cartaporte31:Seguros AseguraRespCivil="QUALITAS" PolizaRespCivil="POLIZA0001" />
+        </cartaporte31:Autotransporte>
+      </cartaporte31:Mercancias>
+      <cartaporte31:FiguraTransporte>
+        <cartaporte31:TiposFigura TipoFigura="01" RFCFigura="XIQB891116QE4" NumLicencia="LIC000001" NombreFigura="OPERADOR DE PRUEBA" />
+      </cartaporte31:FiguraTransporte>
+    </cartaporte31:CartaPorte>
+    <tfd:TimbreFiscalDigital xmlns:tfd="http://www.sat.gob.mx/TimbreFiscalDigital" xsi:schemaLocation="http://www.sat.gob.mx/TimbreFiscalDigital http://www.sat.gob.mx/sitio_internet/cfd/TimbreFiscalDigital/TimbreFiscalDigitalv11.xsd" Version="1.1" UUID="00000000-0000-4000-8000-000000000000" FechaTimbrado="2026-10-23T17:28:08" RfcProvCertif="SAT970701NN3" SelloCFD="QUJD" NoCertificadoSAT="30001000000500003416" SelloSAT="QUJD" />
+  </cfdi:Complemento>
+</cfdi:Comprobante>

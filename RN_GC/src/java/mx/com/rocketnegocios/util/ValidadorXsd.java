@@ -26,9 +26,9 @@ import org.xml.sax.SAXParseException;
  * A1: valida el XML del CFDI contra los esquemas del SAT antes de mandarlo al PAC, para no
  * gastar timbres en rechazos de esquema (como el de {@code Sindicalizado="Si"}).
  *
- * <p>Cubre CFDI 4.0, nómina 1.2 (rev. E) y pagos 2.0. Los XSD están en {@code util/xsd} y sus
- * {@code xs:import} se resuelven con esas copias: nunca se consulta al SAT por red. Un
- * complemento sin XSD local (Carta Porte, impuestos locales, IEDU…) no se valida ni se marca
+ * <p>Cubre CFDI 4.0, nómina 1.2 (rev. E), pagos 2.0 y carta porte 3.1. Los XSD están en
+ * {@code util/xsd} y sus {@code xs:import} se resuelven con esas copias: nunca se consulta al SAT
+ * por red. Un complemento sin XSD local (impuestos locales, IEDU…) no se valida ni se marca
  * como error. Para apagar la validación: JVM option {@code -Drn.gc.xsd.validar=false}.
  */
 public final class ValidadorXsd {
@@ -37,8 +37,9 @@ public final class ValidadorXsd {
     public static final String PROPIEDAD_VALIDAR = "rn.gc.xsd.validar";
 
     private static final String CARPETA = "/mx/com/rocketnegocios/util/xsd/";
-    private static final String[] ESQUEMAS = {"cfdv40.xsd", "nomina12.xsd", "Pagos20.xsd"};
-    private static final String[] IMPORTADOS = {"catCFDI.xsd", "tdCFDI.xsd", "catNomina.xsd", "catPagos.xsd"};
+    private static final String[] ESQUEMAS = {"cfdv40.xsd", "nomina12.xsd", "Pagos20.xsd", "CartaPorte31.xsd"};
+    private static final String[] IMPORTADOS = {"catCFDI.xsd", "tdCFDI.xsd", "catNomina.xsd", "catPagos.xsd",
+        "catCartaPorte.xsd", "catComExt.xsd"};
     /** Error de Xerces cuando un elemento de un {@code xs:any} estricto no tiene esquema. */
     private static final String SIN_ESQUEMA = "cvc-complex-type.2.4.c";
     private static final int MAX_ERRORES = 10;

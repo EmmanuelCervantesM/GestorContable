@@ -55,8 +55,9 @@ public class ValidadorXsdTest {
 
     @Test
     public void complementoSinXsdLocalNoEsError() throws IOException {
-        String cartaPorte = "<cartaporte31:CartaPorte xmlns:cartaporte31=\"http://www.sat.gob.mx/CartaPorte31\" Version=\"3.1\"/>";
-        String xml = nominaValida().replace("</cfdi:Complemento>", cartaPorte + "</cfdi:Complemento>");
+        String impLocal = "<implocal:ImpuestosLocales xmlns:implocal=\"http://www.sat.gob.mx/implocal\" version=\"1.0\""
+                + " TotaldeRetenciones=\"0.00\" TotaldeTraslados=\"0.00\"/>";
+        String xml = nominaValida().replace("</cfdi:Complemento>", impLocal + "</cfdi:Complemento>");
 
         List<String> errores = ValidadorXsd.revisar(xml);
 
