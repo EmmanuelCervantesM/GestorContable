@@ -15,7 +15,7 @@
         <ui:define name="body">
             <f:event type="preRenderView" listener="#{rnGcListaNegraTblController.alEntrarComparacion}"/>
             <h:form id="RnGcListaNegraTblListFormAuto">
-                <p:panel header="#{bundle.ListRnGcListaNegraTblTitle} Búsqueda Manual" collapsed="true" toggleable="true">
+                <p:panel header="#{bundle.ListRnGcListaNegraTblTitle} Búsqueda Manual" collapsed="false" toggleable="true">
                     <!-- CTR-12 (A4): búsqueda manual con semáforo y ligas al DOF. En la columna del nombre
                          va el contribuyente de la lista y, si el SAT no publicó su RFC, la leyenda. -->
                     <h:panelGrid columns="5" cellpadding="4" style="margin-bottom:8px">
@@ -30,6 +30,7 @@
                             <ui:param name="coincidencias" value="#{rnGcListaNegraTblController.busqeudaManual}"/>
                             <ui:param name="mostrarPersona" value="#{true}"/>
                             <ui:param name="etiquetaPersona" value="Contribuyente"/>
+                            <ui:param name="sinFiltros" value="#{true}"/>
                         </ui:include>
                     </h:panelGroup>
                 </p:panel>
