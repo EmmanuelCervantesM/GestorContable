@@ -81,6 +81,9 @@ public class RnGcNomSolicitudTrabajadorTbl implements Serializable {
     // @Max(value=?)  @Min(value=?)//if you know range of your decimal fields consider using these annotations to enforce field validation
     @Column(name = "SDI")
     private BigDecimal sdi;
+    /** MontoRecursoPropio de EntidadSNCF (solo con origen IM, nómina de gobierno). */
+    @Column(name = "montoRecursoPropio")
+    private BigDecimal montoRecursoPropio;
     @Column(name = "totalPercepciones")
     private BigDecimal totalPercepciones;
     @Column(name = "totalDeducciones")
@@ -263,4 +266,12 @@ public class RnGcNomSolicitudTrabajadorTbl implements Serializable {
         return "mx.com.rocketnegocios.entities.RnGcNomSolicitudTrabajadorTbl[ id=" + id + " ]";
     }
     
+
+    public BigDecimal getMontoRecursoPropio() {
+        return montoRecursoPropio;
+    }
+
+    public void setMontoRecursoPropio(BigDecimal montoRecursoPropio) {
+        this.montoRecursoPropio = montoRecursoPropio;
+    }
 }

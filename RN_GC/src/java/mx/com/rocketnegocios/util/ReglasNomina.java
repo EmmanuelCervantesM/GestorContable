@@ -21,7 +21,7 @@ import org.xml.sax.InputSource;
 public final class ReglasNomina {
 
     /** RFC de persona moral (12) o física (13), según el patrón de {@code tdCFDI.xsd}. */
-    private static final String NS_NOMINA = "http://www.sat.gob.mx/nomina12";
+    static final String NS_NOMINA = "http://www.sat.gob.mx/nomina12";
     /** Percepciones de separación o indemnización (NOM71). */
     private static final List<String> INDEMNIZACION = Arrays.asList("022", "023", "025");
     /** Percepciones de jubilación, pensión o retiro (NOM79). */
@@ -115,6 +115,30 @@ public final class ReglasNomina {
         return errores;
     }
 
+    /** NOM48 a NOM50: el MontoRecursoPropio solo con IM y menor que TotalPercepciones + TotalOtrosPagos. */
+    private static void revisarEntidadSncf(Element nomina, Element emisor, List<String> errores) {
+        Element entidad = emisor == null ? null : hijo(emisor, "EntidadSNCF");
+        if (entidad == null) {
+            return;
+        }
+        boolean mixtos = EntidadSncfNomina.MIXTOS.equals(entidad.getAttribute("OrigenRecurso"));
+        boolean conMonto = entidad.hasAttribute("MontoRecursoPropio");
+        if (mixtos && !conMonto) {
+            errores.add("NOM48: con OrigenRecurso IM debe existir MontoRecursoPropio.");
+        } else if (!mixtos && conMonto) {
+            errores.add("NOM49: MontoRecursoPropio solo va con OrigenRecurso IM.");
+        } else if (conMonto) {
+            BigDecimal percepciones = numero(nomina.getAttribute("TotalPercepciones"));
+            BigDecimal otrosPagos = numero(nomina.getAttribute("TotalOtrosPagos"));
+            BigDecimal monto = numero(entidad.getAttribute("MontoRecursoPropio"));
+            BigDecimal tope = (percepciones == null ? BigDecimal.ZERO : percepciones).add(otrosPagos == null ? BigDecimal.ZERO : otrosPagos);
+            if (monto == null || monto.compareTo(tope) >= 0) {
+                errores.add("NOM50: MontoRecursoPropio (" + entidad.getAttribute("MontoRecursoPropio")
+                        + ") debe ser menor que TotalPercepciones + TotalOtrosPagos (" + tope.toPlainString() + ").");
+            }
+        }
+    }
+
     private static void revisarNomina(Element nomina, List<String> errores) {
         Element emisor = hijo(nomina, "Emisor");
         Element receptor = hijo(nomina, "Receptor");
@@ -159,6 +183,7 @@ public final class ReglasNomina {
         }
 
         revisarCuenta(receptor, errores);
+        revisarEntidadSncf(nomina, emisor, errores);
 
         boolean indemnizacion = false;
         boolean jubilacion = false;
@@ -351,7 +376,7 @@ public final class ReglasNomina {
         }
     }
 
-    private static Document leer(String xml) {
+    static Document leer(String xml) {
         if (xml == null) {
             return null;
         }
