@@ -29,8 +29,6 @@ import java.util.ArrayList;
 public class Login implements Serializable {
     
     @EJB
-    private ServicioCorreo servicioCorreo;
-    @EJB
     private RnGcUsuariosPerfilesTblFacade rnGeUsuarioPerfilesTblFacade;
 
     @EJB
@@ -296,61 +294,6 @@ public class Login implements Serializable {
 
     public RnGcUsuariosTbl getRnGcUsuariosTbl(java.lang.Integer id) {
         return ejbFacade.find(id);
-    }
-
-    /** Avisa al usuario cómo pedir el cambio de contraseña, con el servicio único de correo. */
-    private boolean enviarAvisoContrasenia(String correo) {
-        try {
-            servicioCorreo.enviar(correo, "Cambio de contraseña",
-                    "Envia un correo al administrador del sistema para solicitar tu cambio de contraseña");
-            return true;
-        } catch (javax.mail.MessagingException | RuntimeException ex) {
-            java.util.logging.Logger.getLogger(Login.class.getName()).log(Level.WARNING, "No se pudo enviar el aviso de contraseña", ex);
-            return false;
-        }
-    }
-
-    public String modificarPassword() throws ClassNotFoundException {
-        System.out.println("Modificando Password");
-        int usuarioId = loginDAO.getUsuarioId(user);
-        String paginaCargar = "login.xhtml";
-        usuarioTbl = getRnGcUsuariosTbl(usuarioId);
-        if (usuarioTbl != null) {
-            if (!usuarioTbl.getUsuarioClave().contains("@")) {
-                FacesContext.getCurrentInstance().addMessage(
-                        "modifpwd",
-                        new FacesMessage(FacesMessage.SEVERITY_WARN,
-                                "La clave de usuario de " + usuarioTbl.getUsuarioClave() + " no es un correo valido",
-                                "Por favor solicita la actualización de tus datos"));
-                paginaCargar = "login.xhtml";
-                System.out.println("ModificarPassword: " + usuarioTbl.getUsuarioClave() + " No es un correo valido");
-            } else {
-                if (enviarAvisoContrasenia(usuarioTbl.getUsuarioClave())) {
-                    FacesContext.getCurrentInstance().addMessage(
-                            "modifPwd",
-                            new FacesMessage(FacesMessage.SEVERITY_INFO,
-                                    "Se ha enviado al correo " + usuarioTbl.getUsuarioClave() + " las instrucciones para cambiar la contraseña",
-                                    "Porfavor revisa tu bandeja de entrada y tu carpeta de spam"));
-                    paginaCargar = "postEnvio.xhtml";
-                    System.out.println("modificarPassword: Correo enviado a " + usuarioTbl.getUsuarioClave());
-                } else {
-                    FacesContext.getCurrentInstance().addMessage(
-                            "modifPwd",
-                            new FacesMessage(FacesMessage.SEVERITY_WARN,
-                                    "No fue posible enviar el correo electrónico a la dirección registrada",
-                                    "Porfavor solicita al administrador la actualización de tus datos"));
-                    System.out.println("modificarPassword: No fue posible enviar el correo a " + usuarioTbl.getUsuarioClave());
-                }
-            }
-        } else {
-            FacesContext.getCurrentInstance().addMessage(
-                    "modifPwd",
-                    new FacesMessage(FacesMessage.SEVERITY_WARN,
-                            "No se encuentra usuario con esta clave",
-                            "Por favor verifica tu información"));
-            System.out.println("El usuario no esta registrado");
-        }
-        return paginaCargar;
     }
 
     private void cargarPerfiles() throws ClassNotFoundException {

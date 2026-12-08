@@ -42,6 +42,18 @@ public class RnGcUsuariosTblFacade extends AbstractFacade<RnGcUsuariosTbl> {
         return usuarioId;
     }
 
+    public RnGcUsuariosTbl obtenerUsuarioPorEmail(String email) {
+        RnGcUsuariosTbl usuario = null;
+        try {
+            usuario = em.createNamedQuery("RnGcUsuariosTbl.findByEmail", RnGcUsuariosTbl.class)
+                    .setParameter("email", email)
+                    .getSingleResult();
+        } catch (NoResultException ex) {
+            System.out.println("No se encontro usuario utilizando email");
+        }
+        return usuario;
+    }
+
     public RnGcUsuariosTbl obtenerUsuarioId(String NombreCompleto) {
         RnGcUsuariosTbl usuarioId = null;
         System.out.println("obtenerUsuarioId");

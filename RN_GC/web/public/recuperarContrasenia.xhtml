@@ -1,0 +1,69 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml"
+      xmlns:h="http://xmlns.jcp.org/jsf/html"
+      xmlns:f="http://xmlns.jcp.org/jsf/core"
+      xmlns:p="http://primefaces.org/ui">
+    <h:head>
+        <title>Recuperar contraseña - Administración Contable</title>
+        <h:outputStylesheet library="css" name="jsfcrudRN.css"/>
+    </h:head>
+    <h:body>
+        <p:growl id="growl" showDetail="true" autoUpdate="true" />
+        <h:outputScript>
+            function togglePassword(id){
+                var el = document.getElementById('frmRecuperar:' + id);
+                if (el) {
+                    el.type = (el.type === 'password') ? 'text' : 'password';
+                }
+            }
+        </h:outputScript>
+
+        <div align="center" style="max-width: 460px; margin: 60px auto; text-align: left;">
+            <h2 style="text-align:center;">Recuperar contraseña</h2>
+            <h:form id="frmRecuperar">
+                <p:messages id="mensajes" showDetail="true" closable="true" autoUpdate="true" style="width:100%;" />
+
+                <p:panel rendered="#{recuperarContraseniaController.cambioExitoso}">
+                    <h3>Contraseña actualizada</h3>
+                    <p>Ya puedes ingresar con tu nueva contraseña.</p>
+                    <h:link outcome="/login.xhtml" value="Ir a ingresar" style="font-weight:bold;" />
+                </p:panel>
+
+                <p:panel rendered="#{!recuperarContraseniaController.cambioExitoso and !recuperarContraseniaController.codigoSolicitado}">
+                    <p:outputLabel value="Clave de usuario o correo electrónico:" />
+                    <p:inputText value="#{recuperarContraseniaController.usuarioClave}" style="width:100%;" />
+                    <br/><br/>
+                    <p:commandButton value="Enviar código" action="#{recuperarContraseniaController.solicitarCodigo()}" update="@form" style="width:100%;"/>
+                    <small style="color:#666">Te enviaremos un código de 6 dígitos al correo registrado.</small>
+                </p:panel>
+
+                <p:panel rendered="#{!recuperarContraseniaController.cambioExitoso and recuperarContraseniaController.codigoSolicitado}">
+                    <p:outputLabel value="Código de verificación:" />
+                    <p:inputText value="#{recuperarContraseniaController.codigoIngresado}" maxlength="6" placeholder="6 dígitos" autocomplete="off" style="width:100%;" />
+                    <small style="color:#666">Revisa tu correo registrado y la carpeta de spam. El código expira en 10 minutos.</small>
+                    <br/><br/>
+
+                    <p:outputLabel value="Nueva contraseña:" />
+                    <p:password id="nuevaContrasenia" value="#{recuperarContraseniaController.nuevaContrasenia}" autocomplete="new-password" style="width:100%;" />
+                    <h:selectBooleanCheckbox id="verNueva" onchange="togglePassword('nuevaContrasenia')" />
+                    <p:outputLabel for="verNueva" value=" Mostrar contraseña" />
+                    <br/><br/>
+
+                    <p:outputLabel value="Confirma la nueva contraseña:" />
+                    <p:password id="confirmarContrasenia" value="#{recuperarContraseniaController.confirmarContrasenia}" autocomplete="new-password" style="width:100%;" />
+                    <h:selectBooleanCheckbox id="verConfirmar" onchange="togglePassword('confirmarContrasenia')" />
+                    <p:outputLabel for="verConfirmar" value=" Mostrar contraseña" />
+                    <br/><br/>
+
+                    <p:commandButton value="Cambiar contraseña" action="#{recuperarContraseniaController.cambiarContrasenia()}" update="@form" style="width:100%;"/>
+                    <br/><br/>
+                    <p:commandLink value="No recibí el código / volver a empezar" action="#{recuperarContraseniaController.reiniciar()}" update="@form" style="font-size:12px;" />
+                </p:panel>
+
+                <br/><br/>
+                <h:link outcome="/login.xhtml" value="Regresar a ingresar" />
+            </h:form>
+        </div>
+    </h:body>
+</html>

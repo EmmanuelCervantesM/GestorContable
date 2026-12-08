@@ -68,7 +68,7 @@
 
                          <p:commandButton id="loginButton" action="#{login.validateUsernamePassword()}" value="Ingresar" accesskey="I"></p:commandButton>
                          <br/><br/>
-                        <p:commandLink id="modifPwd" action="#{login.modificarPassword()}" value="¿Olvidaste tu contraseña?"></p:commandLink>
+                        <h:link id="modifPwd" outcome="/public/recuperarContrasenia.xhtml" value="¿Olvidaste tu contraseña?" />
                         <br/><br/>
                         <h:link outcome="/public/crearCuenta.xhtml" value="¿No tienes cuenta?" />
 
