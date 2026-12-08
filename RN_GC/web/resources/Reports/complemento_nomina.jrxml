@@ -88,6 +88,8 @@
 	<parameter name="tipoContrato" class="java.lang.String"/>
 	<parameter name="sindicalizado" class="java.lang.String"/>
 	<parameter name="horarioTrabajo" class="java.lang.String"/>
+	<parameter name="leyendaHorasExtras" class="java.lang.String"/>
+	<parameter name="leyendaAdeudo" class="java.lang.String"/>
 	<parameter name="tipoJornada" class="java.lang.String"/>
 	<parameter name="tipoRegimen" class="java.lang.String"/>
 	<parameter name="banco" class="java.lang.String"/>
@@ -281,14 +283,18 @@
 				</graphicElement>
 			</line>
 			<staticText>
-				<reportElement x="372" y="332" width="77" height="11" uuid="93d401f3-f86d-425f-a966-dae862c43482"/>
+				<reportElement x="372" y="332" width="77" height="11" uuid="93d401f3-f86d-425f-a966-dae862c43482">
+					<printWhenExpression><![CDATA[$P{registroPatronal} != null && !$P{registroPatronal}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<textElement verticalAlignment="Middle">
 					<font size="8" isBold="true"/>
 				</textElement>
 				<text><![CDATA[Registro Patronal: ]]></text>
 			</staticText>
 			<staticText>
-				<reportElement x="372" y="312" width="77" height="11" uuid="66045e94-6106-479b-b356-866dfb7969e0"/>
+				<reportElement x="372" y="312" width="77" height="11" uuid="66045e94-6106-479b-b356-866dfb7969e0">
+					<printWhenExpression><![CDATA[$P{origenRecurso} != null && !$P{origenRecurso}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<textElement verticalAlignment="Middle">
 					<font size="8" isBold="true"/>
 				</textElement>
@@ -308,7 +314,9 @@
 				<text><![CDATA[CURP:]]></text>
 			</staticText>
 			<staticText>
-				<reportElement x="2" y="270" width="60" height="11" uuid="7f9bc65c-0965-4d0f-9013-767faf69ce81"/>
+				<reportElement x="2" y="270" width="60" height="11" uuid="7f9bc65c-0965-4d0f-9013-767faf69ce81">
+					<printWhenExpression><![CDATA[$P{NSS_Receptor} != null && !$P{NSS_Receptor}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<textElement verticalAlignment="Middle">
 					<font size="8" isBold="true"/>
 				</textElement>
@@ -322,18 +330,22 @@
 				<text><![CDATA[No. Empleado:]]></text>
 			</staticText>
 			<staticText>
-				<reportElement x="168" y="260" width="83" height="11" uuid="af0c1f5b-d435-4ee2-b90e-7e50e2ba7c03"/>
+				<reportElement x="168" y="260" width="83" height="11" uuid="af0c1f5b-d435-4ee2-b90e-7e50e2ba7c03">
+					<printWhenExpression><![CDATA[$P{fechaInicioLaboral} != null]]></printWhenExpression>
+				</reportElement>
 				<textElement verticalAlignment="Middle">
 					<font size="8" isBold="true"/>
 				</textElement>
 				<text><![CDATA[Fecha Inicio Laboral:]]></text>
 			</staticText>
 			<staticText>
-				<reportElement x="168" y="270" width="83" height="11" uuid="eadf3705-3619-4e63-9ec6-4c468e38bfad"/>
+				<reportElement x="168" y="270" width="83" height="11" uuid="eadf3705-3619-4e63-9ec6-4c468e38bfad">
+					<printWhenExpression><![CDATA[$P{antiguedad} != null && !$P{antiguedad}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<textElement verticalAlignment="Middle">
 					<font size="8" isBold="true"/>
 				</textElement>
-				<text><![CDATA[Antiguedad:]]></text>
+				<text><![CDATA[Antigüedad:]]></text>
 			</staticText>
 			<staticText>
 				<reportElement x="168" y="280" width="83" height="11" uuid="21c84ead-e15c-453e-ba58-562102bde93f"/>
@@ -343,28 +355,36 @@
 				<text><![CDATA[Tipo Contrato:]]></text>
 			</staticText>
 			<staticText>
-				<reportElement x="372" y="342" width="77" height="11" uuid="21666542-6831-43f1-a461-6e61e9ce9f16"/>
+				<reportElement x="372" y="342" width="77" height="11" uuid="21666542-6831-43f1-a461-6e61e9ce9f16">
+					<printWhenExpression><![CDATA[$P{sindicalizado} != null && !$P{sindicalizado}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<textElement verticalAlignment="Middle">
 					<font size="8" isBold="true"/>
 				</textElement>
 				<text><![CDATA[Sindicalizado:]]></text>
 			</staticText>
 			<staticText>
-				<reportElement x="168" y="304" width="83" height="11" uuid="38207d9a-8bc1-4375-ae2b-72c9d9c4b52f"/>
+				<reportElement x="168" y="304" width="83" height="11" uuid="38207d9a-8bc1-4375-ae2b-72c9d9c4b52f">
+					<printWhenExpression><![CDATA[$P{tipoJornada} != null && !$P{tipoJornada}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<textElement verticalAlignment="Middle">
 					<font size="8" isBold="true"/>
 				</textElement>
 				<text><![CDATA[Tipo Jornada:]]></text>
 			</staticText>
 			<staticText>
-				<reportElement x="2" y="291" width="60" height="11" uuid="949e800a-7515-4f29-8a11-eedcc745591b"/>
+				<reportElement x="2" y="291" width="60" height="11" uuid="949e800a-7515-4f29-8a11-eedcc745591b">
+					<printWhenExpression><![CDATA[$P{departamento} != null && !$P{departamento}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<textElement verticalAlignment="Middle">
 					<font size="7" isBold="true"/>
 				</textElement>
 				<text><![CDATA[Departamento:]]></text>
 			</staticText>
 			<staticText>
-				<reportElement x="2" y="312" width="60" height="11" uuid="6b4c7613-53e4-4720-96bc-63b3eda6664e"/>
+				<reportElement x="2" y="312" width="60" height="11" uuid="6b4c7613-53e4-4720-96bc-63b3eda6664e">
+					<printWhenExpression><![CDATA[$P{puesto} != null && !$P{puesto}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<textElement verticalAlignment="Middle">
 					<font size="8" isBold="true"/>
 				</textElement>
@@ -378,35 +398,45 @@
 				<text><![CDATA[Tipo Régimen:]]></text>
 			</staticText>
 			<staticText>
-				<reportElement x="2" y="322" width="60" height="21" uuid="260e2d39-905b-4413-bdb5-0fbabb6ec035"/>
+				<reportElement x="2" y="322" width="60" height="21" uuid="260e2d39-905b-4413-bdb5-0fbabb6ec035">
+					<printWhenExpression><![CDATA[$P{riesgoPuesto} != null && !$P{riesgoPuesto}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<textElement verticalAlignment="Middle">
 					<font size="7" isBold="true"/>
 				</textElement>
 				<text><![CDATA[Riesgo del puesto:]]></text>
 			</staticText>
 			<staticText>
-				<reportElement x="372" y="260" width="77" height="11" uuid="6e30cc3b-30ad-437f-9aa5-9cc75a181530"/>
+				<reportElement x="372" y="260" width="77" height="11" uuid="6e30cc3b-30ad-437f-9aa5-9cc75a181530">
+					<printWhenExpression><![CDATA[$P{banco} != null && !$P{banco}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<textElement verticalAlignment="Middle">
 					<font size="8" isBold="true"/>
 				</textElement>
 				<text><![CDATA[Banco:]]></text>
 			</staticText>
 			<staticText>
-				<reportElement x="372" y="270" width="77" height="11" uuid="e8c05ed6-0c4f-4337-a4fa-63e1f69128ba"/>
+				<reportElement x="372" y="270" width="77" height="11" uuid="e8c05ed6-0c4f-4337-a4fa-63e1f69128ba">
+					<printWhenExpression><![CDATA[$P{cuentaBancaria} != null && !$P{cuentaBancaria}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<textElement verticalAlignment="Middle">
 					<font size="8" isBold="true"/>
 				</textElement>
 				<text><![CDATA[Cuenta Bancaria:]]></text>
 			</staticText>
 			<staticText>
-				<reportElement x="372" y="280" width="77" height="11" uuid="777f9efb-e1a6-4686-a9ea-9b4e663a5544"/>
+				<reportElement x="372" y="280" width="77" height="11" uuid="777f9efb-e1a6-4686-a9ea-9b4e663a5544">
+					<printWhenExpression><![CDATA[$P{salarioBase} != null]]></printWhenExpression>
+				</reportElement>
 				<textElement verticalAlignment="Middle">
 					<font size="8" isBold="true"/>
 				</textElement>
 				<text><![CDATA[Salario Base:]]></text>
 			</staticText>
 			<staticText>
-				<reportElement x="372" y="290" width="77" height="13" uuid="3700b1a5-92ff-4b2b-a58f-6f6e944871d9"/>
+				<reportElement x="372" y="290" width="77" height="13" uuid="3700b1a5-92ff-4b2b-a58f-6f6e944871d9">
+					<printWhenExpression><![CDATA[$P{salarioDiario} != null]]></printWhenExpression>
+				</reportElement>
 				<textElement verticalAlignment="Middle">
 					<font size="8" isBold="true"/>
 				</textElement>
@@ -462,14 +492,18 @@
 				<text><![CDATA[Días Pagados:]]></text>
 			</staticText>
 			<textField isBlankWhenNull="true">
-				<reportElement x="448" y="332" width="103" height="11" isRemoveLineWhenBlank="true" uuid="887b1e5c-8c3a-4e93-9490-3beb76c5165a"/>
+				<reportElement x="448" y="332" width="103" height="11" isRemoveLineWhenBlank="true" uuid="887b1e5c-8c3a-4e93-9490-3beb76c5165a">
+					<printWhenExpression><![CDATA[$P{registroPatronal} != null && !$P{registroPatronal}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<textElement>
 					<font size="8"/>
 				</textElement>
 				<textFieldExpression><![CDATA[$P{registroPatronal}]]></textFieldExpression>
 			</textField>
 			<textField isBlankWhenNull="true">
-				<reportElement x="448" y="312" width="103" height="11" isRemoveLineWhenBlank="true" uuid="d951f73a-19f1-4b46-8de3-bbc1b4172dd6"/>
+				<reportElement x="448" y="312" width="103" height="11" isRemoveLineWhenBlank="true" uuid="d951f73a-19f1-4b46-8de3-bbc1b4172dd6">
+					<printWhenExpression><![CDATA[$P{origenRecurso} != null && !$P{origenRecurso}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<textElement>
 					<font size="8"/>
 				</textElement>
@@ -490,35 +524,45 @@
 				<textFieldExpression><![CDATA[$P{N_empleado}]]></textFieldExpression>
 			</textField>
 			<textField isBlankWhenNull="true">
-				<reportElement x="62" y="291" width="100" height="22" isRemoveLineWhenBlank="true" uuid="d0474bb9-6604-4510-a22b-da7b2ae55ea6"/>
+				<reportElement x="62" y="291" width="100" height="22" isRemoveLineWhenBlank="true" uuid="d0474bb9-6604-4510-a22b-da7b2ae55ea6">
+					<printWhenExpression><![CDATA[$P{departamento} != null && !$P{departamento}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<textElement>
 					<font size="8"/>
 				</textElement>
 				<textFieldExpression><![CDATA[$P{departamento}]]></textFieldExpression>
 			</textField>
 			<textField isBlankWhenNull="true">
-				<reportElement x="62" y="312" width="100" height="11" isRemoveLineWhenBlank="true" uuid="fd55733e-a012-4221-9587-9dca8ac37367"/>
+				<reportElement x="62" y="312" width="100" height="11" isRemoveLineWhenBlank="true" uuid="fd55733e-a012-4221-9587-9dca8ac37367">
+					<printWhenExpression><![CDATA[$P{puesto} != null && !$P{puesto}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<textElement>
 					<font size="8"/>
 				</textElement>
 				<textFieldExpression><![CDATA[$P{puesto}]]></textFieldExpression>
 			</textField>
 			<textField isBlankWhenNull="true">
-				<reportElement x="62" y="322" width="100" height="21" isRemoveLineWhenBlank="true" uuid="d85c840e-3451-4556-b417-dcc869f057ac"/>
+				<reportElement x="62" y="322" width="100" height="21" isRemoveLineWhenBlank="true" uuid="d85c840e-3451-4556-b417-dcc869f057ac">
+					<printWhenExpression><![CDATA[$P{riesgoPuesto} != null && !$P{riesgoPuesto}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<textElement verticalAlignment="Middle">
 					<font size="8"/>
 				</textElement>
 				<textFieldExpression><![CDATA[$P{riesgoPuesto}]]></textFieldExpression>
 			</textField>
 			<textField pattern="dd/MM/yyyy" isBlankWhenNull="true">
-				<reportElement x="251" y="260" width="111" height="11" isRemoveLineWhenBlank="true" uuid="08ea43ae-8aa0-41cd-af34-eddd01ae5d33"/>
+				<reportElement x="251" y="260" width="111" height="11" isRemoveLineWhenBlank="true" uuid="08ea43ae-8aa0-41cd-af34-eddd01ae5d33">
+					<printWhenExpression><![CDATA[$P{fechaInicioLaboral} != null]]></printWhenExpression>
+				</reportElement>
 				<textElement verticalAlignment="Middle">
 					<font size="8"/>
 				</textElement>
 				<textFieldExpression><![CDATA[$P{fechaInicioLaboral}]]></textFieldExpression>
 			</textField>
 			<textField isBlankWhenNull="true">
-				<reportElement x="251" y="270" width="111" height="11" isRemoveLineWhenBlank="true" uuid="6fe97537-9bed-4608-938d-a23283d153b4"/>
+				<reportElement x="251" y="270" width="111" height="11" isRemoveLineWhenBlank="true" uuid="6fe97537-9bed-4608-938d-a23283d153b4">
+					<printWhenExpression><![CDATA[$P{antiguedad} != null && !$P{antiguedad}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<textElement>
 					<font size="8"/>
 				</textElement>
@@ -532,14 +576,18 @@
 				<textFieldExpression><![CDATA[$P{tipoContrato}]]></textFieldExpression>
 			</textField>
 			<textField isBlankWhenNull="true">
-				<reportElement x="449" y="342" width="102" height="11" isRemoveLineWhenBlank="true" uuid="b925bd71-f222-4e36-8087-55530a763814"/>
+				<reportElement x="449" y="342" width="102" height="11" isRemoveLineWhenBlank="true" uuid="b925bd71-f222-4e36-8087-55530a763814">
+					<printWhenExpression><![CDATA[$P{sindicalizado} != null && !$P{sindicalizado}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<textElement>
 					<font size="8"/>
 				</textElement>
 				<textFieldExpression><![CDATA[$P{sindicalizado}]]></textFieldExpression>
 			</textField>
 			<textField isBlankWhenNull="true">
-				<reportElement x="251" y="304" width="111" height="11" isRemoveLineWhenBlank="true" uuid="3537bcd3-80cd-4468-9118-bb2ae86c9f11"/>
+				<reportElement x="251" y="304" width="111" height="11" isRemoveLineWhenBlank="true" uuid="3537bcd3-80cd-4468-9118-bb2ae86c9f11">
+					<printWhenExpression><![CDATA[$P{tipoJornada} != null && !$P{tipoJornada}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<textElement>
 					<font size="8"/>
 				</textElement>
@@ -553,21 +601,27 @@
 				<textFieldExpression><![CDATA[$P{tipoRegimen}]]></textFieldExpression>
 			</textField>
 			<textField isBlankWhenNull="true">
-				<reportElement x="448" y="260" width="103" height="11" isRemoveLineWhenBlank="true" uuid="b7dec7b6-f38d-4b99-9833-385a88b8a130"/>
+				<reportElement x="448" y="260" width="103" height="11" isRemoveLineWhenBlank="true" uuid="b7dec7b6-f38d-4b99-9833-385a88b8a130">
+					<printWhenExpression><![CDATA[$P{banco} != null && !$P{banco}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<textElement>
 					<font size="8"/>
 				</textElement>
 				<textFieldExpression><![CDATA[$P{banco}]]></textFieldExpression>
 			</textField>
 			<textField pattern="#,##0.00" isBlankWhenNull="true">
-				<reportElement x="448" y="280" width="103" height="11" isRemoveLineWhenBlank="true" uuid="abf77cb3-edaf-43fe-b614-458485664599"/>
+				<reportElement x="448" y="280" width="103" height="11" isRemoveLineWhenBlank="true" uuid="abf77cb3-edaf-43fe-b614-458485664599">
+					<printWhenExpression><![CDATA[$P{salarioBase} != null]]></printWhenExpression>
+				</reportElement>
 				<textElement>
 					<font size="8"/>
 				</textElement>
 				<textFieldExpression><![CDATA[$P{salarioBase}]]></textFieldExpression>
 			</textField>
 			<textField pattern="#,##0.00" isBlankWhenNull="true">
-				<reportElement x="448" y="290" width="103" height="13" isRemoveLineWhenBlank="true" uuid="5bdd712f-76bb-41e7-a372-513df66eb6df"/>
+				<reportElement x="448" y="290" width="103" height="13" isRemoveLineWhenBlank="true" uuid="5bdd712f-76bb-41e7-a372-513df66eb6df">
+					<printWhenExpression><![CDATA[$P{salarioDiario} != null]]></printWhenExpression>
+				</reportElement>
 				<textElement>
 					<font size="8"/>
 				</textElement>
@@ -644,7 +698,9 @@
 				<text><![CDATA[Moneda:]]></text>
 			</staticText>
 			<staticText>
-				<reportElement x="2" y="129" width="90" height="11" uuid="5f558476-05c5-461a-801c-49b54938eee4"/>
+				<reportElement x="2" y="129" width="90" height="11" uuid="5f558476-05c5-461a-801c-49b54938eee4">
+					<printWhenExpression><![CDATA[$P{FormaPago} != null && !$P{FormaPago}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<box>
 					<pen lineWidth="0.0"/>
 					<topPen lineWidth="0.0"/>
@@ -926,7 +982,9 @@ y/o servicio]]></text>
 				<textFieldExpression><![CDATA[$P{Uso_CFDI}]]></textFieldExpression>
 			</textField>
 			<textField isBlankWhenNull="true">
-				<reportElement x="94" y="129" width="240" height="11" uuid="fa0286e9-d90e-4a55-bceb-3b20be98cf72"/>
+				<reportElement x="94" y="129" width="240" height="11" uuid="fa0286e9-d90e-4a55-bceb-3b20be98cf72">
+					<printWhenExpression><![CDATA[$P{FormaPago} != null && !$P{FormaPago}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<textElement>
 					<font size="8"/>
 				</textElement>
@@ -947,14 +1005,18 @@ y/o servicio]]></text>
 				<textFieldExpression><![CDATA[$P{moneda}]]></textFieldExpression>
 			</textField>
 			<textField isBlankWhenNull="true">
-				<reportElement x="62" y="270" width="100" height="11" uuid="4e9a8e55-b650-47b7-95ce-106f425a3689"/>
+				<reportElement x="62" y="270" width="100" height="11" uuid="4e9a8e55-b650-47b7-95ce-106f425a3689">
+					<printWhenExpression><![CDATA[$P{NSS_Receptor} != null && !$P{NSS_Receptor}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<textElement>
 					<font size="8"/>
 				</textElement>
 				<textFieldExpression><![CDATA[$P{NSS_Receptor}]]></textFieldExpression>
 			</textField>
 			<textField isBlankWhenNull="true">
-				<reportElement x="448" y="270" width="103" height="11" uuid="70777b2b-eb0b-4423-ae2c-c4fe1d5c400c"/>
+				<reportElement x="448" y="270" width="103" height="11" uuid="70777b2b-eb0b-4423-ae2c-c4fe1d5c400c">
+					<printWhenExpression><![CDATA[$P{cuentaBancaria} != null && !$P{cuentaBancaria}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<textElement>
 					<font size="8"/>
 				</textElement>
@@ -967,20 +1029,24 @@ y/o servicio]]></text>
 				</textElement>
 				<text><![CDATA[Concepto]]></text>
 			</staticText>
-			<staticText>
-				<reportElement x="2" y="366" width="553" height="11" uuid="6d1f3a52-8c1e-4b7a-9f20-31c0a5e4b101"/>
+			<textField isBlankWhenNull="true">
+				<reportElement x="2" y="366" width="553" height="11" isRemoveLineWhenBlank="true" uuid="6d1f3a52-8c1e-4b7a-9f20-31c0a5e4b101">
+					<printWhenExpression><![CDATA[$P{leyendaHorasExtras} != null && !$P{leyendaHorasExtras}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<textElement verticalAlignment="Middle">
 					<font size="7" isBold="true"/>
 				</textElement>
-				<text><![CDATA[HORAS EXTRAS TRABAJADAS EN EL PERIODO: NINGUNA.]]></text>
-			</staticText>
-			<staticText>
-				<reportElement x="2" y="377" width="553" height="11" uuid="6d1f3a52-8c1e-4b7a-9f20-31c0a5e4b102"/>
+				<textFieldExpression><![CDATA[$P{leyendaHorasExtras}.trim()]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true">
+				<reportElement x="2" y="377" width="553" height="11" isRemoveLineWhenBlank="true" uuid="6d1f3a52-8c1e-4b7a-9f20-31c0a5e4b102">
+					<printWhenExpression><![CDATA[$P{leyendaAdeudo} != null && !$P{leyendaAdeudo}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<textElement verticalAlignment="Middle">
 					<font size="7" isBold="true"/>
 				</textElement>
-				<text><![CDATA[NO SE ME ADEUDAN HORAS EXTRAS, NI ALGÚN OTRA CANTIDAD POR CONCEPTO DE INGRESOS.]]></text>
-			</staticText>
+				<textFieldExpression><![CDATA[$P{leyendaAdeudo}.trim()]]></textFieldExpression>
+			</textField>
 			<textField isBlankWhenNull="true">
 				<reportElement x="2" y="388" width="553" height="11" isRemoveLineWhenBlank="true" uuid="6d1f3a52-8c1e-4b7a-9f20-31c0a5e4b103">
 					<printWhenExpression><![CDATA[$P{horarioTrabajo} != null && !$P{horarioTrabajo}.trim().isEmpty()]]></printWhenExpression>

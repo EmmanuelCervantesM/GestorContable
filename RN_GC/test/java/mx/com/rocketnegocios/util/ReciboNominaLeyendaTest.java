@@ -17,16 +17,23 @@ import net.sf.jasperreports.engine.JasperPrint;
 import org.testng.annotations.Test;
 
 /**
- * PDF del recibo de nómina (el .jasper que va en el WAR): la leyenda de horas extras sale siempre y
- * el horario de trabajo solo si la cuenta lo capturó, con el texto como el recibo actual del cliente.
+ * PDF del recibo de nómina (el .jasper que va en el WAR): las leyendas de horas extras y de adeudo
+ * salen con el texto que manda la cuenta y no salen si no llegan; el horario de trabajo solo si la
+ * cuenta lo capturó, con el texto como el recibo actual del cliente.
  */
 public class ReciboNominaLeyendaTest {
 
     private static final String JASPER = "RN_GC/web/resources/Reports/complemento_nomina.jasper";
 
     private static List<String> textos(String horario) throws Exception {
+        return textos(horario, LeyendasRecibo.SUGERIDA_HORAS_EXTRAS, LeyendasRecibo.SUGERIDA_ADEUDO);
+    }
+
+    private static List<String> textos(String horario, String horasExtras, String adeudo) throws Exception {
         Map<String, Object> parametros = new HashMap<>();
         parametros.put("horarioTrabajo", horario);
+        parametros.put("leyendaHorasExtras", horasExtras);
+        parametros.put("leyendaAdeudo", adeudo);
         parametros.put("listaPercepciones", new ArrayList<>());
         parametros.put("listaDeducciones", new ArrayList<>());
         JasperPrint print = JasperFillManager.fillReport(new File(JASPER).getPath(), parametros, new JREmptyDataSource());
@@ -42,7 +49,7 @@ public class ReciboNominaLeyendaTest {
     }
 
     @Test
-    public void laLeyendaDeHorasExtrasSaleSiempre() throws Exception {
+    public void lasLeyendasSugeridasSalen() throws Exception {
         List<String> t = textos(null);
         assertTrue(t.contains("HORAS EXTRAS TRABAJADAS EN EL PERIODO: NINGUNA."), t.toString());
         assertTrue(t.contains("NO SE ME ADEUDAN HORAS EXTRAS, NI ALGÚN OTRA CANTIDAD POR CONCEPTO DE INGRESOS."), t.toString());
@@ -59,5 +66,20 @@ public class ReciboNominaLeyendaTest {
         for (String t : textos(null)) {
             assertFalse(t.startsWith("HORARIO DE TRABAJO"), t);
         }
+    }
+
+    @Test
+    public void lasLeyendasEditadasSalenConSuTexto() throws Exception {
+        List<String> t = textos(null, "HORAS EXTRAS: LAS DEL CONTRATO.", "SIN ADEUDOS.");
+        assertTrue(t.contains("HORAS EXTRAS: LAS DEL CONTRATO."), t.toString());
+        assertTrue(t.contains("SIN ADEUDOS."), t.toString());
+        assertFalse(t.contains(LeyendasRecibo.SUGERIDA_HORAS_EXTRAS), t.toString());
+    }
+
+    @Test
+    public void lasLeyendasApagadasNoSalen() throws Exception {
+        List<String> t = textos(null, null, null);
+        assertFalse(t.contains(LeyendasRecibo.SUGERIDA_HORAS_EXTRAS), t.toString());
+        assertFalse(t.contains(LeyendasRecibo.SUGERIDA_ADEUDO), t.toString());
     }
 }
