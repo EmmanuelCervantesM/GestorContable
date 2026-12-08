@@ -1800,8 +1800,6 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
 
     // Guarda TODAS las cuentas válidas en una sola transacción: o se guardan todas o ninguna
     public void guardarCorrecto() {
-        limpiarCarga();
-        cuentasUsuario = null; // se vuelve a leer la lista
         if (prevalidas == null || prevalidas.isEmpty()) {
             JsfUtil.addErrorMessage("No hay cuentas válidas para guardar.");
             return;
@@ -1841,6 +1839,7 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
             ejbFacade.crearVarias(aGuardar);
             int total = aGuardar.size();
             limpiarCarga();
+            cuentasUsuario = null;
             JsfUtil.addSuccessMessage("Se guardaron " + total + " cuentas.");
             RequestContext.getCurrentInstance().execute("PF('ResultadoCargaDlg').hide();");
         } catch (EJBException ex) {
