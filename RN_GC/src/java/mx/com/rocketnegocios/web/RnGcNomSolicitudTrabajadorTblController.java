@@ -46,6 +46,7 @@ import java.util.Base64;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Arrays;
 import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.UUID;
@@ -115,7 +116,11 @@ import mx.com.rocketnegocios.util.CancelacionCfdi;
 import mx.com.rocketnegocios.util.TimbradoUtil;
 import mx.com.rocketnegocios.util.SerieComprobante;
 import mx.com.rocketnegocios.util.FichaTrabajador;
+import mx.com.rocketnegocios.util.ReceptorReciboPdf;
 import mx.com.rocketnegocios.util.HorarioRecibo;
+import mx.com.rocketnegocios.util.BusquedaTrabajador;
+import mx.com.rocketnegocios.util.LeyendasRecibo;
+import mx.com.rocketnegocios.util.LineasConcepto;
 import mx.com.rocketnegocios.util.RespuestaPac;
 import mx.com.rocketnegocios.util.SeparacionIndemnizacionNomina;
 import mx.com.rocketnegocios.util.SubsidioEmpleoNomina;
@@ -217,6 +222,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
     private List<RnGcNomSolicitudesLineasTbl> percepcionesOriginal;
     /** Valor del último sueldo mensual antes de editar, para Cancelar. */
     private java.math.BigDecimal ultimoSueldoOriginal;
+    private java.math.BigDecimal montoRecursoPropioOriginal;
     private List<RnGcNomSolicitudesLineasTbl> deduccionesOriginal;
     private List<RnGcNomSolicitudesLineasTbl> incapacidadOriginal;
     private List<RnGcNomSolicitudesLineasTbl> otrosPagosOriginal;
@@ -233,6 +239,8 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
     private List<RnGcTimbresTbl> timbre;
     private StreamedContent downLoadFile;
     private StreamedContent downLoadFileXml;
+    private StreamedContent downLoadFileAcuse;
+    private RnGcNomSolicitudTrabajadorTbl reciboConAcuse;
     private StreamedContent downLoadFileNomina;
     private List<RnGcFolioserieTbl> folioSerie;
 
@@ -380,33 +388,35 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
     }
 
     public void agregarTrabajador() {
-        System.out.println("Entro a la función");
-        if (selectedTrabajadorId == null) {
-            JsfUtil.addErrorMessage("Debes seleccionar un trabajador.");
-            return;
+        String error = agregar(selectedTrabajadorId);
+        if (error != null) {
+            JsfUtil.addErrorMessage(error);
+        } else {
+            JsfUtil.addSuccessMessage("Trabajador agregado correctamente.");
         }
+    }
 
+    /**
+     * Agrega el trabajador a la nómina abierta, con los días pagados y la fecha de pago de su primer
+     * recibo. Regresa por qué no se pudo, o {@code null} si se agregó.
+     */
+    private String agregar(RnGcTrabajadoresTbl elegido) {
+        if (elegido == null) {
+            return "Debes seleccionar un trabajador.";
+        }
         // Evitar duplicados
         boolean yaExiste = listaSolicitudesTrabajador != null && listaSolicitudesTrabajador.stream()
                 .anyMatch(s -> s.getTrabajadorId() != null
-                && s.getTrabajadorId().getId().equals(selectedTrabajadorId.getId()));
-
+                && s.getTrabajadorId().getId().equals(elegido.getId()));
         if (yaExiste) {
-            JsfUtil.addErrorMessage("El trabajador ya está agregado a esta solicitud.");
-            return;
+            return "El trabajador ya está agregado a esta solicitud.";
         }
-
-        // Obtener el trabajador desde BD (suponiendo que tienes acceso a su facade o lista)
-        RnGcTrabajadoresTbl trabajador = trabajadoresFacade.obtenerPorId(selectedTrabajadorId.getId()); // Ajusta según tu arquitectura
-
+        RnGcTrabajadoresTbl trabajador = trabajadoresFacade.obtenerPorId(elegido.getId());
         if (trabajador == null) {
-            JsfUtil.addErrorMessage("No se pudo encontrar el trabajador seleccionado.");
-            return;
+            return "No se pudo encontrar el trabajador seleccionado.";
         }
-
         if (listaSolicitudesTrabajador == null || listaSolicitudesTrabajador.isEmpty()) {
-            JsfUtil.addErrorMessage("No hay trabajadores en la lista para copiar los datos.");
-            return;
+            return SIN_RECIBOS;
         }
         RnGcNomSolicitudTrabajadorTbl data = listaSolicitudesTrabajador.get(0);
 
@@ -427,43 +437,48 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             // Se guarda una sola vez (antes: merge y luego create, que lo duplicaba).
             nuevoTrabajador = ejbFacade.refreshFromDB(nuevoTrabajador);
             listaSolicitudesTrabajador.add(nuevoTrabajador);
-            JsfUtil.addSuccessMessage("Trabajador agregado correctamente.");
+            return null;
         } catch (Exception e) {
-            JsfUtil.addErrorMessage("Error al guardar el trabajador: " + e.getMessage());
+            return "Error al guardar el trabajador: " + e.getMessage();
         }
     }
 
+    /** Sin recibos no hay de dónde tomar los días pagados y la fecha de pago del nuevo. */
+    static final String SIN_RECIBOS = "Esta nómina no tiene recibos de donde tomar los días pagados y la fecha de pago. "
+            + "El primer trabajador se agrega con la plantilla («Usar plantilla»); después ya se pueden agregar más aquí.";
+
     /**
-     * Horario de trabajo del recibo: el que capturó la cuenta dueña del trabajador (no la sesión,
-     * para que el PDF salga igual lo descargue quien lo descargue). Null si no lleva.
+     * Horario de trabajo y leyendas del recibo: los que capturó la cuenta dueña del trabajador (no la
+     * sesión, para que el PDF salga igual lo descargue quien lo descargue). Si la cuenta no se puede
+     * leer, no sale horario y salen las leyendas sugeridas.
      */
-    private String horarioTrabajo(RnGcTrabajadoresTbl trabajador) {
-        if (trabajador == null) {
-            return null;
+    private void leyendasRecibo(Map<String, Object> parametros, RnGcTrabajadoresTbl trabajador) {
+        RnGcUsuariosTbl cuenta = null;
+        if (trabajador != null) {
+            try {
+                cuenta = usuarioFacade.obtenerUsuarioPorId(trabajador.getCreadoPor());
+            } catch (Exception ex) {
+                Logger.getLogger(RnGcNomSolicitudTrabajadorTblController.class.getName()).log(Level.WARNING, "No se pudo leer la cuenta del trabajador para el recibo", ex);
+            }
         }
-        try {
-            return HorarioRecibo.de(usuarioFacade.obtenerUsuarioPorId(trabajador.getCreadoPor()), trabajador);
-        } catch (Exception ex) {
-            Logger.getLogger(RnGcNomSolicitudTrabajadorTblController.class.getName()).log(Level.WARNING, "No se pudo leer el horario de trabajo de la cuenta", ex);
-            return null;
-        }
+        parametros.put("horarioTrabajo", HorarioRecibo.de(cuenta, trabajador));
+        parametros.put("leyendaHorasExtras", LeyendasRecibo.horasExtras(cuenta));
+        parametros.put("leyendaAdeudo", LeyendasRecibo.adeudo(cuenta));
     }
 
     /** Número de empleado capturado en «Datos Nómina». */
-    private String numeroEmpleado;
-    /** Trabajador de la cuenta con ese número; null si no se capturó o no existe. */
+    /** Trabajador elegido en el buscador; null si no se ha elegido. */
     private RnGcTrabajadoresTbl trabajadorPorNumero;
-
-    public String getNumeroEmpleado() {
-        return numeroEmpleado;
-    }
-
-    public void setNumeroEmpleado(String numeroEmpleado) {
-        this.numeroEmpleado = numeroEmpleado;
-    }
+    /** Trabajadores de la cuenta que todavía no están en la nómina, para la ventana «Buscar». */
+    private List<RnGcTrabajadoresTbl> trabajadoresDisponibles = new ArrayList<>();
+    private List<RnGcTrabajadoresTbl> trabajadoresElegidos = new ArrayList<>();
 
     public RnGcTrabajadoresTbl getTrabajadorPorNumero() {
         return trabajadorPorNumero;
+    }
+
+    public void setTrabajadorPorNumero(RnGcTrabajadoresTbl trabajadorPorNumero) {
+        this.trabajadorPorNumero = trabajadorPorNumero;
     }
 
     /** Los 10 campos «PANTALLA» del trabajador encontrado, para mostrarlos. */
@@ -473,31 +488,115 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
     }
 
     /**
-     * Al capturar el número de empleado se llenan solos sus datos. Busca solo entre
-     * los trabajadores de la cuenta, igual que la plantilla de nómina.
+     * Sugerencias del buscador: hasta 20 trabajadores de la cuenta que no están en la nómina y que
+     * tienen cada palabra escrita en su número, nombre, apellidos, RFC o CURP. El número exacto va
+     * primero, aunque haya muchos que lo contengan.
      */
-    public void buscarPorNumeroEmpleado() {
-        trabajadorPorNumero = null;
-        String numero = FichaTrabajador.numero(numeroEmpleado);
-        if (numero == null) {
-            return;
+    public List<RnGcTrabajadoresTbl> buscarTrabajadores(String texto) {
+        Integer cuenta = usuarioFirmado.obtenerIdUsuario();
+        List<Integer> enNomina = idsEnNomina();
+        List<RnGcTrabajadoresTbl> encontrados = new ArrayList<>(
+                trabajadoresFacade.buscarParaNomina(texto, cuenta, enNomina, BusquedaTrabajador.MAX_SUGERENCIAS));
+        String numero = texto == null ? "" : texto.trim();
+        if (!numero.isEmpty()) {
+            RnGcTrabajadoresTbl exacto = trabajadoresFacade.obtenerPorNoTrabajador(numero, cuenta);
+            if (exacto != null && !enNomina.contains(exacto.getId())
+                    && encontrados.stream().noneMatch(t -> t.getId().equals(exacto.getId()))) {
+                encontrados.add(0, exacto);
+                if (encontrados.size() > BusquedaTrabajador.MAX_SUGERENCIAS) {
+                    encontrados.remove(encontrados.size() - 1);
+                }
+            }
         }
-        trabajadorPorNumero = trabajadoresFacade.obtenerPorNoTrabajador(numero, usuarioFirmado.obtenerIdUsuario());
-        if (trabajadorPorNumero == null) {
-            JsfUtil.addErrorMessage("El número de empleado '" + numero + "' no existe en el catálogo.");
-        }
+        return BusquedaTrabajador.ordenar(encontrados, numero);
     }
 
-    /** Agrega a la nómina el trabajador que se encontró por su número. */
+    /** «12 — PÉREZ LÓPEZ JUAN — PELJ800101AB1» */
+    public String etiquetaTrabajador(RnGcTrabajadoresTbl t) {
+        return BusquedaTrabajador.etiqueta(t);
+    }
+
+    private List<Integer> idsEnNomina() {
+        List<Integer> ids = new ArrayList<>();
+        if (listaSolicitudesTrabajador != null) {
+            for (RnGcNomSolicitudTrabajadorTbl recibo : listaSolicitudesTrabajador) {
+                if (recibo.getTrabajadorId() != null) {
+                    ids.add(recibo.getTrabajadorId().getId());
+                }
+            }
+        }
+        return ids;
+    }
+
+    /** Agrega a la nómina el trabajador elegido en el buscador. */
     public void agregarPorNumeroEmpleado() {
         if (trabajadorPorNumero == null) {
-            JsfUtil.addErrorMessage("Capture un número de empleado que exista en el catálogo.");
+            JsfUtil.addErrorMessage("Busca y elige un trabajador de la lista.");
             return;
         }
         selectedTrabajadorId = trabajadorPorNumero;
         agregarTrabajador();
-        numeroEmpleado = null;
         trabajadorPorNumero = null;
+    }
+
+    /** Abre la ventana «Buscar»: los trabajadores de la cuenta que todavía no están en la nómina. */
+    public void prepararBuscarTrabajadores() {
+        List<Integer> enNomina = idsEnNomina();
+        trabajadoresDisponibles = new ArrayList<>();
+        for (RnGcTrabajadoresTbl t : trabajadoresFacade.trabajadoresCreadoPor(usuarioFirmado.obtenerIdUsuario())) {
+            if (!enNomina.contains(t.getId())) {
+                trabajadoresDisponibles.add(t);
+            }
+        }
+        trabajadoresElegidos = new ArrayList<>();
+        trabajadoresFiltrados = null;
+    }
+
+    /** Agrega a la nómina todos los marcados en la ventana «Buscar» y dice cuántos entraron. */
+    public void agregarElegidos() {
+        if (trabajadoresElegidos == null || trabajadoresElegidos.isEmpty()) {
+            JsfUtil.addErrorMessage("Marca al menos un trabajador.");
+            return;
+        }
+        int agregados = 0;
+        for (RnGcTrabajadoresTbl t : trabajadoresElegidos) {
+            String error = agregar(t);
+            if (error == null) {
+                agregados++;
+            } else {
+                JsfUtil.addErrorMessage(error);
+                if (SIN_RECIBOS.equals(error)) {
+                    break;
+                }
+            }
+        }
+        if (agregados > 0) {
+            JsfUtil.addSuccessMessage(agregados == 1 ? "Se agregó 1 trabajador a la nómina."
+                    : "Se agregaron " + agregados + " trabajadores a la nómina.");
+        }
+        prepararBuscarTrabajadores();
+    }
+
+    public List<RnGcTrabajadoresTbl> getTrabajadoresDisponibles() {
+        return trabajadoresDisponibles;
+    }
+
+    private List<RnGcTrabajadoresTbl> trabajadoresFiltrados;
+
+    public List<RnGcTrabajadoresTbl> getTrabajadoresFiltrados() {
+        return trabajadoresFiltrados;
+    }
+
+    public void setTrabajadoresFiltrados(List<RnGcTrabajadoresTbl> trabajadoresFiltrados) {
+        this.trabajadoresFiltrados = trabajadoresFiltrados;
+    }
+
+    public List<RnGcTrabajadoresTbl> getTrabajadoresElegidos() {
+        return trabajadoresElegidos;
+    }
+
+    public void setTrabajadoresElegidos(List<RnGcTrabajadoresTbl> trabajadoresElegidos) {
+        this.trabajadoresElegidos = trabajadoresElegidos;
     }
 
 // Cargar datos existentes
@@ -568,31 +667,19 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
 
 // Eliminar percepción
     public void eliminarPercepcion(RnGcNomSolicitudesLineasTbl item) {
-        if (item.getId() != null) {
-            percepcionesEliminadas.add(item); // Se marca para eliminar después
-        }
-        listaPercepciones.remove(item);
+        LineasConcepto.quitar(listaPercepciones, item, percepcionesEliminadas);
     }
 
     public void eliminarDeduccion(RnGcNomSolicitudesLineasTbl item) {
-        if (item.getId() != null) {
-            deduccionesEliminadas.add(item);
-        }
-        listaDeducciones.remove(item);
+        LineasConcepto.quitar(listaDeducciones, item, deduccionesEliminadas);
     }
 
     public void eliminarIncapacidad(RnGcNomSolicitudesLineasTbl item) {
-        if (item.getId() != null) {
-            incapacidadEliminadas.add(item);
-        }
-        listaIncapacidad.remove(item);
+        LineasConcepto.quitar(listaIncapacidad, item, incapacidadEliminadas);
     }
 
     public void eliminarOtroPago(RnGcNomSolicitudesLineasTbl item) {
-        if (item.getId() != null) {
-            otrosPagosEliminadas.add(item);
-        }
-        listaOtrosPagos.remove(item);
+        LineasConcepto.quitar(listaOtrosPagos, item, otrosPagosEliminadas);
     }
 
     private RnGcNomSolicitudesLineasTbl clonarLinea(RnGcNomSolicitudesLineasTbl original) {
@@ -605,6 +692,16 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
         copia.setTotalExento(original.getTotalExento());
         // Agrega otros campos si hay más
         return copia;
+    }
+
+    /** El recibo elegido es de una nómina de gobierno con ingresos mixtos (lleva MontoRecursoPropio). */
+    public boolean isIngresosMixtos() {
+        if (selected == null || selected.getSolicitudId() == null || selected.getSolicitudId().getPeriodoNominaId() == null) {
+            return false;
+        }
+        RnGcNomNominasTbl nomina = selected.getSolicitudId().getPeriodoNominaId().getNominaId();
+        return nomina != null && nomina.getOrigenRecursoId() != null
+                && mx.com.rocketnegocios.util.EntidadSncfNomina.MIXTOS.equals(nomina.getOrigenRecursoId().getCveOrigenRecurso());
     }
 
     public void prepararEdicionPercepcionesDeducciones() {
@@ -629,7 +726,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
 
         this.otrosPagosOriginal = new ArrayList<>();
         for (RnGcNomSolicitudesLineasTbl i : listaOtrosPagos) {
-            this.incapacidadOriginal.add(clonarLinea(i));
+            this.otrosPagosOriginal.add(clonarLinea(i));
         }
 
         // Limpiar posibles eliminaciones anteriores
@@ -646,6 +743,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
         this.listaOtrosPagos = listaOtrosPagos != null ? new ArrayList<>(otrosPagosOriginal) : new ArrayList<>();
         if (selected != null) {
             selected.setUltimoSueldoMensOrd(ultimoSueldoOriginal);
+            selected.setMontoRecursoPropio(montoRecursoPropioOriginal);
         }
         percepcionesEliminadas.clear();
         deduccionesEliminadas.clear();
@@ -710,6 +808,14 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
 
 // Guardar cambios
     public void guardarLineasEditadas() {
+        // Las filas guardadas que se quitaron en el diálogo se borran de la BD.
+        for (List<RnGcNomSolicitudesLineasTbl> eliminadas : Arrays.asList(percepcionesEliminadas,
+                deduccionesEliminadas, incapacidadEliminadas, otrosPagosEliminadas)) {
+            for (RnGcNomSolicitudesLineasTbl linea : eliminadas) {
+                solicitudLineasFacade.remove(linea);
+            }
+            eliminadas.clear();
+        }
         for (RnGcNomSolicitudesLineasTbl p : listaPercepciones) {
             solicitudLineasFacade.edit(p);
         }
@@ -738,6 +844,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
         this.selected = selected;
         // Aquí y no en prepararEdicion...: el actionListener del lápiz corre antes que este action.
         ultimoSueldoOriginal = selected != null ? selected.getUltimoSueldoMensOrd() : null;
+        montoRecursoPropioOriginal = selected != null ? selected.getMontoRecursoPropio() : null;
         cargarPercepcionesYDeducciones();
     }
 
@@ -1306,7 +1413,8 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                     cfdisId.setCertificados_Id(cfdisId2.getCertificados_Id());
                     cfdisId.setFechaExpedicion(cfdisId2.getFechaExpedicion());
                     cfdisId.setLugarExpedicion(cfdisId2.getLugarExpedicion());
-                    cfdisId.setCondicionPago(cfdisId2.getCondicionPago());
+                    // CondicionesDePago no debe existir en el CFDI de nómina (guía de llenado).
+                    cfdisId.setCondicionPago(null);
                 }
                 //File archivoXml = crearXML(soliTrabajador);
                 System.out.println("=== CONDICION CFDI ====");
@@ -1452,17 +1560,37 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
         return sinResolucionLoteListaNegra;
     }
 
+    /** Aviso de «Facturar» y «Vista Previa» cuando no hay recibos marcados en la lista. */
+    static final String SIN_RECIBOS_MARCADOS = "Marque al menos un recibo de la lista.";
+
+    static boolean hayRecibosMarcados(List<RnGcNomSolicitudTrabajadorTbl> marcados) {
+        return marcados != null && !marcados.isEmpty();
+    }
+
+    /**
+     * Botón «Vista Previa»: valida el formulario por ajax para que, si falta un dato, el aviso salga
+     * sin cerrar el diálogo. Si todo está bien, la página dispara la descarga (callback "continuar").
+     */
+    public void revisarAntesDeVistaPrevia() {
+        if (!hayRecibosMarcados(seleccionados)) {
+            JsfUtil.addErrorMessage(SIN_RECIBOS_MARCADOS);
+            return;
+        }
+        org.primefaces.PrimeFaces.current().ajax().addCallbackParam("continuar", true);
+    }
+
     /**
      * CTR-12, botón "Facturar" de "Timbrar Nómina" (manual). Si el RFC de la cuenta está como
      * Presunto o Definitivo, se bloquea. Si algún trabajador lo está, lista esos recibos y pregunta
      * "¿Timbrar de todas formas?". También pregunta si la cuenta o un trabajador ya no está vigente
      * pero tiene episodios abiertos sin resolución (CTR-12.2). Si no hay nada, la página dispara el timbrado (callback "continuar").
+     * Sin recibos marcados se avisa y el diálogo sigue abierto.
      */
     public void revisarAntesDeTimbrarLote() {
         alertaLoteListaNegra = new ArrayList<>();
         sinResolucionLoteListaNegra = new ArrayList<>();
-        if (seleccionados == null || seleccionados.isEmpty()) {
-            org.primefaces.PrimeFaces.current().ajax().addCallbackParam("continuar", true);
+        if (!hayRecibosMarcados(seleccionados)) {
+            JsfUtil.addErrorMessage(SIN_RECIBOS_MARCADOS);
             return;
         }
         RevisionListaNegraLote<RnGcNomSolicitudTrabajadorTbl> revision = revisarListaNegra(seleccionados, false);
@@ -2052,20 +2180,34 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             System.out.println("Datos del emisor");
             // NOM42-44: RegistroPatronal y los datos de seguridad social solo con TipoContrato 01 a 08
             boolean conRegistroPatronal = ReglasNomina.llevaRegistroPatronal(tipoContrato.getCveTipoContrato());
-            if (conRegistroPatronal) {
+            // Nómina de gobierno: la cuenta dueña de la nómina adherida al SNCF lleva EntidadSNCF (NOM45 a NOM49).
+            RnGcNomNominasTbl nominaDelRecibo = solicitudTrabajador.getSolicitudId().getPeriodoNominaId().getNominaId();
+            RnGcUsuariosTbl cuentaNomina = usuarioFacade.obtenerUsuarioPorId(nominaDelRecibo.getPatronId() != null
+                    ? nominaDelRecibo.getPatronId() : usuarioFirmado.obtenerIdUsuario());
+            boolean nominaGobierno = cuentaNomina != null && cuentaNomina.esNominaGobierno();
+            String claveOrigen = nominaDelRecibo.getOrigenRecursoId() == null ? null
+                    : nominaDelRecibo.getOrigenRecursoId().getCveOrigenRecurso();
+            String errorSncf = mx.com.rocketnegocios.util.EntidadSncfNomina.error(nominaGobierno, claveOrigen,
+                    solicitudTrabajador.getMontoRecursoPropio());
+            if (errorSncf != null) {
+                errorXsd = errorSncf;
+                cfdisId.setRespuestaTimbrado(errorSncf.length() > 250 ? errorSncf.substring(0, 250) : errorSncf);
+                return false;
+            }
+            if (conRegistroPatronal || nominaGobierno) {
                 Element emisorNom = doc.createElement("nomina12:Emisor");
                 pagos.appendChild(emisorNom);
+                mx.com.rocketnegocios.util.EntidadSncfNomina.escribir(doc, emisorNom, nominaGobierno, claveOrigen,
+                        solicitudTrabajador.getMontoRecursoPropio());
                 //Attr rfcPatron = doc.createAttribute("RfcPatronOrigen");
                 //rfcPatron.setValue(usuario.getRfc());
                 //emisorNom.setAttributeNode(rfcPatron);
 
-                Attr registroPatronal = doc.createAttribute("RegistroPatronal");
-                registroPatronal.setValue(solicitudTrabajador.getSolicitudId().getRfc());
-                //registroPatronal.setValue(usuario.getNumeroRegistroPatronal());
-                System.out.println("Numero de registroPatronal: " + usuario.getNumeroRegistroPatronal());
-                System.out.println("RFC: " + usuario.getRfc());
-                System.out.println("Otros: " + solicitudTrabajador.getSolicitudId().getRfc());
-                emisorNom.setAttributeNode(registroPatronal);
+                if (conRegistroPatronal) {
+                    Attr registroPatronal = doc.createAttribute("RegistroPatronal");
+                    registroPatronal.setValue(solicitudTrabajador.getSolicitudId().getRfc());
+                    emisorNom.setAttributeNode(registroPatronal);
+                }
             }
 
             Element receptorNom = doc.createElement("nomina12:Receptor");
@@ -2231,7 +2373,8 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                 percep.setAttributeNode(clave);
                 Attr concep = doc.createAttribute("Concepto");
                 //concep.setValue(stripAccents(percepcion.getPercepcionId().getDescripcion()));
-                concep.setValue(percepcion.getTipoConcepto());
+                concep.setValue(mx.com.rocketnegocios.util.ConceptoNomina.concepto(percepcion.getTipoConcepto(),
+                        percepcion.getPercepcionId() == null ? null : percepcion.getPercepcionId().getDescripcion()));
                 percep.setAttributeNode(concep);
                 Attr imporExcento = doc.createAttribute("ImporteExento");
                 imporExcento.setValue(String.format("%.2f", percepcion.getTotalExento()));
@@ -2264,7 +2407,8 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                     tipoDeduccion.setValue(stripAccents(deduccion.getDeduccionId().getCveTipoDeduccion()));
                     deduc.setAttributeNode(tipoDeduccion);
                     Attr concep = doc.createAttribute("Concepto");
-                    concep.setValue(stripAccents(deduccion.getTipoConcepto()));
+                    concep.setValue(stripAccents(mx.com.rocketnegocios.util.ConceptoNomina.concepto(deduccion.getTipoConcepto(),
+                            deduccion.getDeduccionId() == null ? null : deduccion.getDeduccionId().getDescripcion())));
                     deduc.setAttributeNode(concep);
                     Attr importeDeduc = doc.createAttribute("Importe");
                     importeDeduc.setValue(String.valueOf(deduccion.getTotalGravado().doubleValue()));
@@ -2300,7 +2444,8 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                     otroPago.setAttributeNode(tipoOtroPago);
                     System.out.print("Paso 2");
                     Attr conceptoOtroPago = doc.createAttribute("Concepto");
-                    conceptoOtroPago.setValue(stripAccents(otroPagos.getTipoConcepto()));
+                    conceptoOtroPago.setValue(stripAccents(mx.com.rocketnegocios.util.ConceptoNomina.concepto(otroPagos.getTipoConcepto(),
+                            otroPagos.getTipoOtroPagoId() == null ? null : otroPagos.getTipoOtroPagoId().getDescripcion())));
                     otroPago.setAttributeNode(conceptoOtroPago);
                     System.out.print("Paso 3");
                     Attr importeOtroPago = doc.createAttribute("Importe");
@@ -2858,12 +3003,13 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
         parametros.put("tipoRegimen", soliTrsbajador.getTrabajadorId().getTipoPersona());
         parametros.put("banco", soliTrsbajador.getTrabajadorId().getBanco());
         parametros.put("cuentaBancaria", soliTrsbajador.getTrabajadorId().getCuentaBancaria());
-        parametros.put("salarioBase", Double.valueOf(soliTrsbajador.getTrabajadorId().getSalarioBase()));
-        parametros.put("salarioDiario", Double.valueOf(soliTrsbajador.getTrabajadorId().getSdi()));
+        if (soliTrsbajador.getTrabajadorId().getTipoJornadaTblId() != null) {
+            parametros.put("tipoJornada", soliTrsbajador.getTrabajadorId().getTipoJornadaTblId().getCveTipoJornada() + " - " + soliTrsbajador.getTrabajadorId().getTipoJornadaTblId().getDescripcion());
+        }
         System.out.println("Generando PDF - Parte medio");
         parametros.put("claveFederativa", estado.getCveEstado());
         parametros.put("N_empleado", soliTrsbajador.getTrabajadorId().getNoTrabajador());
-        parametros.put("horarioTrabajo", horarioTrabajo(soliTrsbajador.getTrabajadorId()));
+        leyendasRecibo(parametros, soliTrsbajador.getTrabajadorId());
         parametros.put("importeLetra", importeLetra(totalPdf));
         parametros.put("tipoNomina", soliTrsbajador.getSolicitudId().getPeriodoNominaId().getNominaId().getTipoNominaId().getCveTipoNomina() + " - " + soliTrsbajador.getSolicitudId().getPeriodoNominaId().getNominaId().getTipoNominaId().getDescripcion());
         parametros.put("fechaInicialPago", solicitud.getPeriodoNominaId().getFechaInicio());
@@ -2883,6 +3029,8 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
         parametros.put("cadenaOriginal", cadenaOrig);
         parametros.put("sello_CFDI", selloCFDI);
         parametros.put("sello_SAT", selloSAT);
+        // El PDF lleva solo los datos del trabajador que trae el XML timbrado (Antigüedad incluida)
+        ReceptorReciboPdf.soloLoDelXml(parametros, ReceptorReciboPdf.datosDelXml(cfdisId.getXmlTrama()));
 
         //Guardar PDF físicamente en la ruta de timbrados con el nombre del UUID
         try {
@@ -2975,40 +3123,6 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                     cfdisId.setSaldoInsoluto(soliTrabajador.getImporteNeto().doubleValue());
                     System.out.println("Prueba fase 2");
 
-                    //Date fechaInicio = soliTrabajador.getTrabajadorId().getFechaInicio();
-                    String tipoPersona = soliTrabajador.getTrabajadorId().getTipoPersona();
-                    String antiguedadFormato = null;
-
-                    if ("02".equals(tipoPersona)) { // Nómina normal
-                        Date fechaInicio = soliTrabajador.getTrabajadorId().getFechaInicio();
-
-                        if (fechaInicio == null) {
-                            throw new IllegalStateException("Fecha inicio nula para trabajador 02");
-                        }
-
-                        LocalDate inicio = fechaInicio.toInstant()
-                                .atZone(ZoneId.systemDefault())
-                                .toLocalDate();
-
-                        LocalDate hoy = LocalDate.now();
-
-                        long semanas = ChronoUnit.WEEKS.between(inicio, hoy);
-
-                        // Evitar semanas negativas (por seguridad)
-                        if (semanas < 0) {
-                            semanas = 0;
-                        }
-                        // Formato para XML CFDI: "PnnnW"
-                        antiguedadFormato = "P" + semanas + "W";
-
-                    } else if ("09".equals(tipoPersona)) { // Asimilado
-                        // SAT: NO aplica antigüedad
-                        antiguedadFormato = null;
-                    }
-
-                    System.out.println("Prueba fase 3");
-
-                    System.out.println("Antigüedad para el XML: " + antiguedadFormato);
 
                     System.out.println("Parte Media");
                     Map<String, Object> parametros = new HashMap<String, Object>();
@@ -3121,23 +3235,15 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                     parametros.put("cuentaBancaria", soliTrabajador.getTrabajadorId().getCuentaBancaria());
                     System.out.println("Parte Media 133-2");
 
-                    //String tipoPersona = soliTrabajador.getTrabajadorId().getTipoPersona();
-                    if ("02".equals(tipoPersona)) { // Nómina normal
-
-                        parametros.put("salarioBase", Double.valueOf(soliTrabajador.getTrabajadorId().getSalarioBase()));
-                        System.out.println("Parte Media 133-3");
-                        parametros.put("salarioDiario", Double.valueOf(soliTrabajador.getTrabajadorId().getSdi()));
+                    if (soliTrabajador.getTrabajadorId().getTipoJornadaTblId() != null) {
                         parametros.put("tipoJornada", soliTrabajador.getTrabajadorId().getTipoJornadaTblId().getCveTipoJornada() + " - " + soliTrabajador.getTrabajadorId().getTipoJornadaTblId().getDescripcion());
-                    } else if ("09".equals(tipoPersona)) {
-                        // Asimilado → NO se envía salario base
-                        // NO poner 0, NO mandar null al XML
                     }
 
                     System.out.println("Parte Media 133-4");
                     parametros.put("claveFederativa", estado.getCveEstado());
                     System.out.println("Parte Media 1334");
                     parametros.put("N_empleado", soliTrabajador.getTrabajadorId().getNoTrabajador());
-                    parametros.put("horarioTrabajo", horarioTrabajo(soliTrabajador.getTrabajadorId()));
+                    leyendasRecibo(parametros, soliTrabajador.getTrabajadorId());
                     parametros.put("importeLetra", importeLetra(soliTrabajador.getImporteNeto()));
                     parametros.put("tipoNomina", nomina.getTipoNominaId().getCveTipoNomina() + " - " + nomina.getTipoNominaId().getDescripcion());
                     System.out.println("Parte Media 1335");
@@ -3153,12 +3259,13 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                     parametros.put("totalDeducciones", String.valueOf(soliTrabajador.getTotalDeducciones().doubleValue()));
                     parametros.put("importeNeto", String.valueOf(soliTrabajador.getImporteNeto().doubleValue()));
                     System.out.println("Parte Media 189");
-                    parametros.put("antiguedad", antiguedadFormato);
                     System.out.println("Parte Media 189-1");
 
                     System.out.println("Parte Media 189-2");
                     parametros.put("sindicalizado", soliTrabajador.getTrabajadorId().getSindicalizado());
-                    //parametros.put("diasPagados", soliTrabajador.getDiasPagados());
+                    // Aún no hay XML timbrado: los mismos datos que llevará el XML del recibo
+                    ReceptorReciboPdf.soloLoDelXml(parametros, ReceptorReciboPdf.datosEsperados(soliTrabajador.getTrabajadorId(),
+                            tipoContrato == null ? null : tipoContrato.getCveTipoContrato(), solicitud.getRfc(), solicitud.getPeriodoNominaId().getFechaFin()));
                     System.out.println("Parte Media final");
                     File jasper = new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Reports/complemento_nomina.jasper"));
 
@@ -3477,13 +3584,20 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                 : solicitudTrabajador.getImporteNeto().doubleValue();
         String respuesta;
         try {
-            Sefactura sf = mx.com.rocketnegocios.util.ConfigPac.cliente();
-            respuesta = sf.cancelacion40(cfdiCancela.getUuid(), motivoCancelacion, folio,
-                    certificado.getLlavePrivada(), certificado.getCertificadoSelloDigital(),
-                    certificado.getContraseniaLlavePrivada(), rfcEmisor, rfcReceptor, total);
+            if (mx.com.rocketnegocios.util.PacSimulado.activo()) {
+                Logger.getLogger(RnGcNomSolicitudTrabajadorTblController.class.getName()).log(Level.WARNING,
+                        "PAC SIMULADO ({0}): la cancelación no es real", mx.com.rocketnegocios.util.PacSimulado.escenario());
+                respuesta = mx.com.rocketnegocios.util.PacSimulado.cancelar(cfdiCancela.getUuid(), motivoCancelacion, folio, rfcEmisor);
+            } else {
+                Sefactura sf = mx.com.rocketnegocios.util.ConfigPac.cliente();
+                respuesta = sf.cancelacion40(cfdiCancela.getUuid(), motivoCancelacion, folio,
+                        certificado.getLlavePrivada(), certificado.getCertificadoSelloDigital(),
+                        certificado.getContraseniaLlavePrivada(), rfcEmisor, rfcReceptor, total);
+            }
         } catch (Exception ex) {
-            System.out.println("Error durante la cancelacion del timbre: " + ex.getLocalizedMessage());
-            JsfUtil.addErrorMessage("No se pudo cancelar el recibo: " + ex.getLocalizedMessage());
+            Logger.getLogger(RnGcNomSolicitudTrabajadorTblController.class.getName()).log(Level.WARNING,
+                    "Error durante la cancelacion del timbre " + cfdiCancela.getUuid(), ex);
+            JsfUtil.addErrorMessage(CancelacionCfdi.mensajeFalla(ex));
             return;
         }
         System.out.println("Respuesta Cancelacion: " + respuesta);
@@ -3511,7 +3625,66 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                 System.out.println("No se guardo el acuse de cancelacion de " + cfdiCancela.getUuid() + ": " + ex);
                 JsfUtil.addErrorMessage("El recibo se canceló, pero no se guardó el acuse del SAT.");
             }
+            enviarAcuseCancelacion(solicitudTrabajador, cfdiCancela.getUuid(), motivoCancelacion,
+                    resultado.getAcuseXml().getBytes(StandardCharsets.UTF_8), usuarioId);
+            // La página descarga el acuse en cuanto termina la cancelación
+            reciboConAcuse = solicitudTrabajador;
+            org.primefaces.PrimeFaces.current().ajax().addCallbackParam("acuseListo", true);
         }
+    }
+
+    /** Descarga automática del acuse del recibo que se acaba de cancelar. */
+    public void descargarAcuseRecienCancelado() {
+        if (reciboConAcuse == null) {
+            JsfUtil.addErrorMessage("No hay un acuse de cancelación reciente para descargar.");
+            return;
+        }
+        descargarAcuseCancelacion(reciboConAcuse);
+        reciboConAcuse = null;
+    }
+
+    /**
+     * Manda el acuse de cancelación al correo del trabajador, como el recibo timbrado. Si falla,
+     * la cancelación ya quedó registrada; solo se avisa.
+     */
+    private void enviarAcuseCancelacion(RnGcNomSolicitudTrabajadorTbl solicitudTrabajador, String uuid, String motivo,
+            byte[] acuseXml, RnGcUsuariosTbl emisor) {
+        String correo = solicitudTrabajador.getTrabajadorId() == null ? null : solicitudTrabajador.getTrabajadorId().getEmail1();
+        if (correo == null || correo.trim().isEmpty()) {
+            JsfUtil.addErrorMessage("El trabajador no tiene correo; el acuse de cancelación no se envió.");
+            return;
+        }
+        String nombreNomina = solicitudTrabajador.getSolicitudId().getPeriodoNominaId().getNominaId().getNombreNomina();
+        String nombreEmisor = emisor != null ? emisor.getNombreCompleto() : null;
+        String texto = CancelacionCfdi.textoCorreoAcuse(nombreNomina, uuid, motivo) + "\n\n" + ServicioCorreo.leyendaCfdi(nombreEmisor);
+        try {
+            servicioCorreo.enviarConAdjuntos(Collections.singletonList(correo.trim()), nombreEmisor,
+                    CancelacionCfdi.asuntoCorreoAcuse(nombreNomina), texto,
+                    Collections.singletonList(new ServicioCorreo.Adjunto(CancelacionCfdi.nombreArchivoAcuse(uuid), "text/xml", acuseXml)));
+            JsfUtil.addSuccessMessage("Acuse de cancelación enviado al correo " + correo.trim());
+        } catch (MessagingException | RuntimeException ex) {
+            Logger.getLogger(RnGcNomSolicitudTrabajadorTblController.class.getName()).log(Level.WARNING,
+                    "No se pudo enviar el acuse de cancelación de " + uuid, ex);
+            JsfUtil.addErrorMessage("El recibo se canceló, pero no se pudo enviar el acuse por correo.");
+        }
+    }
+
+    /** Descarga el XML del acuse de cancelación del SAT guardado para el recibo. */
+    public void descargarAcuseCancelacion(RnGcNomSolicitudTrabajadorTbl solicitudTrabajador) {
+        downLoadFileAcuse = null;
+        RnGcNomTrabajadorCfdisTbl trabajadorCFDI = trabajadorCfdiFacade.obtenerXSoliTrabajdor(solicitudTrabajador);
+        RnGcCfdisTbl cfdi = trabajadorCFDI == null ? null : trabajadorCFDI.getCfdiId();
+        mx.com.rocketnegocios.entities.RnGcAcusesCancelacionTbl acuse = acuseCancelacionFacade.obtenerPorCfdi(cfdi);
+        if (acuse == null || acuse.getAcuseXml() == null) {
+            JsfUtil.addErrorMessage("El recibo no tiene acuse de cancelación guardado.");
+            return;
+        }
+        downLoadFileAcuse = new DefaultStreamedContent(new ByteArrayInputStream(acuse.getAcuseXml()),
+                "application/xml", CancelacionCfdi.nombreArchivoAcuse(cfdi.getUuid()));
+    }
+
+    public StreamedContent getDownLoadFileAcuse() {
+        return downLoadFileAcuse;
     }
 
     public RnGcNomSolicitudTrabajadorTbl getSolicitudCancelar() {

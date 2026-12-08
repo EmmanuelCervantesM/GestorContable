@@ -45,6 +45,10 @@
                         </p:column>
                         <f:facet name="footer"> 
                             <p:commandButton id="archivop" icon="ui-icon-plus"   value="Usar plantilla" actionListener="#{rnGcNomNominasTblController.prepareCreate}" update="RnGcNominaTblDocForm" oncomplete="PF('RnGcNominaTblDocDialog').show()"/>
+                            <p:commandButton id="leyendasRecibo" icon="ui-icon-document" value="Leyendas del recibo"
+                                             title="Horario de trabajo y leyendas que salen al pie de los recibos que se timbren"
+                                             actionListener="#{leyendasReciboController.preparar()}" process="@this"
+                                             update=":LeyendasReciboForm :growl" oncomplete="PF('LeyendasReciboDialog').show()"/>
                             <p:commandButton 
                                 id="verDatos"   
                                 icon="ui-icon-folder-open" 
@@ -84,10 +88,118 @@
                             <p:outputLabel value="Selecciona Plantilla" />
                         </f:facet>
                         <p:fileUpload id="plantilla" fileUploadListener="#{rnGcNomNominasTblController.leerPlantilla}" fileLimitMessage="Número máximo de archivos excedido" label="Buscar" cancelLabel="Cancelar" uploadLabel="Cargar" sequential="true"
-                                      mode="advanced" update="RnGcNomNominasTblListForm:datalist, :growl" dragDropSupport="true" sizeLimit="100000" fileLimit="20" allowTypes="/(\.|\/)(xlsx)$/">
+                                      mode="advanced" update="RnGcNomNominasTblListForm:datalist, :growl" dragDropSupport="true" sizeLimit="1048576" invalidSizeMessage="El archivo pasa de 1 MB." fileLimit="20" allowTypes="/(\.|\/)(xlsx)$/">
                             <p:growl life="10000" showDetail="true"/>      
                         </p:fileUpload>
                     </p:panel>
+                </h:form>
+            </p:dialog>
+
+            <!-- Horarios y leyendas del pie del recibo: los edita la cuenta que firmó (Usuarios solo lo ve el administrador). -->
+            <p:dialog id="LeyendasReciboDlg" widgetVar="LeyendasReciboDialog" modal="true" resizable="false" appendTo="@(body)"
+                      header="Leyendas del recibo de nómina">
+                <h:form id="LeyendasReciboForm">
+                    <h:panelGroup rendered="#{leyendasReciboController.formulario != null}">
+                        <p style="margin-top: 0">Salen al pie de los recibos que se timbren desde ahora. Un horario vacío no se imprime.</p>
+                        <h:panelGrid columns="2" cellpadding="4">
+                            <p:outputLabel value="Horario en recibos de sueldos:" for="lrHorarioSueldos"/>
+                            <p:inputText id="lrHorarioSueldos" value="#{leyendasReciboController.formulario.horarioSueldos}" style="width: 460px" maxlength="200"
+                                         placeholder="Por ejemplo: LUNES A VIERNES DE 9:00 A 18:00"/>
+                            <p:outputLabel value="Horario en recibos de asimilados:" for="lrHorarioAsimilados"/>
+                            <p:inputText id="lrHorarioAsimilados" value="#{leyendasReciboController.formulario.horarioAsimilados}" style="width: 460px" maxlength="200"/>
+                            <p:outputLabel value="Leyenda de horas extras:" for="lrHorasExtras"/>
+                            <h:panelGroup>
+                                <p:inputText id="lrHorasExtras" value="#{leyendasReciboController.formulario.textoHorasExtras}" style="width: 460px" maxlength="200"/>
+                                <p:selectBooleanCheckbox value="#{leyendasReciboController.formulario.mostrarHorasExtras}" style="margin-left: 8px"
+                                                         itemLabel="Imprimir en el recibo"/>
+                            </h:panelGroup>
+                            <p:outputLabel value="Leyenda de adeudo:" for="lrAdeudo"/>
+                            <h:panelGroup>
+                                <p:inputText id="lrAdeudo" value="#{leyendasReciboController.formulario.textoAdeudo}" style="width: 460px" maxlength="200"/>
+                                <p:selectBooleanCheckbox value="#{leyendasReciboController.formulario.mostrarAdeudo}" style="margin-left: 8px"
+                                                         itemLabel="Imprimir en el recibo"/>
+                            </h:panelGroup>
+                        </h:panelGrid>
+                        <p:commandButton value="Guardar" icon="ui-icon-disk" actionListener="#{leyendasReciboController.guardar()}"
+                                         update=":growl" oncomplete="if (!args.validationFailed) PF('LeyendasReciboDialog').hide()"/>
+                        <p:commandButton value="Cancelar" type="button" onclick="PF('LeyendasReciboDialog').hide()"/>
+                    </h:panelGroup>
+                </h:form>
+            </p:dialog>
+
+            <!-- Trabajador en varias filas de la plantilla con datos distintos: el usuario decide. -->
+            <p:dialog id="RepetidosPlantillaDlg" widgetVar="RepetidosPlantillaDialog" modal="true" resizable="false" appendTo="@(body)"
+                      header="Trabajadores repetidos en la plantilla" width="640">
+                <h:form id="RepetidosPlantillaForm">
+                    <p style="margin-top: 0">Estos trabajadores vienen en varias filas y sus datos no son iguales en todas.
+                        Si se carga así, cada uno lleva un solo recibo con los conceptos de todas sus filas y los datos de su primera fila.</p>
+                    <div style="max-height: 45vh; overflow-y: auto">
+                        <ui:repeat value="#{rnGcNomNominasTblController.repetidosPendientes}" var="repetido">
+                            <div style="margin-bottom: 8px">
+                                <strong>No. empleado #{repetido.numero}</strong> (filas #{repetido.filasTexto})
+                                <ul style="margin: 4px 0">
+                                    <ui:repeat value="#{repetido.diferencias}" var="diferencia">
+                                        <li><h:outputText value="#{diferencia}"/></li>
+                                    </ui:repeat>
+                                </ul>
+                            </div>
+                        </ui:repeat>
+                    </div>
+                    <p:commandButton value="Cargar así" icon="ui-icon-check" actionListener="#{rnGcNomNominasTblController.cargarPlantillaPendiente()}"
+                                     update=":RnGcNomNominasTblListForm:datalist, :growl" oncomplete="PF('RepetidosPlantillaDialog').hide()"/>
+                    <p:commandButton value="Corregir el Excel" icon="ui-icon-close" actionListener="#{rnGcNomNominasTblController.cancelarPlantillaPendiente()}"
+                                     update=":growl" oncomplete="PF('RepetidosPlantillaDialog').hide()"/>
+                </h:form>
+            </p:dialog>
+
+            <!-- Filas de la plantilla que no se cargaron o que se juntaron, en una sola ventana. -->
+            <p:dialog id="ResultadoCargaDlg" widgetVar="ResultadoCargaDialog" modal="true" resizable="false" appendTo="@(body)"
+                      header="Resultado de la carga" width="640">
+                <h:form id="ResultadoCargaForm">
+                    <p style="margin-top: 0">La nómina se guardó. Revisa estas filas:</p>
+                    <ul style="max-height: 45vh; overflow-y: auto">
+                        <ui:repeat value="#{rnGcNomNominasTblController.avisosCarga}" var="aviso">
+                            <li><h:outputText value="#{aviso}"/></li>
+                        </ui:repeat>
+                    </ul>
+                    <p:commandButton value="Cerrar" type="button" onclick="PF('ResultadoCargaDialog').hide()"/>
+                </h:form>
+            </p:dialog>
+
+            <!-- «Buscar»: todos los trabajadores de la cuenta que faltan en la nómina, con filtros y casillas. -->
+            <p:dialog id="BuscarTrabajadoresDlg" widgetVar="BuscarTrabajadoresDialog" modal="true" resizable="false" appendTo="@(body)"
+                      header="Agregar trabajadores a la nómina" width="900">
+                <h:form id="BuscarTrabajadoresForm">
+                    <p:dataTable id="disponibles" widgetVar="disponiblesTabla" value="#{rnGcNomSolicitudTrabajadorTblController.trabajadoresDisponibles}"
+                                 var="disp" rowKey="#{disp.id}" selection="#{rnGcNomSolicitudTrabajadorTblController.trabajadoresElegidos}"
+                                 filteredValue="#{rnGcNomSolicitudTrabajadorTblController.trabajadoresFiltrados}"
+                                 paginator="true" rows="10" rowsPerPageTemplate="10,25,50,100"
+                                 emptyMessage="No hay trabajadores por agregar.">
+                        <p:ajax event="rowSelectCheckbox" update=":BuscarTrabajadoresForm:cuantos"/>
+                        <p:ajax event="rowUnselectCheckbox" update=":BuscarTrabajadoresForm:cuantos"/>
+                        <p:ajax event="toggleSelect" update=":BuscarTrabajadoresForm:cuantos"/>
+                        <p:column selectionMode="multiple" style="width: 24px; text-align: center"/>
+                        <p:column headerText="No." filterBy="#{disp.noTrabajador}" filterMatchMode="contains" style="width: 80px">
+                            <h:outputText value="#{disp.noTrabajador}"/>
+                        </p:column>
+                        <p:column headerText="Nombre" filterBy="#{disp.apPaterno} #{disp.apMaterno} #{disp.nombre}" filterMatchMode="contains">
+                            <h:outputText value="#{disp.apPaterno} #{disp.apMaterno} #{disp.nombre}"/>
+                        </p:column>
+                        <p:column headerText="RFC" filterBy="#{disp.rfc}" filterMatchMode="contains" style="width: 150px">
+                            <h:outputText value="#{disp.rfc}"/>
+                        </p:column>
+                        <p:column headerText="CURP" filterBy="#{disp.curp}" filterMatchMode="contains" style="width: 200px">
+                            <h:outputText value="#{disp.curp}"/>
+                        </p:column>
+                    </p:dataTable>
+                    <h:panelGroup layout="block" style="display: flex; align-items: center; gap: 8px; margin-top: 8px;">
+                        <p:commandButton value="Agregar marcados" icon="ui-icon-plus"
+                                         actionListener="#{rnGcNomSolicitudTrabajadorTblController.agregarElegidos()}"
+                                         update="@form :RnGcSolicitudTrabajadorTblListForm:datalist :growl"
+                                         oncomplete="PF('disponiblesTabla').clearFilters()"/>
+                        <p:commandButton value="Cerrar" type="button" onclick="PF('BuscarTrabajadoresDialog').hide()"/>
+                        <h:outputText id="cuantos" value="Marcados: #{rnGcNomSolicitudTrabajadorTblController.trabajadoresElegidos.size()}"/>
+                    </h:panelGroup>
                 </h:form>
             </p:dialog>
 
@@ -145,9 +257,8 @@
                                 <p:ajax event="change" update="@this"/>
                             </p:selectOneMenu>
 
-                            <p:outputLabel style="font-weight: 900" value="Condición Pago" for="condicionPago" />
-                            <p:inputText id="condicionPago" style="width: 175px" value="#{rnGcNomSolicitudTrabajadorTblController.cfdisId2.condicionPago}" disabled="#{facturarContoller.cfdisId.tipoComprobante == 'P'}"/>
-
+                            <ui:remove><!-- Sin «Condición de pago»: en el CFDI de nómina CondicionesDePago no debe existir (guía de llenado del recibo de nómina, CFDI 4.0).
+                                 Va en ui:remove porque en h:panelGrid un comentario HTML ocupa una celda. --></ui:remove>
                             <p:outputLabel style="font-weight: 900" value="#{bundle.EditRnGcCfdisTblLabel_serie}" for="serie" />
                             <p:selectOneMenu id="serie" value="#{rnGcNomSolicitudTrabajadorTblController.cfdisId2.serie}" style="width: 160px">
                                 <f:selectItem itemLabel="#{bundle.SelectOneMessage}"/>
@@ -193,10 +304,8 @@
                                                    />
                               </h:panelGroup>  </ui:remove>
 
-                            <!-- Colocar elementos vacíos para completar las columnas -->
+                            <ui:remove><!-- Celda vacía: las fechas de pago quedan en la tercera columna, como antes. --></ui:remove>
                             <h:outputText value="" />
-                            <h:outputText value="" />
-
 
                             <h:panelGroup layout="block" style="display: flex; align-items: center; gap: 8px;">
 
@@ -221,19 +330,25 @@
 
                         </h:panelGrid>
 
-                        <!-- Agregar trabajador por su número de empleado: al capturarlo se llenan solos sus datos -->
+                        <!-- Agregar trabajador: se busca por número, nombre, apellidos, RFC o CURP; «Buscar» agrega varios -->
                         <h:panelGroup id="porNumeroEmpleado" layout="block" style="margin: 8px 0;">
                             <h:panelGroup layout="block" style="display: flex; align-items: center; gap: 8px;">
-                                <p:outputLabel style="font-weight: 900" value="No. empleado:" for="numeroEmpleado"/>
-                                <p:inputText id="numeroEmpleado" style="width: 90px"
-                                             value="#{rnGcNomSolicitudTrabajadorTblController.numeroEmpleado}">
-                                    <p:ajax event="change" listener="#{rnGcNomSolicitudTrabajadorTblController.buscarPorNumeroEmpleado()}"
-                                            update="porNumeroEmpleado :growl"/>
-                                </p:inputText>
+                                <p:outputLabel style="font-weight: 900" value="Trabajador:" for="buscarTrabajador"/>
+                                <p:autoComplete id="buscarTrabajador" value="#{rnGcNomSolicitudTrabajadorTblController.trabajadorPorNumero}"
+                                                completeMethod="#{rnGcNomSolicitudTrabajadorTblController.buscarTrabajadores}"
+                                                var="trab" itemValue="#{trab}" itemLabel="#{rnGcNomSolicitudTrabajadorTblController.etiquetaTrabajador(trab)}"
+                                                forceSelection="true" minQueryLength="1" queryDelay="300" size="45" scrollHeight="250"
+                                                placeholder="No. empleado, nombre, RFC o CURP" emptyMessage="Ningún trabajador coincide."
+                                                title="Escribe el número, el nombre, un apellido, el RFC o la CURP y elige de la lista.">
+                                    <p:ajax event="itemSelect" process="@this" update="porNumeroEmpleado"/>
+                                </p:autoComplete>
                                 <p:commandButton icon="ui-icon-plus" value="Agregar a la nómina"
                                                  disabled="#{rnGcNomSolicitudTrabajadorTblController.trabajadorPorNumero == null}"
                                                  actionListener="#{rnGcNomSolicitudTrabajadorTblController.agregarPorNumeroEmpleado()}"
                                                  process="@this" update="porNumeroEmpleado datalist :growl"/>
+                                <p:commandButton icon="ui-icon-search" value="Buscar" title="Ver todos los trabajadores y marcar varios a la vez"
+                                                 actionListener="#{rnGcNomSolicitudTrabajadorTblController.prepararBuscarTrabajadores()}"
+                                                 process="@this" update=":BuscarTrabajadoresForm" oncomplete="PF('disponiblesTabla').clearFilters(); PF('BuscarTrabajadoresDialog').show()"/>
                             </h:panelGroup>
                             <h:panelGroup layout="block" rendered="#{rnGcNomSolicitudTrabajadorTblController.trabajadorPorNumero != null}"
                                           style="display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 6px;">
@@ -350,6 +465,11 @@
                                                  process="@this" update=":CancelarTimbreNominaForm" oncomplete="PF('CancelarTimbreNominaDialog').show()"/>
                             </p:column>
                             <p:column style="width:26px;text-align:center">
+                                <p:commandButton icon="ui-icon-document" title="Descargar acuse de cancelación" disabled="#{rnGcNomSolicitudTrabajadorTblController.estatusCfdi(item) != 'UUID CANCELADO CORRECTAMENTE'}" actionListener="#{rnGcNomSolicitudTrabajadorTblController.descargarAcuseCancelacion(item)}" ajax="false" process="@this" immediate="true">
+                                    <p:fileDownload value="#{rnGcNomSolicitudTrabajadorTblController.downLoadFileAcuse}"/>
+                                </p:commandButton>
+                            </p:column>
+                            <p:column style="width:26px;text-align:center">
                                 <p:commandButton icon="ui-icon-pencil" title="Editar Percepciones y Deducciones" 
                                                  action="#{rnGcNomSolicitudTrabajadorTblController.setSelected(item)}"
                                                  update=":formPercepcionesDeducciones"
@@ -363,10 +483,14 @@
                                      dispara el botón oculto que timbra. -->
                                 <p:commandButton value="Facturar" style="margin-right:10px;" process="@form" update=":growl"
                                                  actionListener="#{rnGcNomSolicitudTrabajadorTblController.revisarAntesDeTimbrarLote()}"
-                                                 oncomplete="if (args &amp;&amp; args.continuar) { PF('facturarNominaTimbrar').jq.click(); }"/>
+                                                 oncomplete="if (args &amp;&amp; !args.validationFailed &amp;&amp; args.continuar) { PF('facturarNominaTimbrar').jq.click(); }"/>
                                 <p:commandButton id="facturar" widgetVar="facturarNominaTimbrar" action="#{rnGcNomSolicitudTrabajadorTblController.obtenerSeleccionados()}" ajax="false" value="Facturar" style="display:none" >
                                 </p:commandButton>
-                                <p:commandButton value="Vista Previa" ajax="false" actionListener="#{rnGcNomSolicitudTrabajadorTblController.descargarVistaPrevia()}">
+                                <p:commandButton value="Vista Previa" process="@form" update=":growl"
+                                                 actionListener="#{rnGcNomSolicitudTrabajadorTblController.revisarAntesDeVistaPrevia()}"
+                                                 oncomplete="if (args &amp;&amp; !args.validationFailed &amp;&amp; args.continuar) { PF('vistaPreviaNomina').jq.click(); }"/>
+                                <p:commandButton id="vistaPrevia" widgetVar="vistaPreviaNomina" value="Vista Previa" ajax="false" style="display:none"
+                                                 actionListener="#{rnGcNomSolicitudTrabajadorTblController.descargarVistaPrevia()}">
                                     <p:fileDownload value="#{rnGcNomSolicitudTrabajadorTblController.downLoadFile}" />
                                 </p:commandButton>
                             </f:facet>
@@ -378,20 +502,77 @@
 
             <p:dialog id="dialogEditarPercepciones" widgetVar="dialogEditarPercepciones"
                       header="Editar Percepciones y Deducciones" modal="true" resizable="false"
-                      appendTo="@(body)" closable="true" width="700">
+                      appendTo="@(body)" closable="true" width="700" styleClass="dialogConceptos">
 
                 <h:form id="formPercepcionesDeducciones">
+                    <!-- Los campos son obligatorios solo al guardar: agregar o quitar filas no pide llenarlas.
+                         Una fila vacía se quita de una vez; si ya tiene datos, se pide confirmación. -->
+                    <style type="text/css">
+                        .dialogConceptos .ui-dialog-content { max-height: 80vh; overflow-y: auto; font-size: 0.9em; }
+                        .dialogConceptos h3 { margin: 8px 0 4px 0; font-size: 1.05em; }
+                        .dialogConceptos .conceptosScroll { max-height: 190px; overflow-y: auto; }
+                        .dialogConceptos .ui-datatable thead th, .dialogConceptos .ui-datatable tbody td { padding: 2px 4px; }
+                        .dialogConceptos .ui-separator { margin: 2px 0; }
+                    </style>
+                    <script type="text/javascript">
+                        function confirmarQuitarConcepto(boton) {
+                            var fila = boton.closest ? boton.closest('tr') : null;
+                            if (!fila) {
+                                return true;
+                            }
+                            var conDatos = false;
+                            var selects = fila.querySelectorAll('select');
+                            for (var i = 0; i &lt; selects.length; i++) {
+                                if (selects[i].value !== '') {
+                                    conDatos = true;
+                                }
+                            }
+                            var campos = fila.querySelectorAll('input[type=text]');
+                            for (var j = 0; j &lt; campos.length; j++) {
+                                var v = campos[j].value.trim();
+                                if (v !== '' &amp;&amp; parseFloat(v) !== 0) {
+                                    conDatos = true;
+                                }
+                            }
+                            return !conDatos || confirm('Este concepto ya tiene datos. ¿Quitarlo?');
+                        }
+                        /* Al agregar o quitar se vuelve a pintar el formulario (y este script con él); se conserva
+                           dónde iba cada lista. Sin asignar aquí: al volver a correr no debe borrar lo guardado. */
+                        var scrollConceptos;
+                        function cajasConceptos() {
+                            var dlg = document.getElementById('dialogEditarPercepciones');
+                            return [dlg.querySelector('.ui-dialog-content')].concat(Array.prototype.slice.call(dlg.querySelectorAll('.conceptosScroll')));
+                        }
+                        function recordarScrollConceptos() {
+                            scrollConceptos = cajasConceptos().map(function (c) { return c.scrollTop; });
+                            return true;
+                        }
+                        function restaurarScrollConceptos(alFinal) {
+                            var cajas = cajasConceptos();
+                            if (scrollConceptos) {
+                                for (var k = 0; k &lt; cajas.length &amp;&amp; k &lt; scrollConceptos.length; k++) {
+                                    cajas[k].scrollTop = scrollConceptos[k];
+                                }
+                            }
+                            /* La fila nueva va al final de su lista: se muestra. */
+                            if (alFinal &gt;= 0 &amp;&amp; cajas[alFinal + 1]) {
+                                cajas[alFinal + 1].scrollTop = cajas[alFinal + 1].scrollHeight;
+                            }
+                        }
+                    </script>
 
                     <!-- Sección de Percepciones -->
                     <h3>Percepciones</h3>
                     <p:commandButton icon="ui-icon-plus" title="Agregar Percepción"
+                                     onclick="recordarScrollConceptos();" oncomplete="restaurarScrollConceptos(0);"
                                      actionListener="#{rnGcNomSolicitudTrabajadorTblController.agregarPercepcion}" update="@form" />
 
+                    <div class="conceptosScroll">
                     <p:dataTable value="#{rnGcNomSolicitudTrabajadorTblController.listaPercepciones}" var="p" editable="true"
-                                 style="margin-top:10px">
+                                 style="margin-top:4px">
 
                         <p:column headerText="Tipo Clave">
-                            <p:selectOneMenu id="tipoClavePercepcion"  style="width: 150px" value="#{p.percepcionId}"  required="true" >
+                            <p:selectOneMenu id="tipoClavePercepcion"  style="width: 150px" value="#{p.percepcionId}"  required="#{param['javax.faces.source'] eq 'formPercepcionesDeducciones:guardarLineas'}" >
                                 <f:selectItem itemLabel="Selecciona Tipo de percepción"/>
                                 <f:selectItems value="#{rnGcNomPercepcionesTblController.items}" var="percepcion"
                                                itemLabel="#{percepcion.cveTipoPercepcion} - #{percepcion.descripcion}"
@@ -400,34 +581,39 @@
                         </p:column>
 
                         <p:column headerText="Gravado">
-                            <p:inputNumber id="gravadoPercepcion" value="#{p.totalGravado}" required="true" decimalSeparator="." decimalPlaces="2" thousandSeparator=""/>
+                            <p:inputNumber id="gravadoPercepcion" value="#{p.totalGravado}" required="#{param['javax.faces.source'] eq 'formPercepcionesDeducciones:guardarLineas'}" decimalSeparator="." decimalPlaces="2" thousandSeparator="" inputStyle="width: 90px"/>
 
                         </p:column>
 
                         <p:column headerText="Exento">
-                            <p:inputNumber id="exentoPercepcion" value="#{p.totalExento}" required="true" decimalSeparator="." decimalPlaces="2" thousandSeparator="" />
+                            <p:inputNumber id="exentoPercepcion" value="#{p.totalExento}" required="#{param['javax.faces.source'] eq 'formPercepcionesDeducciones:guardarLineas'}" decimalSeparator="." decimalPlaces="2" thousandSeparator="" inputStyle="width: 90px"/>
 
                         </p:column>
 
                         <p:column style="width:40px">
                             <p:commandButton icon="ui-icon-close" title="Eliminar"
+                                             onclick="return confirmarQuitarConcepto(this) &amp;&amp; recordarScrollConceptos();"
+                                             oncomplete="restaurarScrollConceptos(-1);"
                                              actionListener="#{rnGcNomSolicitudTrabajadorTblController.eliminarPercepcion(p)}"
                                              update="@form" />
                         </p:column>
 
                     </p:dataTable>
+                    </div>
 
                     <!-- Sección de Deducciones -->
-                    <h3 style="margin-top:20px">Deducciones</h3>
+                    <h3>Deducciones</h3>
 
                     <p:commandButton icon="ui-icon-plus" title="Agregar Deducción"
+                                     onclick="recordarScrollConceptos();" oncomplete="restaurarScrollConceptos(1);"
                                      actionListener="#{rnGcNomSolicitudTrabajadorTblController.agregarDeduccion}" update="@form" />
 
+                    <div class="conceptosScroll">
                     <p:dataTable value="#{rnGcNomSolicitudTrabajadorTblController.listaDeducciones}" var="d" editable="true"
-                                 style="margin-top:10px">
+                                 style="margin-top:4px">
 
                         <p:column headerText="Tipo Clave">
-                            <p:selectOneMenu id="tipoDeduccion" style="width: 200px" value="#{d.deduccionId}"  required="true" >
+                            <p:selectOneMenu id="tipoDeduccion" style="width: 200px" value="#{d.deduccionId}"  required="#{param['javax.faces.source'] eq 'formPercepcionesDeducciones:guardarLineas'}" >
                                 <f:selectItem itemLabel="Selecciona Tipo de deduccion"/>
                                 <f:selectItems value="#{rnGcNomDeduccionesTblController.items}" var="deduccion"
                                                itemLabel="#{deduccion.cveTipoDeduccion} - #{deduccion.descripcion}"
@@ -437,30 +623,35 @@
 
 
                         <p:column headerText="Gravado">
-                            <p:inputNumber id="gravadoDeduccion" value="#{d.totalGravado}" required="true" decimalSeparator="." decimalPlaces="2" thousandSeparator=""/>
+                            <p:inputNumber id="gravadoDeduccion" value="#{d.totalGravado}" required="#{param['javax.faces.source'] eq 'formPercepcionesDeducciones:guardarLineas'}" decimalSeparator="." decimalPlaces="2" thousandSeparator="" inputStyle="width: 90px"/>
                         </p:column>
 
                         <p:column style="width:40px">
                             <p:commandButton icon="ui-icon-close" title="Eliminar"
+                                             onclick="return confirmarQuitarConcepto(this) &amp;&amp; recordarScrollConceptos();"
+                                             oncomplete="restaurarScrollConceptos(-1);"
                                              actionListener="#{rnGcNomSolicitudTrabajadorTblController.eliminarDeduccion(d)}"
                                              update="@form" />
                         </p:column>
 
                     </p:dataTable>
+                    </div>
 
                     <!-- Sección de Otros Pagos -->
-                    <h3 style="margin-top:20px">Otros Pagos</h3>
+                    <h3>Otros Pagos</h3>
 
                     <p:separator/>
 
                     <p:commandButton icon="ui-icon-plus" title="Agregar Otro Pago"
+                                     onclick="recordarScrollConceptos();" oncomplete="restaurarScrollConceptos(2);"
                                      actionListener="#{rnGcNomSolicitudTrabajadorTblController.agregarOtroPago}" update="@form" />
 
+                    <div class="conceptosScroll">
                     <p:dataTable value="#{rnGcNomSolicitudTrabajadorTblController.listaOtrosPagos}" var="o" editable="true"
-                                 style="margin-top:10px">
+                                 style="margin-top:4px">
 
                         <p:column headerText="Tipo Clave">
-                            <p:selectOneMenu id="tipoClaveOtroPago"  style="width: 200px" value="#{o.tipoOtroPagoId}"  required="true" >
+                            <p:selectOneMenu id="tipoClaveOtroPago"  style="width: 200px" value="#{o.tipoOtroPagoId}"  required="#{param['javax.faces.source'] eq 'formPercepcionesDeducciones:guardarLineas'}" >
                                 <f:selectItem itemLabel="Selecciona Tipo de Otro Pago"/>
                                 <f:selectItems value="#{rnGcNomTipootropagoTblController.items}" var="otroPago"
                                                itemLabel="#{otroPago.cveTipoOtroPago} - #{otroPago.descripcion}"
@@ -469,31 +660,36 @@
                         </p:column>
 
                         <p:column headerText="Importe">
-                            <p:inputNumber id="importeIncapacidad" value="#{o.totalGravado}" required="true" decimalSeparator="." decimalPlaces="2" thousandSeparator="" />
+                            <p:inputNumber id="importeIncapacidad" value="#{o.totalGravado}" required="#{param['javax.faces.source'] eq 'formPercepcionesDeducciones:guardarLineas'}" decimalSeparator="." decimalPlaces="2" thousandSeparator="" inputStyle="width: 90px"/>
 
                         </p:column>
 
                         <p:column style="width:40px">
                             <p:commandButton icon="ui-icon-close" title="Eliminar"
+                                             onclick="return confirmarQuitarConcepto(this) &amp;&amp; recordarScrollConceptos();"
+                                             oncomplete="restaurarScrollConceptos(-1);"
                                              actionListener="#{rnGcNomSolicitudTrabajadorTblController.eliminarOtroPago(o)}"
                                              update="@form" />
                         </p:column>
 
                     </p:dataTable>
+                    </div>
 
                     <!-- Sección de Incapacidad -->
-                    <h3 style="margin-top:20px">Incapacidad</h3>
+                    <h3>Incapacidad</h3>
 
                     <p:separator/>
 
                     <p:commandButton icon="ui-icon-plus" title="Agregar Incapacidad"
+                                     onclick="recordarScrollConceptos();" oncomplete="restaurarScrollConceptos(3);"
                                      actionListener="#{rnGcNomSolicitudTrabajadorTblController.agregarIncapacidad}" update="@form" />
 
+                    <div class="conceptosScroll">
                     <p:dataTable value="#{rnGcNomSolicitudTrabajadorTblController.listaIncapacidad}" var="i" editable="true"
-                                 style="margin-top:10px">
+                                 style="margin-top:4px">
 
                         <p:column headerText="Tipo Clave">
-                            <p:selectOneMenu id="tipoClaveIncapacidad"  style="width: 150px" value="#{i.tipoIncapacidadId}"  required="true" >
+                            <p:selectOneMenu id="tipoClaveIncapacidad"  style="width: 150px" value="#{i.tipoIncapacidadId}"  required="#{param['javax.faces.source'] eq 'formPercepcionesDeducciones:guardarLineas'}" >
                                 <f:selectItem itemLabel="Selecciona Tipo de incapacidad"/>
                                 <f:selectItems value="#{rnGcNomTipoincapacidadTblController.items}" var="incapacidad"
                                                itemLabel="#{incapacidad.cveTipoIncapacidad} - #{incapacidad.descripcion}"
@@ -502,22 +698,35 @@
                         </p:column>
 
                         <p:column headerText="No. Días">
-                            <p:inputNumber id="noDiasIncapacidad" value="#{i.diasIncapacidad}" required="true" decimalSeparator="." decimalPlaces="2" thousandSeparator=""/>
+                            <p:inputNumber id="noDiasIncapacidad" value="#{i.diasIncapacidad}" required="#{param['javax.faces.source'] eq 'formPercepcionesDeducciones:guardarLineas'}" decimalSeparator="." decimalPlaces="2" thousandSeparator="" inputStyle="width: 90px"/>
 
                         </p:column>
 
                         <p:column headerText="Importe">
-                            <p:inputNumber id="importeIncapacidad" value="#{i.totalGravado}" required="true" decimalSeparator="." decimalPlaces="2" thousandSeparator="" />
+                            <p:inputNumber id="importeIncapacidad" value="#{i.totalGravado}" required="#{param['javax.faces.source'] eq 'formPercepcionesDeducciones:guardarLineas'}" decimalSeparator="." decimalPlaces="2" thousandSeparator="" inputStyle="width: 90px"/>
 
                         </p:column>
 
                         <p:column style="width:40px">
                             <p:commandButton icon="ui-icon-close" title="Eliminar"
+                                             onclick="return confirmarQuitarConcepto(this) &amp;&amp; recordarScrollConceptos();"
+                                             oncomplete="restaurarScrollConceptos(-1);"
                                              actionListener="#{rnGcNomSolicitudTrabajadorTblController.eliminarIncapacidad(i)}"
                                              update="@form" />
                         </p:column>
 
                     </p:dataTable>
+                    </div>
+
+                    <h:panelGroup rendered="#{rnGcNomSolicitudTrabajadorTblController.ingresosMixtos}">
+                        <h3>Nómina de gobierno</h3>
+                        <h:panelGrid columns="2" cellpadding="4">
+                            <p:outputLabel for="montoRecursoPropio" value="Monto del recurso propio (ingresos mixtos)"/>
+                            <p:inputNumber id="montoRecursoPropio" value="#{rnGcNomSolicitudTrabajadorTblController.selected.montoRecursoPropio}"
+                                           decimalSeparator="." decimalPlaces="2" thousandSeparator="" minValue="0"
+                                           title="Debe ser menor que el total de percepciones más otros pagos del recibo."/>
+                        </h:panelGrid>
+                    </h:panelGroup>
 
                     <!-- Solo se usa en el recibo de indemnización (022, 023 o 025). -->
                     <h3>Indemnización</h3>
@@ -530,10 +739,10 @@
                                       value="Vacío: salario base × 30 = #{rnGcNomSolicitudTrabajadorTblController.ultimoSueldoPropuesto}. Se puede poner otro, por ejemplo con 30.4 días."/>
                     </h:panelGrid>
 
-                    <p:commandButton value="Guardar cambios" icon="ui-icon-check"
+                    <p:commandButton id="guardarLineas" value="Guardar cambios" icon="ui-icon-check"
                                      actionListener="#{rnGcNomSolicitudTrabajadorTblController.guardarLineasEditadas}"
                                      update="@form"
-                                     oncomplete="PF('dialogEditarPercepciones').hide()" />
+                                     oncomplete="if (!args.validationFailed) { PF('dialogEditarPercepciones').hide(); }" />
                     <p:commandButton value="Cancelar" icon="ui-icon-close"
                                      process="@this"
                                      actionListener="#{rnGcNomSolicitudTrabajadorTblController.cancelarCambiosPercepcionesDeducciones}"
@@ -568,7 +777,7 @@
 
                     <p:commandButton value="Guardar" icon="ui-icon-check"
                                      actionListener="#{rnGcNomNominasTblController.duplicarNomina((rnGcNomNominasTblController.selected))}"
-                                     update="RnGcNomNominasTblListForm RnGcNomNominasTblListForm:datalist"
+                                     update="RnGcNomNominasTblListForm RnGcNomNominasTblListForm:datalist :growl"
                                      oncomplete="PF('dialogDuplicarNomina').hide()" />
 
                     <p:commandButton value="Cancelar" icon="ui-icon-close"
@@ -603,11 +812,19 @@
                     <p:commandButton value="Cancelar recibo" icon="ui-icon-cancel" style="margin-top:10px"
                                      actionListener="#{rnGcNomSolicitudTrabajadorTblController.cancelarTimbre()}"
                                      update=":growl :RnGcSolicitudTrabajadorTblListForm:datalist"
-                                     oncomplete="if (!args.validationFailed) PF('CancelarTimbreNominaDialog').hide()"/>
+                                     oncomplete="if (!args.validationFailed) PF('CancelarTimbreNominaDialog').hide(); if (args.acuseListo) document.getElementById('DescargaAcuseForm:descargarAcuseAuto').click();"/>
                     <p:commandButton value="Cerrar" type="button" icon="ui-icon-close" style="margin-top:10px"
                                      onclick="PF('CancelarTimbreNominaDialog').hide()"/>
                 </h:form>
             </p:dialog>
+
+            <!-- Descarga automática del acuse en cuanto se cancela el recibo -->
+            <h:form id="DescargaAcuseForm" style="display:none">
+                <p:commandButton id="descargarAcuseAuto" ajax="false" process="@this" immediate="true"
+                                 actionListener="#{rnGcNomSolicitudTrabajadorTblController.descargarAcuseRecienCancelado()}">
+                    <p:fileDownload value="#{rnGcNomSolicitudTrabajadorTblController.downLoadFileAcuse}"/>
+                </p:commandButton>
+            </h:form>
 
             <!-- CTR-12: confirmación antes de timbrar recibos de trabajadores en listas negras -->
             <p:dialog id="ConfirmarTimbradoNominaListaNegraDlg" widgetVar="ConfirmarTimbradoNominaListaNegraDialog" modal="true" resizable="false"
