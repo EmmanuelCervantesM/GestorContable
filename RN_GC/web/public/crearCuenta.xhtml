@@ -81,10 +81,10 @@
 
                     <h3>E.firma (FIEL) #{'DESPACHO' eq registroPublicoController.tipoCuenta ? '- Opcional' : '- Obligatorio'}</h3>
                     <p:outputLabel value="Archivo .cer (FIEL):" />
-                    <p:fileUpload mode="simple" skinSimple="true" value="#{registroPublicoController.certificadoCer}" label="Elegir .cer"/>
+                    <p:fileUpload mode="simple" skinSimple="true" value="#{registroPublicoController.certificadoCer}" label="Elegir .cer" accept=".cer"/>
                     <br/><br/>
                     <p:outputLabel value="Archivo .key (FIEL):" />
-                    <p:fileUpload mode="simple" skinSimple="true" value="#{registroPublicoController.certificadoKey}" label="Elegir .key"/>
+                    <p:fileUpload mode="simple" skinSimple="true" value="#{registroPublicoController.certificadoKey}" label="Elegir .key" accept=".key"/>
                     <br/><br/>
                     <p:outputLabel value="Contraseña de la llave privada (E.firma):" />
                     <small style="color:#666">Verifica que la contraseña sea la correcta; si no coincide con tu archivo .key no podrás timbrar después</small>
@@ -97,19 +97,19 @@
                     <small style="color:#666">Si ya tienes tu CSD para timbrar facturas puedes subirlo aquí. Si no la tienes ahora, lo puedes agregar después.</small>
                     <br/> <br/> 
                     <p:outputLabel value="Archivo .cer (CSD):" />
-                    <p:fileUpload mode="simple" skinSimple="true" value="#{registroPublicoController.certificadoCsdCer}" label="Elegir .cer" />
+                    <p:fileUpload mode="simple" skinSimple="true" value="#{registroPublicoController.certificadoCsdCer}" label="Elegir .cer" accept=".cer" />
                     <br/><br/>
                     <p:outputLabel value="Archivo .key(CSD):" /> 
-                    <p:fileUpload mode="simple" skinSimple="true" value="#{registroPublicoController.certificadoCsdKey}" label="Elegir .key" />
+                    <p:fileUpload mode="simple" skinSimple="true" value="#{registroPublicoController.certificadoCsdKey}" label="Elegir .key" accept=".key"/>
                     <br/><br/> 
                     <p:outputLabel value="Contraseña de la llave privada del CSD:" />
-                    <p:password id="certificadosCsdPassword" value="#{registroPublicoController.certificadoCsdPassword}" autocomplate="new-password" style="width:100%;" />
+                    <p:password id="certificadoCsdPassword" value="#{registroPublicoController.certificadoCsdPassword}" autocomplate="new-password" style="width:100%;" />
                     <h:selectBooleanCheckbox id="verCertificadoCsdPassword" onchange="togglePassword('certificadoCsdPassword')" />
                     <p:outputLabel for="verCertificadoCsdPassword" value=" Mostrar contraseña" /> 
                     <br/><br/>
                     <p:panel rendered="#{'DESPACHO' eq registroPublicoController.tipoCuenta}" style="margin-top:20px;">
                     <h3>Logo de tu despacho (opcional)</h3>
-                    <p:fileUpload mode="simple" skinSimple="true" value="#{registroPublicoController.logoDespacho}" label="Elegir imagen"/>
+                    <p:fileUpload mode="simple" skinSimple="true" value="#{registroPublicoController.logoDespacho}" label="Elegir imagen" accept=".png,image/png"/>
                     <small style="color:#666;">Formato PNG, cuadrado, recomendado 500x500 px, máximo 500 KB. Si no subes uno, se usará el logo por defecto.</small>
                     </p:panel>
                     <p:commandButton value="Crear cuenta" ajax="false" action="#{registroPublicoController.crearCuenta()}" style="width:100%;"/>
