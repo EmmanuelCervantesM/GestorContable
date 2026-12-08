@@ -131,6 +131,42 @@ public class RnGcTrabajadoresTblFacade extends AbstractFacade<RnGcTrabajadoresTb
         return listaTrabajadores;
     }//RnGcTrabajadoresTbl.findByCreadoPorYNombre
     
+    /**
+     * Trabajadores de la cuenta en los que cada palabra escrita aparece en el número, el nombre,
+     * los apellidos, el RFC o la CURP (ver {@link mx.com.rocketnegocios.util.BusquedaTrabajador}),
+     * sin los que ya están en la nómina. Como mucho {@code maximo}, ordenados por apellido.
+     */
+    public List<RnGcTrabajadoresTbl> buscarParaNomina(String texto, Integer usuarioId, List<Integer> excluir, int maximo) {
+        List<String> patrones = mx.com.rocketnegocios.util.BusquedaTrabajador.patrones(texto);
+        if (patrones.isEmpty()) {
+            return new ArrayList<>();
+        }
+        StringBuilder jpql = new StringBuilder("SELECT r FROM RnGcTrabajadoresTbl r WHERE r.creadoPor = :creadoPor");
+        for (int i = 0; i < patrones.size(); i++) {
+            jpql.append(" AND (UPPER(r.noTrabajador) LIKE :p").append(i)
+                    .append(" OR UPPER(r.nombre) LIKE :p").append(i)
+                    .append(" OR UPPER(r.apPaterno) LIKE :p").append(i)
+                    .append(" OR UPPER(r.apMaterno) LIKE :p").append(i)
+                    .append(" OR UPPER(r.rfc) LIKE :p").append(i)
+                    .append(" OR UPPER(r.curp) LIKE :p").append(i).append(')');
+        }
+        boolean conExcluidos = excluir != null && !excluir.isEmpty();
+        if (conExcluidos) {
+            jpql.append(" AND r.id NOT IN :excluir");
+        }
+        jpql.append(" ORDER BY r.apPaterno, r.apMaterno, r.nombre");
+        TypedQuery<RnGcTrabajadoresTbl> query = em.createQuery(jpql.toString(), RnGcTrabajadoresTbl.class)
+                .setParameter("creadoPor", usuarioId)
+                .setMaxResults(maximo);
+        for (int i = 0; i < patrones.size(); i++) {
+            query.setParameter("p" + i, patrones.get(i));
+        }
+        if (conExcluidos) {
+            query.setParameter("excluir", excluir);
+        }
+        return query.getResultList();
+    }
+
     public RnGcTrabajadoresTbl obtenerCreadoPorYNombre(String nombre, Integer usuarioId){
         RnGcTrabajadoresTbl trabajador = null;
         try{
