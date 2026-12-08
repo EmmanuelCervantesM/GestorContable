@@ -25,10 +25,6 @@
                         <p:password id="contrasenia" value="#{rnGcUsuariosTblController.nuevaContrasenia}" style="width: 160px" title="#{bundle.CreateRnGcUsuariosTblTitle_contrasenia}" placeholder="Vacía: no se cambia" redisplay="false"/>
                         <p:outputLabel value="E-mail: "  for="correo" />
                         <p:inputText id="correo" value="#{rnGcUsuariosTblController.selected.email}" style="width: 160px" title="E-mail" required="true" requiredMessage="Se requiere el E-mail"/>
-                        <p:outputLabel value="Contraseña e-mail:" for="contraseniaCorreo" />
-                        <p:inputText id="contraseniaCorreo" value="#{rnGcUsuariosTblController.selected.passwordEmail}" style="width: 160px" title="Contraseña e-mail" required="true" requiredMessage="Se requiere la contraseña para el e-mail">
-                            <f:validateLength minimum="8"/>
-                        </p:inputText>
                         <p:outputLabel value="RFC" for="rfc"/>
                         <p:inputText id="rfc" value="#{rnGcUsuariosTblController.selected.rfc}" style="width: 160px" required="true" requiredMessage="El RFC debe tener 13 caracteres para personas fisicas y 12 caracteres para personas morales">
                             <f:validateLength minimum="12" maximum="13"/>
@@ -52,13 +48,6 @@
                         <p:inputText id="noUsuarios" value="#{rnGcUsuariosTblController.selected.noUsuarios}" rendered="#{rnGcUsuariosTblController.obtenerTipoUsuario()}" style="width: 160px" title="Número Usarios"/>
                         <p:outputLabel value="#{bundle.CreateRnGcUsuariosTblLabel_telefono}" for="telefono" />
                         <p:inputText id="telefono" value="#{rnGcUsuariosTblController.selected.telefono}" style="width: 160px" title="#{bundle.CreateRnGcUsuariosTblTitle_telefono}" />
-                        <!-- <p:outputLabel value="Tipo Usuario" for="tipoUsuario" rendered="#{rnGcUsuariosTblController.obtenerTipoUsuario()}"/>
-                        <p:selectOneMenu id="tipoUsuario1" style="width: 145px" rendered="#{rnGcUsuariosTblController.obtenerTipoUsuario()}" value="#{rnGcUsuariosTblController.selected.tipoUsuario}" required="true" requiredMessage="Tipo Usuario es requerido">
-                            <f:selectItems value="#{rnGcUsuariosTblController.listaTiposUsuarios}"
-                                           var="tiposUsuario"
-                                           itemLabel="#{tiposUsuario}"
-                                           itemValue="#{tiposUsuario}"/>
-                        </p:selectOneMenu> -->
                         <p:outputLabel value="Regimen Fiscal:" for="regimen"/>
                         <p:selectOneMenu id="regimen" style="width: 145px" value="#{rnGcUsuariosTblController.selected.regimenId}"
                                          filter="true" filterMatchMode="contains">
@@ -68,15 +57,36 @@
                                            itemLabel="#{regimenIt.claveRegimenFiscal} - #{regimenIt.descripcion}"
                                            itemValue="#{regimenIt}"/>
                         </p:selectOneMenu>
-                        <p:outputLabel value="Horario en recibos de sueldos:" for="horarioSueldos"/>
-                        <p:inputText id="horarioSueldos" value="#{rnGcUsuariosTblController.selected.horarioSueldos}" style="width: 320px" maxlength="200"
-                                     placeholder="Ej. LUNES A SÁBADO - DE 8:00AM A 4:00PM"
-                                     title="Sale en el recibo como «HORARIO DE TRABAJO: …». Si se deja vacío, no sale."/>
-                        <p:outputLabel value="Horario en recibos de asimilados:" for="horarioAsimilados"/>
-                        <p:inputText id="horarioAsimilados" value="#{rnGcUsuariosTblController.selected.horarioAsimilados}" style="width: 320px" maxlength="200"
-                                     placeholder="Ej. HORAS CLASE DE ACUERDO A MI CONTRATO."
-                                     title="Sale en el recibo como «HORARIO DE TRABAJO: …». Si se deja vacío, no sale."/>
                     </p:panelGrid>
+                    <p:fieldset legend="Recibos de nómina" style="margin-top: 6px" rendered="#{rnGcUsuariosTblController.selected != null}">
+                        <h:panelGrid columns="2" cellpadding="4">
+                            <p:outputLabel value="Nómina de gobierno (adherida al SNCF):" for="nominaGobierno"/>
+                            <p:selectBooleanCheckbox id="nominaGobierno" value="#{rnGcUsuariosTblController.selected.nominaGobierno}"
+                                                     itemLabel="Sí: la nómina lleva el origen del recurso (EntidadSNCF)"/>
+                            <p:outputLabel value="Horario en recibos de sueldos:" for="horarioSueldos"/>
+                            <p:inputText id="horarioSueldos" value="#{rnGcUsuariosTblController.selected.horarioSueldos}" style="width: 460px" maxlength="200"
+                                         placeholder="Ej. LUNES A SÁBADO - DE 8:00AM A 4:00PM"
+                                         title="Sale en el recibo como «HORARIO DE TRABAJO: …». Si se deja vacío, no sale."/>
+                            <p:outputLabel value="Horario en recibos de asimilados:" for="horarioAsimilados"/>
+                            <p:inputText id="horarioAsimilados" value="#{rnGcUsuariosTblController.selected.horarioAsimilados}" style="width: 460px" maxlength="200"
+                                         placeholder="Ej. HORAS CLASE DE ACUERDO A MI CONTRATO."
+                                         title="Sale en el recibo como «HORARIO DE TRABAJO: …». Si se deja vacío, no sale."/>
+                            <p:outputLabel value="Leyenda de horas extras:" for="leyendaHorasExtras"/>
+                            <h:panelGroup>
+                                <p:inputText id="leyendaHorasExtras" value="#{rnGcUsuariosTblController.leyendaHorasExtrasEditar}" style="width: 460px" maxlength="200"
+                                             title="Texto sugerido; se puede cambiar. Si se deja vacío, sale el sugerido."/>
+                                <p:selectBooleanCheckbox id="mostrarLeyendaHorasExtras" value="#{rnGcUsuariosTblController.mostrarLeyendaHorasExtras}" style="margin-left: 8px"
+                                                         itemLabel="Imprimir en el recibo" title="Si se quita la palomita, la leyenda no sale en el recibo."/>
+                            </h:panelGroup>
+                            <p:outputLabel value="Leyenda de adeudo:" for="leyendaAdeudo"/>
+                            <h:panelGroup>
+                                <p:inputText id="leyendaAdeudo" value="#{rnGcUsuariosTblController.leyendaAdeudoEditar}" style="width: 460px" maxlength="200"
+                                             title="Texto sugerido; se puede cambiar. Si se deja vacío, sale el sugerido."/>
+                                <p:selectBooleanCheckbox id="mostrarLeyendaAdeudo" value="#{rnGcUsuariosTblController.mostrarLeyendaAdeudo}" style="margin-left: 8px"
+                                                         itemLabel="Imprimir en el recibo" title="Si se quita la palomita, la leyenda no sale en el recibo."/>
+                            </h:panelGroup>
+                        </h:panelGrid>
+                    </p:fieldset>
                     <p:commandButton actionListener="#{rnGcUsuariosTblController.update}" value="#{bundle.Save}" update="display,:RnGcUsuariosTblListForm:datalist,:growl" oncomplete="handleSubmit(args, 'RnGcUsuariosTblEditDialog');"/>
                     <p:commandButton value="#{bundle.Cancel}" onclick="RnGcUsuariosTblEditDialog.hide()"/>
                 </h:panelGroup>

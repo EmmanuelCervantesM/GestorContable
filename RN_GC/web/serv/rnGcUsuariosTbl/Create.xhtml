@@ -27,10 +27,6 @@
                         </p:password>
                         <p:outputLabel value="E-mail: "  for="correo" />
                         <p:inputText id="correo" value="#{rnGcUsuariosTblController.selected.email}" style="width: 160px" title="E-mail" required="true" requiredMessage="Se requiere el E-mail"/>
-                        <p:outputLabel value="Contraseña e-mail:" for="contraseniaCorreo" />
-                        <p:password id="contraseniaCorreo" value="#{rnGcUsuariosTblController.selected.passwordEmail}" style="width: 160px" title="Contraseña e-mail" required="true" requiredMessage="Se requiere la contraseña para el e-mail">
-                            <f:validateLength minimum="8"/>
-                        </p:password>
                         <p:outputLabel value="RFC" for="rfc"/>
                         <p:inputText id="rfc" value="#{rnGcUsuariosTblController.selected.rfc}" style="width: 160px" title="#{bundle.CreateRnGcUsuariosTblTitle_rfc}" required="true" requiredMessage="El RFC debe tener 13 caracteres para personas fisicas y 12 caracteres para personas morales">
                             <f:validateLength minimum="12" maximum="13"/>
@@ -50,16 +46,6 @@
                         </p:selectOneMenu>
                         <p:outputLabel value="#{bundle.CreateRnGcUsuariosTblLabel_noIntentos}" for="noIntentos" />
                         <p:inputText id="noIntentos" value="#{rnGcUsuariosTblController.selected.noIntentos}" style="width: 160px" title="#{bundle.CreateRnGcUsuariosTblTitle_noIntentos}" required="true" requiredMessage="#{bundle.CreateRnGcUsuariosTblRequiredMessage_noIntentos}"/>
-                        <!-- <p:outputLabel value="Tipo Usuario" for="tipoUsuario" />
-                        <p:selectOneMenu id="tipoUsuario1" rendered="#{rnGcUsuariosTblController.buscarUsuario() != null}" style="width: 145px" value="#{rnGcUsuariosTblController.selected.tipoUsuario}" required="true" requiredMessage="Tipo Usuario es requerido">
-                        <p:outputLabel value="Tipo Usuario" for="tipoUsuario" />
-                        <p:selectOneMenu id="tipoUsuario1" rendered="#{rnGcUsuariosTblController.buscarUsuario() != null}" style="width: 145px" value="#{rnGcUsuariosTblController.selected.tipoUsuario}" required="true" requiredMessage="Tipo Usuario es requerido">
-                            <f:selectItem itemLabel="#{bundle.SelectOneMessage}"/>
-                            <f:selectItems value="#{rnGcUsuariosTblController.listaTiposUsuarios}"
-                                            var="tipoUsuario"
-                                            itemLabel="#{tipoUsuario}"
-                                            itemValue="#{tipoUsuario}"/>
-                        </p:selectOneMenu> -->
                         <p:outputLabel value="Número Usuarios:" for="noUsuarios" rendered="#{rnGcUsuariosTblController.obtenerTipoUsuario()}" />
                         <p:inputText id="noUsuarios" rendered="#{rnGcUsuariosTblController.obtenerTipoUsuario()}" value="#{rnGcUsuariosTblController.selected.noUsuarios}" style="width: 160px" title="Número Usarios"/>
                         <p:outputLabel value="Regimen Fiscal:" for="regimen"/>

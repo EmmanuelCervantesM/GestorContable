@@ -42,6 +42,7 @@ import mx.com.rocketnegocios.beans.RnGcTimbresTblFacade;
 import mx.com.rocketnegocios.entities.RnGcPerfilesTbl;
 import mx.com.rocketnegocios.entities.RnGcTimbresTbl;
 import mx.com.rocketnegocios.entities.RnGcUsuariosPerfilesTbl;
+import mx.com.rocketnegocios.util.LeyendasRecibo;
 import mx.com.rocketnegocios.util.TrippleDes;
 import mx.com.rocketnegocios.util.UsuarioFirmado;
 import org.apache.poi.util.IOUtils;
@@ -228,6 +229,42 @@ public class RnGcUsuariosTblController implements Serializable {
 
     public void setSelected(RnGcUsuariosTbl selected) {
         this.selected = selected;
+    }
+
+    /** Leyenda de horas extras como la ve el formulario: la capturada o, si no hay, la sugerida. */
+    public String getLeyendaHorasExtrasEditar() {
+        return LeyendasRecibo.textoParaEditar(getSelected().getLeyendaHorasExtras(), LeyendasRecibo.SUGERIDA_HORAS_EXTRAS);
+    }
+
+    public void setLeyendaHorasExtrasEditar(String texto) {
+        getSelected().setLeyendaHorasExtras(texto == null ? null : texto.trim());
+    }
+
+    /** Leyenda de adeudo como la ve el formulario: la capturada o, si no hay, la sugerida. */
+    public String getLeyendaAdeudoEditar() {
+        return LeyendasRecibo.textoParaEditar(getSelected().getLeyendaAdeudo(), LeyendasRecibo.SUGERIDA_ADEUDO);
+    }
+
+    public void setLeyendaAdeudoEditar(String texto) {
+        getSelected().setLeyendaAdeudo(texto == null ? null : texto.trim());
+    }
+
+    /** Si la leyenda de horas extras sale en el recibo (sin elegir = sí). */
+    public boolean isMostrarLeyendaHorasExtras() {
+        return !Boolean.FALSE.equals(getSelected().getMostrarLeyendaHorasExtras());
+    }
+
+    public void setMostrarLeyendaHorasExtras(boolean mostrar) {
+        getSelected().setMostrarLeyendaHorasExtras(mostrar);
+    }
+
+    /** Si la leyenda de adeudo sale en el recibo (sin elegir = sí). */
+    public boolean isMostrarLeyendaAdeudo() {
+        return !Boolean.FALSE.equals(getSelected().getMostrarLeyendaAdeudo());
+    }
+
+    public void setMostrarLeyendaAdeudo(boolean mostrar) {
+        getSelected().setMostrarLeyendaAdeudo(mostrar);
     }
 
     public UploadedFile getFile() {

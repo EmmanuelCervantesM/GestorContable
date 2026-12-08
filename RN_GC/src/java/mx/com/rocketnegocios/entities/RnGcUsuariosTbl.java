@@ -99,6 +99,9 @@ public class RnGcUsuariosTbl implements Serializable {
 
     @Size(max = 30)
     private String numeroRegistroPatronal;
+    /** Cuenta de gobierno adherida al SNCF: su nómina lleva EntidadSNCF. NULL = no. */
+    @Column(name = "nominaGobierno")
+    private Boolean nominaGobierno;
 
     @Size(max = 30)
     private String telefono;
@@ -110,6 +113,20 @@ public class RnGcUsuariosTbl implements Serializable {
     @Size(max = 200)
     @Column(name = "horarioAsimilados")
     private String horarioAsimilados;
+    /** Leyenda de horas extras del recibo de nómina (vacía = la sugerida). */
+    @Size(max = 200)
+    @Column(name = "leyendaHorasExtras")
+    private String leyendaHorasExtras;
+    /** Si la leyenda de horas extras se imprime en el recibo (null = sí). */
+    @Column(name = "mostrarLeyendaHorasExtras")
+    private Boolean mostrarLeyendaHorasExtras;
+    /** Leyenda de adeudo del recibo de nómina (vacía = la sugerida). */
+    @Size(max = 200)
+    @Column(name = "leyendaAdeudo")
+    private String leyendaAdeudo;
+    /** Si la leyenda de adeudo se imprime en el recibo (null = sí). */
+    @Column(name = "mostrarLeyendaAdeudo")
+    private Boolean mostrarLeyendaAdeudo;
     // @Pattern(regexp="[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?", message="Invalid email")//if the field contains email address consider using this annotation to enforce field validation
     @Size(max = 50)
     private String email;
@@ -312,6 +329,38 @@ public class RnGcUsuariosTbl implements Serializable {
 
     public void setHorarioAsimilados(String horarioAsimilados) {
         this.horarioAsimilados = horarioAsimilados;
+    }
+
+    public String getLeyendaHorasExtras() {
+        return leyendaHorasExtras;
+    }
+
+    public void setLeyendaHorasExtras(String leyendaHorasExtras) {
+        this.leyendaHorasExtras = leyendaHorasExtras;
+    }
+
+    public Boolean getMostrarLeyendaHorasExtras() {
+        return mostrarLeyendaHorasExtras;
+    }
+
+    public void setMostrarLeyendaHorasExtras(Boolean mostrarLeyendaHorasExtras) {
+        this.mostrarLeyendaHorasExtras = mostrarLeyendaHorasExtras;
+    }
+
+    public String getLeyendaAdeudo() {
+        return leyendaAdeudo;
+    }
+
+    public void setLeyendaAdeudo(String leyendaAdeudo) {
+        this.leyendaAdeudo = leyendaAdeudo;
+    }
+
+    public Boolean getMostrarLeyendaAdeudo() {
+        return mostrarLeyendaAdeudo;
+    }
+
+    public void setMostrarLeyendaAdeudo(Boolean mostrarLeyendaAdeudo) {
+        this.mostrarLeyendaAdeudo = mostrarLeyendaAdeudo;
     }
 
     public String getEmail() {
@@ -520,4 +569,17 @@ public class RnGcUsuariosTbl implements Serializable {
         return "mx.com.rocketnegocios.entities.RnGcUsuariosTbl[ id=" + id + " ]";
     }
 
+
+    public Boolean getNominaGobierno() {
+        return nominaGobierno;
+    }
+
+    public void setNominaGobierno(Boolean nominaGobierno) {
+        this.nominaGobierno = nominaGobierno;
+    }
+
+    /** {@code true} solo si la cuenta está marcada como de gobierno (SNCF). */
+    public boolean esNominaGobierno() {
+        return Boolean.TRUE.equals(nominaGobierno);
+    }
 }

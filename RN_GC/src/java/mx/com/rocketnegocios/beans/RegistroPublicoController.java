@@ -395,24 +395,7 @@ public class RegistroPublicoController implements Serializable {
             TrippleDes td = new TrippleDes();
             String contraseniaCifrada = td.encrypt(password);
 
-            RnGcUsuariosTbl usuario = new RnGcUsuariosTbl();
-            usuario.setUsuarioClave(email);
-            usuario.setRfc(rfc);
-            usuario.setNombreCompleto(nombreCompleto);
-            usuario.setEmail(email);
-            usuario.setCodigoPostal(codigoPostal);
-            usuario.setFechaAlta(new Date());
-            usuario.setEstado("A");
-            usuario.setTipoCuenta(tipoCuenta);
-            usuario.setTipoUsuario("DESPACHO".equals(tipoCuenta) ? "DE" : "CO");
-            usuario.setNoUsuarios(0);
-            usuario.setContrasenia(contraseniaCifrada);
-            usuario.setFechaContrasenia(new Date());
-            usuario.setNoIntentos(0);
-            usuario.setCreadoPor(0);
-            usuario.setFechaCreacion(new Date());
-            usuario.setUltimaActualizacionPor(0);
-            usuario.setUltimaFechaActualizacion(new Date());
+            RnGcUsuariosTbl usuario = cuentaNueva(email, rfc, nombreCompleto, codigoPostal, tipoCuenta, contraseniaCifrada);
             //si es cuenta de contribuyente, asociar el despacho si se proporcionó un despachoid
             RnGcUsuariosTbl despacho = null;
             if (despachoId != null && despachoId > 0) {
@@ -561,5 +544,36 @@ public class RegistroPublicoController implements Serializable {
             usuarioPerfil.setUltimaFechaActualizacion(new Date());
             rnGcUsuariosPerfilesTblFacade.create(usuarioPerfil);
         }
+    }
+
+    /**
+     * Cuenta que se registra sola. Queda como «Matriz»: el código postal que captura es el fiscal, y la
+     * guía de llenado del Anexo 20 pide en {@code LugarExpedicion} el código postal del domicilio de la
+     * matriz o de la sucursal donde se emite; las sucursales se agregan después. El tipo es obligatorio
+     * en Usuarios > Editar y acompaña al código postal en el lugar de expedición; sin él la cuenta no se
+     * puede editar y el lugar de expedición sale como «CP - null».
+     */
+    static RnGcUsuariosTbl cuentaNueva(String email, String rfc, String nombreCompleto, int codigoPostal,
+            String tipoCuenta, String contraseniaCifrada) {
+        RnGcUsuariosTbl usuario = new RnGcUsuariosTbl();
+        usuario.setUsuarioClave(email);
+        usuario.setRfc(rfc);
+        usuario.setNombreCompleto(nombreCompleto);
+        usuario.setEmail(email);
+        usuario.setCodigoPostal(codigoPostal);
+        usuario.setFechaAlta(new Date());
+        usuario.setEstado("A");
+        usuario.setTipoCuenta(tipoCuenta);
+        usuario.setTipoUsuario("DESPACHO".equals(tipoCuenta) ? "DE" : "CO");
+        usuario.setProveedorId("Matriz");
+        usuario.setNoUsuarios(0);
+        usuario.setContrasenia(contraseniaCifrada);
+        usuario.setFechaContrasenia(new Date());
+        usuario.setNoIntentos(0);
+        usuario.setCreadoPor(0);
+        usuario.setFechaCreacion(new Date());
+        usuario.setUltimaActualizacionPor(0);
+        usuario.setUltimaFechaActualizacion(new Date());
+        return usuario;
     }
 }
