@@ -26,7 +26,7 @@
     <!-- ⬇️ AQUÍ VA el p:ajax -->
     <p:ajax event="change"
             listener="#{rnGcTrabajadoresTblController.cambiarTipoEmpleado}"
-            update="nss salarioBase sdi fechaInicioLaboral riesgoPuesto puesto tipoJornada sindicalizado regimenContratacion tipoContrato entidadFederativa" />
+            update="tipoPersona nss salarioBase sdi fechaInicioLaboral riesgoPuesto puesto tipoJornada sindicalizado lbl_nss lbl_salarioBase lbl_sdi lbl_fechaInicioLaboral lbl_riesgoPuesto lbl_puesto lbl_tipoJornada lbl_sindicalizado regimenContratacion tipoContrato entidadFederativa" />
 
 </p:selectOneMenu>
                         
@@ -48,21 +48,22 @@
                         <p:outputLabel value="#{bundle.CreateRnGcTrabajadoresTblLabel_rfc}" for="rfc" />
                         <p:inputText id="rfc" value="#{rnGcTrabajadoresTblController.selected.rfc}" title="#{bundle.CreateRnGcTrabajadoresTblTitle_rfc}"  maxlength="13"  required="true"/>
                        
-                        <p:outputLabel value="#{bundle.CreateRnGcTrabajadoresTblLabel_nss}" for="nss" />
-                        <p:inputText id="nss" value="#{rnGcTrabajadoresTblController.selected.nss}" title="#{bundle.CreateRnGcTrabajadoresTblTitle_nss}" required="#{rnGcTrabajadoresTblController.esSalariado()}"/>                    
+                        <p:outputLabel id="lbl_nss" value="#{bundle.CreateRnGcTrabajadoresTblLabel_nss}" for="nss" />
+                        <p:inputText id="nss" disabled="#{rnGcTrabajadoresTblController.esAsimilado()}" value="#{rnGcTrabajadoresTblController.selected.nss}" title="#{bundle.CreateRnGcTrabajadoresTblTitle_nss}" required="#{rnGcTrabajadoresTblController.esSalariado()}"/>                    
                         
-                        <p:outputLabel value="Salario Base" for="salarioBase" />
-                        <p:inputNumber id="salarioBase" value="#{rnGcTrabajadoresTblController.selected.salarioBase}" title="Salario Base" required="#{rnGcTrabajadoresTblController.esSalariado()}"  decimalSeparator="." decimalPlaces="2" thousandSeparator="" />
+                        <p:outputLabel id="lbl_salarioBase" value="Salario Base" for="salarioBase" />
+                        <p:inputNumber id="salarioBase" disabled="#{rnGcTrabajadoresTblController.esAsimilado()}" value="#{rnGcTrabajadoresTblController.selected.salarioBase}" title="Salario Base" required="#{rnGcTrabajadoresTblController.esSalariado()}"  decimalSeparator="." decimalPlaces="2" thousandSeparator="" />
                         
-                        <p:outputLabel value="#{bundle.CreateRnGcTrabajadoresTblLabel_sdi}" for="sdi" />
-                        <p:inputNumber  id="sdi" value="#{rnGcTrabajadoresTblController.selected.sdi}" title="#{bundle.CreateRnGcTrabajadoresTblTitle_sdi}" required="#{rnGcTrabajadoresTblController.esSalariado()}" decimalSeparator="." decimalPlaces="2" thousandSeparator="" />
+                        <p:outputLabel id="lbl_sdi" value="#{bundle.CreateRnGcTrabajadoresTblLabel_sdi}" for="sdi" />
+                        <p:inputNumber  id="sdi" disabled="#{rnGcTrabajadoresTblController.esAsimilado()}" value="#{rnGcTrabajadoresTblController.selected.sdi}" title="#{bundle.CreateRnGcTrabajadoresTblTitle_sdi}" required="#{rnGcTrabajadoresTblController.esSalariado()}" decimalSeparator="." decimalPlaces="2" thousandSeparator="" />
                         
                         <p:outputLabel value="#{bundle.CreateRnGcTrabajadoresTblLabel_tipoPersona}" for="tipoPersona" />
                         <p:selectOneMenu id="tipoPersona" style="width: 120px" value="#{rnGcTrabajadoresTblController.selected.tipoPersona}" title="#{bundle.CreateRnGcTrabajadoresTblTitle_tipoPersona}" required="true" >
                             <f:selectItem itemLabel="Selecciona Tipo Regimen"/>
-                            <f:selectItems value="#{rnGcNomTiporegimenTblController.items}" var="regimen"
+                            <f:selectItems value="#{rnGcTrabajadoresTblController.regimenesDelTipo}" var="regimen"
                                            itemLabel="#{regimen.cveTipoRegimen} - #{regimen.descripcion}"
                                            itemValue="#{regimen.cveTipoRegimen}"/>
+                            <p:ajax event="change" listener="#{rnGcTrabajadoresTblController.cambiarRegimen}" update="tipoContrato"/>
                         </p:selectOneMenu>
                         
                         <p:outputLabel value="Banco" for="banco" />
@@ -81,8 +82,8 @@
                             <f:validateRegex pattern="^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$" />
                         </p:inputText>
                         
-                        <p:outputLabel value="Fecha Inicio Laboral" for="fechaInicioLaboral" />
-                        <p:calendar id="fechaInicioLaboral" value="#{rnGcTrabajadoresTblController.selected.fechaInicio}" title="Fecha Inicio Laboral" pattern="dd/MM/yyyy" navigator="true" required="#{rnGcTrabajadoresTblController.esSalariado()}"/>
+                        <p:outputLabel id="lbl_fechaInicioLaboral" value="Fecha Inicio Laboral" for="fechaInicioLaboral" />
+                        <p:calendar id="fechaInicioLaboral" disabled="#{rnGcTrabajadoresTblController.esAsimilado()}" value="#{rnGcTrabajadoresTblController.selected.fechaInicio}" title="Fecha Inicio Laboral" pattern="dd/MM/yyyy" navigator="true" required="#{rnGcTrabajadoresTblController.esSalariado()}"/>
                          
                         <p:outputLabel value="Entidad Federativa" for="entidadFederativa" />
                         <p:selectOneMenu id="entidadFederativa"  value="#{rnGcTrabajadoresTblController.selected.entidadFederativaId}"   style="width: 120px" title="#{bundle.CreateRnGcTrabajadoresTblTitle_tipoPersona}" required="true">
@@ -104,27 +105,27 @@
 </p:inputText>
                          
                          
-                        <p:outputLabel value="Riesgo del puesto" for="riesgoPuesto" />
-                        <p:selectOneMenu id="riesgoPuesto"  value="#{rnGcTrabajadoresTblController.selected.riesgoPuestoTblId}" style="width: 120px" title="#{bundle.CreateRnGcTrabajadoresTblTitle_tipoPersona}"  required="#{rnGcTrabajadoresTblController.esSalariado()}" >
+                        <p:outputLabel id="lbl_riesgoPuesto" value="Riesgo del puesto" for="riesgoPuesto" />
+                        <p:selectOneMenu id="riesgoPuesto" disabled="#{rnGcTrabajadoresTblController.esAsimilado()}"  value="#{rnGcTrabajadoresTblController.selected.riesgoPuestoTblId}" style="width: 120px" title="#{bundle.CreateRnGcTrabajadoresTblTitle_tipoPersona}"  required="#{rnGcTrabajadoresTblController.esSalariado()}" >
                             <f:selectItem itemLabel="Selecciona riesgo del puesto"  itemValue="#{null}"/>
                             <f:selectItems value="#{rnGcNomRiesgopuestoTblController.items}" var="riesgoPuesto"
                                            itemLabel="#{riesgoPuesto.cveRiesgoPuesto} - #{riesgoPuesto.descripcion}"
                                            itemValue="#{riesgoPuesto}"/>
                         </p:selectOneMenu>
                         
-                        <p:outputLabel value="#{bundle.CreateRnGcTrabajadoresTblLabel_puesto}" for="puesto" />
-                        <p:inputText id="puesto" value="#{rnGcTrabajadoresTblController.selected.puesto}" title="#{bundle.CreateRnGcTrabajadoresTblTitle_puesto}" maxlength="100" required="#{rnGcTrabajadoresTblController.esSalariado()}"/>
+                        <p:outputLabel id="lbl_puesto" value="#{bundle.CreateRnGcTrabajadoresTblLabel_puesto}" for="puesto" />
+                        <p:inputText id="puesto" disabled="#{rnGcTrabajadoresTblController.esAsimilado()}" value="#{rnGcTrabajadoresTblController.selected.puesto}" title="#{bundle.CreateRnGcTrabajadoresTblTitle_puesto}" maxlength="100" required="#{rnGcTrabajadoresTblController.esSalariado()}"/>
                         
-                        <p:outputLabel value="Tipo de Jornada" for="tipoJornada" />
-                        <p:selectOneMenu id="tipoJornada"  value="#{rnGcTrabajadoresTblController.selected.tipoJornadaTblId}"  style="width: 120px" title="#{bundle.CreateRnGcTrabajadoresTblTitle_tipoPersona}" required="#{rnGcTrabajadoresTblController.esSalariado()}" >
+                        <p:outputLabel id="lbl_tipoJornada" value="Tipo de Jornada" for="tipoJornada" />
+                        <p:selectOneMenu id="tipoJornada" disabled="#{rnGcTrabajadoresTblController.esAsimilado()}"  value="#{rnGcTrabajadoresTblController.selected.tipoJornadaTblId}"  style="width: 120px" title="#{bundle.CreateRnGcTrabajadoresTblTitle_tipoPersona}" required="#{rnGcTrabajadoresTblController.esSalariado()}" >
                             <f:selectItem itemLabel="Selecciona un tipo de jornada"  itemValue="#{null}"/>
                             <f:selectItems value="#{rnGcNomTipojornadaTblController.items}" var="tipoJornada"
                                            itemLabel="#{tipoJornada.cveTipoJornada} - #{tipoJornada.descripcion}"
                                            itemValue="#{tipoJornada}"/>
                         </p:selectOneMenu>
                         
-                        <p:outputLabel value="Sindicalizado" for="sindicalizado" />
-                        <p:selectOneMenu id="sindicalizado" value="#{rnGcTrabajadoresTblController.selected.sindicalizado}" style="width: 120px" title="Sindicalizado" required="#{rnGcTrabajadoresTblController.esSalariado()}">
+                        <p:outputLabel id="lbl_sindicalizado" value="Sindicalizado" for="sindicalizado" />
+                        <p:selectOneMenu id="sindicalizado" disabled="#{rnGcTrabajadoresTblController.esAsimilado()}" value="#{rnGcTrabajadoresTblController.selected.sindicalizado}" style="width: 120px" title="Sindicalizado" required="#{rnGcTrabajadoresTblController.esSalariado()}">
                             <f:selectItem itemLabel="Selecciona una opción" itemValue="#{null}"/>
                             <f:selectItem itemLabel="Sí" itemValue="S"/>
                             <f:selectItem itemLabel="No" itemValue="N"/>
@@ -133,15 +134,15 @@
                          <p:outputLabel value="Regimen de Contratación" for="regimenContratacion" />
                         <p:selectOneMenu id="regimenContratacion"  value="#{rnGcTrabajadoresTblController.selected.regimenContratacionId}" style="width: 120px" title="#{bundle.CreateRnGcTrabajadoresTblTitle_tipoPersona}" required="true">
                             <f:selectItem itemLabel="Selecciona un regimen de contratacion"  itemValue="#{null}"/>
-                            <f:selectItems value="#{rnGcNomTiporegimencontratacionTblController.items}" var="regimenContratacion"
+                            <f:selectItems value="#{rnGcTrabajadoresTblController.regimenesContratacionDelTipo}" var="regimenContratacion"
                                            itemLabel="#{regimenContratacion.cveTipoRegimenContratacion} - #{regimenContratacion.descripcion}"
                                            itemValue="#{regimenContratacion}"/>
                         </p:selectOneMenu>
                         
                           <p:outputLabel value="Tipo de Contrato" for="tipoContrato" />
                         <p:selectOneMenu id="tipoContrato"  value="#{rnGcTrabajadoresTblController.selected.tipoContratoId}"  style="width: 120px" title="#{bundle.CreateRnGcTrabajadoresTblTitle_tipoPersona}" required="true">
-                            <f:selectItem itemLabel="Selecciona un tipo de jornada"  itemValue="#{null}"/>
-                            <f:selectItems value="#{rnGcNomTipocontratoTblController.items}" var="tipoContrato"
+                            <f:selectItem itemLabel="Selecciona un tipo de contrato"  itemValue="#{null}"/>
+                            <f:selectItems value="#{rnGcTrabajadoresTblController.contratosDelRegimen}" var="tipoContrato"
                                            itemLabel="#{tipoContrato.cveTipoContrato} - #{tipoContrato.descripcion}"
                                            itemValue="#{tipoContrato.id}"/>
                         </p:selectOneMenu>

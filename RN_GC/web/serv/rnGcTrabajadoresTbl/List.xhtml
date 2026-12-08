@@ -15,6 +15,10 @@
 
         <ui:define name="body">
             <h:form id="RnGcTrabajadoresTblListForm">
+                <p:confirmDialog global="true" showEffect="fade" hideEffect="fade" appendTo="@(body)">
+                    <p:commandButton value="Sí" type="button" styleClass="ui-confirmdialog-yes" icon="ui-icon-check"/>
+                    <p:commandButton value="No" type="button" styleClass="ui-confirmdialog-no" icon="ui-icon-close"/>
+                </p:confirmDialog>
                 <p:panel header="#{bundle.ListRnGcTrabajadoresTblTitle}">
                     <p:dataTable id="datalist" value="#{rnGcTrabajadoresTblController.items}" var="item"
                                  selectionMode="single" selection="#{rnGcTrabajadoresTblController.selected}"
@@ -96,7 +100,9 @@
                             <p:commandButton id="archivop" icon="ui-icon-plus"   value="Usar plantilla" actionListener="#{rnGcTrabajadoresTblController.prepareCreate}" update="RnGcTrabajadoresTblDocForm" oncomplete="PF('RnGcTrabajadoresTblDocDialog').show()"/>
                             <p:commandButton id="viewButton"   icon="ui-icon-search" value="#{bundle.View}" update=":RnGcTrabajadoresTblViewForm" oncomplete="PF('RnGcTrabajadoresTblViewDialog').show()" disabled="#{empty rnGcTrabajadoresTblController.selected}"/>
                             <p:commandButton id="editButton"   icon="ui-icon-pencil" value="#{bundle.Edit}" update=":RnGcTrabajadoresTblEditForm" oncomplete="PF('RnGcTrabajadoresTblEditDialog').show()" disabled="#{empty rnGcTrabajadoresTblController.selected}"/>
-                            <p:commandButton id="deleteButton" icon="ui-icon-trash"  value="#{bundle.Delete}" actionListener="#{rnGcTrabajadoresTblController.destroy}" update=":growl,datalist" disabled="#{empty rnGcTrabajadoresTblController.selected}"/>
+                            <p:commandButton id="deleteButton" icon="ui-icon-trash"  value="#{bundle.Delete}" actionListener="#{rnGcTrabajadoresTblController.destroy}" update=":growl,datalist" disabled="#{empty rnGcTrabajadoresTblController.selected}">
+                                <p:confirm header="Confirmación" message="¿Deseas eliminar al trabajador #{rnGcTrabajadoresTblController.selected.nombreCompleto}?" icon="ui-icon-alert"/>
+                            </p:commandButton>
                         </f:facet>
                         <f:facet name="header">
                             <p:commandButton id="download" icon="ui-icon-arrowthickstop-1-s" value="Descargar Plantilla Trabajadores" actionListener="#{rnGcTrabajadoresTblController.descargaPlantilla()}" ajax="false" update="RnGcTrabajadoresTblListForm">

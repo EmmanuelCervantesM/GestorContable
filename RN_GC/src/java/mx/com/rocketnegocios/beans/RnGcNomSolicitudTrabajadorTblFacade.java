@@ -72,4 +72,17 @@ public class RnGcNomSolicitudTrabajadorTblFacade extends AbstractFacade<RnGcNomS
         return solicitudTrabajador;
     }
     
+
+    /**
+     * Recibos de nómina del trabajador: [0] timbrados (estatus «T»), [1] sin timbrar. Sirve para
+     * no eliminar a quien ya está en una nómina.
+     */
+    public long[] contarRecibosDe(mx.com.rocketnegocios.entities.RnGcTrabajadoresTbl trabajador) {
+        long timbrados = em.createQuery("SELECT COUNT(s) FROM RnGcNomSolicitudTrabajadorTbl s WHERE s.trabajadorId = :t AND s.estatus = 'T'", Long.class)
+                .setParameter("t", trabajador).getSingleResult();
+        long todos = em.createQuery("SELECT COUNT(s) FROM RnGcNomSolicitudTrabajadorTbl s WHERE s.trabajadorId = :t", Long.class)
+                .setParameter("t", trabajador).getSingleResult();
+        return new long[]{timbrados, todos - timbrados};
+    }
+
 }

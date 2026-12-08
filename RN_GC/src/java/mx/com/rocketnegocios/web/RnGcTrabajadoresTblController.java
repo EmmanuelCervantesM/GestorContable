@@ -72,6 +72,8 @@ public class RnGcTrabajadoresTblController implements Serializable {
     @EJB
     private mx.com.rocketnegocios.beans.RnGcNomTiporegimenTblFacade ejbFacadeRegimen;
     @EJB
+    private mx.com.rocketnegocios.beans.RnGcNomSolicitudTrabajadorTblFacade solicitudTrabajadorFacade;
+    @EJB
     private mx.com.rocketnegocios.beans.RnGcNomEstadosTblFacade ejbFacadeEstado;
     @EJB
     private mx.com.rocketnegocios.beans.RnGcNomRiesgopuestoTblFacade ejbFacadeRiesgoPuesto;
@@ -134,6 +136,17 @@ public class RnGcTrabajadoresTblController implements Serializable {
         return "Salariado".equalsIgnoreCase(this.selected.getTipoEmpleado());
     }
 
+    /** Con Asimilado se bloquean los datos de sueldos en el formulario. */
+    public boolean esAsimilado() {
+        return selected != null && mx.com.rocketnegocios.util.TipoTrabajador.esAsimilado(selected.getTipoEmpleado());
+    }
+
+    /** Regímenes del combo: solo los del tipo de trabajador elegido. */
+    public List<mx.com.rocketnegocios.entities.RnGcNomTiporegimenTbl> getRegimenesDelTipo() {
+        return mx.com.rocketnegocios.util.TipoTrabajador.regimenesDelTipo(ejbFacadeRegimen.findAll(),
+                selected == null ? null : selected.getTipoEmpleado());
+    }
+
     public void setDownLoadFile(StreamedContent downLoadFile) {
         this.downLoadFile = downLoadFile;
     }
@@ -168,12 +181,63 @@ public class RnGcTrabajadoresTblController implements Serializable {
         }
     }
 
-    // Este método puede ser llamado en el <p:ajax> para acciones adicionales si lo necesitas
+    /**
+     * Al cambiar entre Salariado y Asimilado: el asimilado se queda sin datos de sueldos y un
+     * régimen del otro tipo se quita, para que se elija uno de la lista nueva.
+     */
     public void cambiarTipoEmpleado() {
-        if (selected != null && selected.getTipoEmpleado() != null) {
-            System.out.println("Tipo de empleado cambiado a: " + selected.getTipoEmpleado());
-            // Aquí puedes establecer campos, limpiar valores, etc.
+        if (selected == null) {
+            return;
         }
+        mx.com.rocketnegocios.util.TipoTrabajador.quitarDatosQueNoLleva(selected);
+        if (!mx.com.rocketnegocios.util.TipoTrabajador.regimenCorresponde(selected.getTipoEmpleado(), selected.getTipoPersona())) {
+            selected.setTipoPersona(null);
+        }
+        if (selected.getRegimenContratacionId() != null && !mx.com.rocketnegocios.util.TipoTrabajador.regimenContratacionCorresponde(
+                selected.getTipoEmpleado(), selected.getRegimenContratacionId().getCveTipoRegimenContratacion())) {
+            selected.setRegimenContratacionId(null);
+        }
+        quitarContratoQueNoVa();
+    }
+
+    /** Al cambiar el régimen se quita el tipo de contrato si ya no va con él (NOM57 y NOM58). */
+    public void cambiarRegimen() {
+        quitarContratoQueNoVa();
+    }
+
+    private void quitarContratoQueNoVa() {
+        if (selected != null && mx.com.rocketnegocios.util.TipoTrabajador.errorContrato(selected.getTipoEmpleado(), selected.getTipoPersona(),
+                claveContrato(selected.getTipoContratoId())) != null) {
+            selected.setTipoContratoId(null);
+        }
+    }
+
+    private String claveContrato(Integer tipoContratoId) {
+        if (tipoContratoId == null) {
+            return null;
+        }
+        RnGcNomTipocontratoTbl contrato = ejbFacadeTipoContrato.find(tipoContratoId);
+        return contrato == null ? null : contrato.getCveTipoContrato();
+    }
+
+    /** Regímenes de contratación del combo: solo los del tipo de trabajador elegido. */
+    public List<RnGcNomTiporegimencontratacionTbl> getRegimenesContratacionDelTipo() {
+        return mx.com.rocketnegocios.util.TipoTrabajador.regimenesContratacionDelTipo(ejbFacadeTipoContratacion.findAll(),
+                selected == null ? null : selected.getTipoEmpleado());
+    }
+
+    /** Tipos de contrato del combo: solo los que van con el régimen (o con el tipo, sin régimen). */
+    public List<RnGcNomTipocontratoTbl> getContratosDelRegimen() {
+        return mx.com.rocketnegocios.util.TipoTrabajador.contratosPermitidos(ejbFacadeTipoContrato.findAll(),
+                selected == null ? null : selected.getTipoEmpleado(), selected == null ? null : selected.getTipoPersona());
+    }
+
+    /** Régimen de contratación y tipo de contrato que no van con el tipo o con el régimen; {@code null} si van. */
+    static String errorCombinacion(String tipoEmpleado, String claveRegimen,
+            RnGcNomTiporegimencontratacionTbl regimenContratacion, String claveContrato) {
+        String error = mx.com.rocketnegocios.util.TipoTrabajador.errorRegimenContratacion(tipoEmpleado,
+                regimenContratacion == null ? null : regimenContratacion.getCveTipoRegimenContratacion());
+        return error != null ? error : mx.com.rocketnegocios.util.TipoTrabajador.errorContrato(tipoEmpleado, claveRegimen, claveContrato);
     }
 
     public void update() {
@@ -181,6 +245,18 @@ public class RnGcTrabajadoresTblController implements Serializable {
     }
 
     public void destroy() {
+        if (selected == null) {
+            return;
+        }
+        if (selected.getId() != null) {
+            long[] recibos = solicitudTrabajadorFacade.contarRecibosDe(selected);
+            String motivo = mx.com.rocketnegocios.util.BorradoTrabajador.motivoParaNoBorrar(selected.getNombreCompleto(), recibos[0], recibos[1]);
+            if (motivo != null) {
+                JsfUtil.addErrorMessage(motivo);
+                FacesContext.getCurrentInstance().validationFailed();
+                return;
+            }
+        }
         persist(PersistAction.DELETE, ResourceBundle.getBundle("/Bundle").getString("RnGcTrabajadoresTblDeleted"));
         if (!JsfUtil.isValidationFailed()) {
             selected = null; // Remove selection
@@ -204,11 +280,16 @@ public class RnGcTrabajadoresTblController implements Serializable {
                 if (persistAction != PersistAction.DELETE) {
                     // Datos obligatorios según el régimen (cliente, «Información nómina 12092026»).
                     String errorTipo = mx.com.rocketnegocios.util.ReglasNomina.revisarTipoTrabajador(selected.getTipoEmpleado(), selected.getTipoPersona());
+                    if (errorTipo == null) {
+                        errorTipo = errorCombinacion(selected.getTipoEmpleado(), selected.getTipoPersona(),
+                                selected.getRegimenContratacionId(), claveContrato(selected.getTipoContratoId()));
+                    }
                     if (errorTipo != null) {
                         JsfUtil.addErrorMessage(errorTipo);
                         FacesContext.getCurrentInstance().validationFailed();
                         return;
                     }
+                    mx.com.rocketnegocios.util.TipoTrabajador.quitarDatosQueNoLleva(selected);
                     selected.setNombreCompleto((selected.getNombre() + " " + selected.getApPaterno() + " " + selected.getApMaterno()).toUpperCase());
                     getFacade().edit(selected);
                 } else {
@@ -496,6 +577,12 @@ public class RnGcTrabajadoresTblController implements Serializable {
                         rechazarFila(rechazos, filaExcel, "régimen de contratación no válido '" + regimenContratacion + "'.");
                         continue; // pasa a la siguiente fila del archivo
                     }
+                    String errorCombinacionFila = errorCombinacion(sysAsim, regimenFiscalTbl.getCveTipoRegimen(),
+                            regimenContratacionTbl, tipoContratoTbl.getCveTipoContrato());
+                    if (errorCombinacionFila != null) {
+                        rechazarFila(rechazos, filaExcel, errorCombinacionFila);
+                        continue;
+                    }
 
                     RnGcTrabajadoresTbl nuevoTrabajador = new RnGcTrabajadoresTbl();
                     nuevoTrabajador.setTipoEmpleado("Salariado");
@@ -595,6 +682,12 @@ public class RnGcTrabajadoresTblController implements Serializable {
                             System.out.println("Tipo de contrato no encontrado, se dejará null para la fila " + filaExcel);
                         }
                     }
+                    String errorCombinacionFila = errorCombinacion(sysAsim, regimenFiscalTbl.getCveTipoRegimen(),
+                            regimenContratacionTbl, tipoContratoTbl == null ? null : tipoContratoTbl.getCveTipoContrato());
+                    if (errorCombinacionFila != null) {
+                        rechazarFila(rechazos, filaExcel, errorCombinacionFila);
+                        continue;
+                    }
 
                     RnGcNomTipojornadaTbl tipoJornadaTbl = null;
                     if (!tipoJornada.isEmpty()) {
@@ -630,6 +723,8 @@ public class RnGcTrabajadoresTblController implements Serializable {
                     nuevoTrabajador.setEmail1(email.toLowerCase());
                     nuevoTrabajador.setObservaciones(observaciones);
                     nuevoTrabajador.setNoTrabajador(ejbFacade.obtenerSiguienteNoTrabajador(usuarioFirmado.obtenerIdUsuario()));
+                    // El asimilado no lleva datos de sueldos aunque vengan en la plantilla
+                    mx.com.rocketnegocios.util.TipoTrabajador.quitarDatosQueNoLleva(nuevoTrabajador);
 
                     // Fechas y usuario
                     Date now = new Date();
