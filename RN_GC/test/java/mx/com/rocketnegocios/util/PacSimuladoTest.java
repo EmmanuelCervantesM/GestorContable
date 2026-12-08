@@ -68,4 +68,38 @@ public class PacSimuladoTest {
         assertNotNull(RespuestaPac.leer(previo.getXml()));
         assertTrue(RespuestaPac.esPreviamenteTimbrado(previo.getResultado()));
     }
+    private static final String UUID_CANCELA = "BFB9F0FC-DD58-4B94-8318-677990F426B0";
+
+    // Cancelación simulada: responde como cancelacion40 con un acuse 201 y el UUID que se cancela.
+    @Test
+    public void cancelarConExitoRegresaUnAcuse201() throws Exception {
+        System.setProperty(PacSimulado.PROPIEDAD, "exito");
+        String respuesta = PacSimulado.cancelar(UUID_CANCELA, "02", "", "AFC060520V16");
+        CancelacionCfdi.Resultado r = CancelacionCfdi.interpretar(respuesta);
+        assertTrue(r.isCancelado(), respuesta);
+        assertTrue(r.isDescontarTimbre());
+        assertEquals(r.getCodigo(), "201");
+        assertNotNull(r.getAcuseXml());
+        assertTrue(r.getAcuseXml().contains("<UUID>" + UUID_CANCELA + "</UUID>"), r.getAcuseXml());
+        assertTrue(r.getAcuseXml().contains("RfcEmisor=\"AFC060520V16\""), r.getAcuseXml());
+        assertTrue(r.getAcuseXml().contains("SIMULADO"), "el acuse dice que no es real");
+    }
+
+    @Test
+    public void cancelarConLosEscenariosDeFalla() throws Exception {
+        System.setProperty(PacSimulado.PROPIEDAD, "sinRespuesta");
+        expectThrows(SocketTimeoutException.class, () -> PacSimulado.cancelar(UUID_CANCELA, "02", "", "AFC060520V16"));
+
+        System.setProperty(PacSimulado.PROPIEDAD, "error");
+        CancelacionCfdi.Resultado error = CancelacionCfdi.interpretar(PacSimulado.cancelar(UUID_CANCELA, "02", "", "AFC060520V16"));
+        assertFalse(error.isCancelado());
+        assertTrue(error.getMensaje().contains("SIMULADO"), error.getMensaje());
+
+        System.setProperty(PacSimulado.PROPIEDAD, "previo");
+        CancelacionCfdi.Resultado previo = CancelacionCfdi.interpretar(PacSimulado.cancelar(UUID_CANCELA, "02", "", "AFC060520V16"));
+        assertTrue(previo.isCancelado());
+        assertFalse(previo.isDescontarTimbre(), "202: ya estaba cancelado, no se descuenta");
+        assertEquals(previo.getCodigo(), "202");
+    }
 }
+

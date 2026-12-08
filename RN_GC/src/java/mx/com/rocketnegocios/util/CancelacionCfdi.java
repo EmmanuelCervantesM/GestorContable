@@ -85,6 +85,49 @@ public final class CancelacionCfdi {
         return new Resultado(false, false, codigo, null, "No se canceló el recibo. Respuesta del PAC: " + texto);
     }
 
+    /** Nombre del archivo del acuse que se descarga o se adjunta: {@code AcuseCancelacion_<UUID>.xml}. */
+    public static String nombreArchivoAcuse(String uuid) {
+        return "AcuseCancelacion_" + normalizarUuid(uuid) + ".xml";
+    }
+
+    /** Asunto del correo con el acuse de cancelación de un recibo de nómina. */
+    public static String asuntoCorreoAcuse(String nombreNomina) {
+        return "Cancelación del recibo de nómina: " + (nombreNomina == null ? "" : nombreNomina);
+    }
+
+    /** Texto del correo con el acuse: nómina, UUID cancelado y motivo con su descripción del SAT. */
+    public static String textoCorreoAcuse(String nombreNomina, String uuid, String motivo) {
+        return "Se canceló el recibo de nómina " + (nombreNomina == null ? "" : nombreNomina) + ".\n"
+                + "UUID cancelado: " + normalizarUuid(uuid) + "\n"
+                + "Motivo: " + descripcionMotivo(motivo) + "\n\n"
+                + "Se adjunta el acuse de cancelación del SAT.";
+    }
+
+    private static String descripcionMotivo(String motivo) {
+        if ("01".equals(motivo)) {
+            return "01 - Comprobante emitido con errores con relación";
+        }
+        if ("02".equals(motivo)) {
+            return "02 - Comprobante emitido con errores sin relación";
+        }
+        if ("03".equals(motivo)) {
+            return "03 - No se llevó a cabo la operación";
+        }
+        return motivo == null ? "" : motivo;
+    }
+
+    /**
+     * Mensaje para el usuario cuando la llamada al PAC falla. Algunas excepciones (por ejemplo,
+     * cuando no se puede conectar con el servicio) no traen mensaje; entonces no se muestra «null».
+     */
+    public static String mensajeFalla(Exception ex) {
+        String detalle = ex == null ? null : ex.getLocalizedMessage();
+        if (detalle == null || detalle.trim().isEmpty() || "null".equals(detalle.trim())) {
+            return "No se pudo cancelar el recibo: no hubo respuesta del PAC. El recibo no se canceló; intente más tarde.";
+        }
+        return "No se pudo cancelar el recibo: " + detalle.trim() + ". El recibo no se canceló.";
+    }
+
     private static String quitarCdata(String texto) {
         if (texto.startsWith("<![CDATA[") && texto.endsWith("]]>")) {
             return texto.substring("<![CDATA[".length(), texto.length() - "]]>".length()).trim();

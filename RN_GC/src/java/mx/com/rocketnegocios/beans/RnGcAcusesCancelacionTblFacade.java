@@ -26,6 +26,20 @@ public class RnGcAcusesCancelacionTblFacade extends AbstractFacade<RnGcAcusesCan
         super(RnGcAcusesCancelacionTbl.class);
     }
 
+    /** El acuse más reciente del CFDI, o {@code null} si no tiene. */
+    public RnGcAcusesCancelacionTbl obtenerPorCfdi(RnGcCfdisTbl cfdi) {
+        if (cfdi == null || cfdi.getId() == null) {
+            return null;
+        }
+        java.util.List<RnGcAcusesCancelacionTbl> acuses = em.createQuery(
+                "SELECT a FROM RnGcAcusesCancelacionTbl a WHERE a.cfdiId.id = :cfdi ORDER BY a.fechaCreacion DESC, a.id DESC",
+                RnGcAcusesCancelacionTbl.class)
+                .setParameter("cfdi", cfdi.getId())
+                .setMaxResults(1)
+                .getResultList();
+        return acuses.isEmpty() ? null : acuses.get(0);
+    }
+
     /**
      * Guarda el acuse en su propia transacción: si falla (por ejemplo, falta la
      * tabla), la cancelación ya registrada en el CFDI no se revierte.

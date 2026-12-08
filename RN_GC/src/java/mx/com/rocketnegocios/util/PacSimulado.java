@@ -74,6 +74,42 @@ public final class PacSimulado {
         }
     }
 
+    /**
+     * Responde como {@code cancelacion40} del kit de SeFactura según el escenario: con éxito, el acuse
+     * del SAT con {@code EstatusUUID} 201; con {@code previo}, 202 (ya estaba cancelado); con
+     * {@code error}, un código de rechazo; con {@code sinRespuesta}, tiempo agotado. El acuse lleva
+     * el sello «SIMULADO» porque no tiene validez.
+     */
+    public static String cancelar(String uuid, String motivo, String folioSustitucion, String rfcEmisor) throws Exception {
+        String escenario = escenario() == null ? "exito" : escenario();
+        switch (escenario) {
+            case "sinRespuesta":
+                throw new SocketTimeoutException("SIMULADO: el PAC no respondió en 60 s");
+            case "error":
+                return "305 - SIMULADO: el PAC rechazó la cancelación";
+            case "previo":
+                return acuse(uuid, motivo, folioSustitucion, rfcEmisor, "202");
+            default:
+                return acuse(uuid, motivo, folioSustitucion, rfcEmisor, "201");
+        }
+    }
+
+    private static String acuse(String uuid, String motivo, String folioSustitucion, String rfcEmisor, String estatus) {
+        String folio = folioSustitucion == null || folioSustitucion.isEmpty()
+                ? "" : " FolioSustitucion=\"" + escapar(folioSustitucion) + "\"";
+        return "ACUSE: <?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+                + "<Acuse xmlns=\"http://cancelacfd.sat.gob.mx\" Fecha=\""
+                + new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss").format(new Date())
+                + "\" RfcEmisor=\"" + escapar(rfcEmisor) + "\">"
+                + "<Folios><UUID>" + escapar(uuid) + "</UUID><EstatusUUID>" + estatus + "</EstatusUUID>"
+                + "<Motivo>" + escapar(motivo) + "</Motivo></Folios>"
+                + "<Signature" + folio + ">SIMULADO</Signature></Acuse>";
+    }
+
+    private static String escapar(String valor) {
+        return valor == null ? "" : valor.replace("&", "&amp;").replace("<", "&lt;").replace("\"", "&quot;");
+    }
+
     private static String conTimbre(String xmlSellado) throws Exception {
         DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
         factory.setNamespaceAware(true);

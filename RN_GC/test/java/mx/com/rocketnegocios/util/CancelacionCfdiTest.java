@@ -96,4 +96,29 @@ public class CancelacionCfdiTest {
         assertEquals(CancelacionCfdi.interpretar(
                 "ACUSE: <acuse><Folios><EstatusUUID>205</EstatusUUID></Folios></acuse>").getCodigo(), "205");
     }
+    // Si el PAC no responde y la excepción no trae mensaje, no se muestra «null».
+    @Test
+    public void elMensajeDeFallaNuncaDiceNull() {
+        String sinMensaje = CancelacionCfdi.mensajeFalla(new javax.xml.ws.WebServiceException((String) null));
+        assertFalse(sinMensaje.contains("null"), sinMensaje);
+        assertTrue(sinMensaje.startsWith("No se pudo cancelar el recibo"), sinMensaje);
+        assertTrue(sinMensaje.contains("no se canceló"), sinMensaje);
+
+        String conMensaje = CancelacionCfdi.mensajeFalla(new java.net.SocketTimeoutException("Read timed out"));
+        assertTrue(conMensaje.contains("Read timed out"), conMensaje);
+
+        assertFalse(CancelacionCfdi.mensajeFalla(null).contains("null"));
+    }
+    // El acuse se descarga y se manda por correo con el UUID cancelado en el nombre y en el texto.
+    @Test
+    public void elAcuseSeNombraYSeExplicaConElUuid() {
+        assertEquals(CancelacionCfdi.nombreArchivoAcuse(UUID.toLowerCase()), "AcuseCancelacion_" + UUID + ".xml");
+        assertEquals(CancelacionCfdi.asuntoCorreoAcuse("Nomina Diciembre"), "Cancelación del recibo de nómina: Nomina Diciembre");
+        String texto = CancelacionCfdi.textoCorreoAcuse("Nomina Diciembre", UUID, "02");
+        assertTrue(texto.contains(UUID), texto);
+        assertTrue(texto.contains("Nomina Diciembre"), texto);
+        assertTrue(texto.contains("02 - Comprobante emitido con errores sin relación"), texto);
+        assertTrue(CancelacionCfdi.textoCorreoAcuse("N", UUID, "01").contains("01 - Comprobante emitido con errores con relación"));
+        assertTrue(CancelacionCfdi.textoCorreoAcuse("N", UUID, "03").contains("03 - No se llevó a cabo la operación"));
+    }
 }
