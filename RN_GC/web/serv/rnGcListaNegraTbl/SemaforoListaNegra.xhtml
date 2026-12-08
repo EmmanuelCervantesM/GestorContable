@@ -28,11 +28,11 @@
 
     <p:dataTable value="#{coincidencias}" var="c" emptyMessage="Sin coincidencias en listas negras."
                  rows="10" paginator="#{coincidencias.size() gt 10}" paginatorAlwaysVisible="false">
-        <p:column headerText="#{empty etiquetaPersona ? 'Cliente / proveedor' : etiquetaPersona}" rendered="#{mostrarPersona}" filterBy="#{c.nombrePersona}" filterMatchMode="contains">
+        <p:column headerText="#{empty etiquetaPersona ? 'Cliente / proveedor' : etiquetaPersona}" rendered="#{mostrarPersona}" filterBy="#{c.nombrePersona}" filterMatchMode="contains" filterable="#{not sinFiltros}">
             <h:outputText value="#{c.nombrePersona}"/>
             <h:outputText styleClass="ln-ref" value="#{c.tipoPersona}"/>
         </p:column>
-        <p:column headerText="RFC" filterBy="#{c.rfc}" filterMatchMode="contains" style="width:130px">
+        <p:column headerText="RFC" filterBy="#{c.rfc}" filterMatchMode="contains" filterable="#{not sinFiltros}" style="width:130px">
             <h:outputText value="#{c.rfc}"/>
         </p:column>
         <p:column headerText="Lista" style="width:90px">
