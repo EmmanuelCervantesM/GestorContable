@@ -1,0 +1,213 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- CTR17: Catálogo de cuentas del usuario (PDF y Excel). Lo llena RnGcCatalogoCuentasTblController.exportarPdf() -->
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports"
+              xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+              xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd"
+              name="catalogo_cuentas"
+              language="groovy"
+              pageWidth="842"
+              pageHeight="595"
+              orientation="Landscape"
+              columnWidth="802"
+              leftMargin="20"
+              rightMargin="20"
+              topMargin="20"
+              bottomMargin="20"
+              uuid="5b0c7a52-3f7e-4d0e-9a51-c7a1e0b4d117">
+
+    <style name="Base" fontName="DejaVu Sans" fontSize="8" pdfFontName="Helvetica"/>
+    <style name="Title" style="Base" fontSize="14" isBold="true"/>
+    <style name="Subtitle" style="Base" forecolor="#1F4E79" fontSize="11" isBold="true"/>
+    <style name="InfoLabel" style="Base" fontSize="9" isBold="true"/>
+    <style name="InfoValue" style="Base" fontSize="9"/>
+    <style name="ColHeader" style="Base" mode="Opaque" forecolor="#FFFFFF" backcolor="#1F4E79" isBold="true">
+        <box leftPadding="2" rightPadding="2">
+            <pen lineWidth="0.5" lineColor="#FFFFFF"/>
+        </box>
+    </style>
+    <!-- Las cuentas de nivel 1 (cuentas de mayor) salen en negritas con fondo azul claro -->
+    <style name="Fila" style="Base">
+        <box topPadding="2" leftPadding="3" bottomPadding="2" rightPadding="3">
+            <bottomPen lineWidth="0.5" lineColor="#D9D9D9"/>
+        </box>
+        <conditionalStyle>
+            <conditionExpression><![CDATA[$F{nivel} == 1]]></conditionExpression>
+            <style mode="Opaque" backcolor="#EAF2F8" isBold="true"/>
+        </conditionalStyle>
+    </style>
+
+    <parameter name="P_EMPRESA" class="java.lang.String"/>
+    <parameter name="P_RFC" class="java.lang.String"/>
+    <parameter name="P_LOGO" class="java.io.InputStream"/>
+    <parameter name="P_FECHA_HORA" class="java.util.Date"/>
+    <!-- true cuando se exporta a Excel: se quita el pie de página -->
+    <parameter name="P_EXCEL" class="java.lang.Boolean">
+        <defaultValueExpression><![CDATA[Boolean.FALSE]]></defaultValueExpression>
+    </parameter>
+
+    <field name="cuenta" class="java.lang.String"/>
+    <field name="nivel" class="java.lang.Integer"/>
+    <field name="descripcion" class="java.lang.String"/>
+    <field name="codigoAgrupador" class="java.lang.String"/>
+    <field name="naturaleza" class="java.lang.String"/>
+    <field name="tipo" class="java.lang.String"/>
+    <field name="subtipo" class="java.lang.String"/>
+    <field name="moneda" class="java.lang.String"/>
+    <field name="diot" class="java.lang.String"/>
+    <field name="rfc" class="java.lang.String"/>
+    <field name="saldoInicial" class="java.math.BigDecimal"/>
+
+    <pageHeader>
+        <band height="78">
+            <image scaleImage="RetainShape" onErrorType="Blank">
+                <reportElement x="0" y="0" width="130" height="50">
+                    <printWhenExpression><![CDATA[$P{P_LOGO} != null]]></printWhenExpression>
+                </reportElement>
+                <imageExpression><![CDATA[$P{P_LOGO}]]></imageExpression>
+            </image>
+            <textField isBlankWhenNull="true">
+                <reportElement style="Title" x="130" y="0" width="519" height="18"/>
+                <textElement verticalAlignment="Middle"/>
+                <textFieldExpression><![CDATA[$P{P_EMPRESA}]]></textFieldExpression>
+            </textField>
+            <staticText>
+                <reportElement style="Subtitle" x="130" y="20" width="519" height="16"/>
+                <textElement verticalAlignment="Middle"/>
+                <text><![CDATA[CATÁLOGO DE CUENTAS]]></text>
+            </staticText>
+            <staticText>
+                <reportElement style="InfoLabel" x="130" y="38" width="30" height="14"/>
+                <textElement verticalAlignment="Middle"/>
+                <text><![CDATA[RFC:]]></text>
+            </staticText>
+            <textField isBlankWhenNull="true">
+                <reportElement style="InfoValue" x="160" y="38" width="159" height="14"/>
+                <textElement verticalAlignment="Middle"/>
+                <textFieldExpression><![CDATA[$P{P_RFC}]]></textFieldExpression>
+            </textField>
+            <staticText>
+                <reportElement style="InfoLabel" x="649" y="0" width="153" height="14"/>
+                <textElement textAlignment="Right" verticalAlignment="Middle"/>
+                <text><![CDATA[Fecha de emisión]]></text>
+            </staticText>
+            <textField pattern="dd/MM/yyyy HH:mm" isBlankWhenNull="true">
+                <reportElement style="InfoValue" x="649" y="14" width="153" height="14"/>
+                <textElement textAlignment="Right" verticalAlignment="Middle"/>
+                <textFieldExpression><![CDATA[$P{P_FECHA_HORA}]]></textFieldExpression>
+            </textField>
+            <line>
+                <reportElement x="0" y="58" width="802" height="1" forecolor="#C0C0C0"/>
+            </line>
+        </band>
+    </pageHeader>
+
+    <columnHeader>
+        <band height="18">
+            <staticText><reportElement style="ColHeader" x="0" y="0" width="130" height="18"><property name="net.sf.jasperreports.export.xls.auto.filter" value="Start"/><property name="net.sf.jasperreports.export.xls.freeze.row.edge" value="Bottom"/></reportElement><textElement verticalAlignment="Middle"/><text><![CDATA[Cuenta]]></text></staticText>
+            <staticText><reportElement style="ColHeader" x="130" y="0" width="30" height="18"/><textElement textAlignment="Center" verticalAlignment="Middle"/><text><![CDATA[Nivel]]></text></staticText>
+            <staticText><reportElement style="ColHeader" x="160" y="0" width="159" height="18"/><textElement verticalAlignment="Middle"/><text><![CDATA[Descripción]]></text></staticText>
+            <staticText><reportElement style="ColHeader" x="319" y="0" width="52" height="18"/><textElement textAlignment="Center" verticalAlignment="Middle"/><text><![CDATA[Agrupador]]></text></staticText>
+            <staticText><reportElement style="ColHeader" x="371" y="0" width="58" height="18"/><textElement textAlignment="Center" verticalAlignment="Middle"/><text><![CDATA[Naturaleza]]></text></staticText>
+            <staticText><reportElement style="ColHeader" x="429" y="0" width="90" height="18"/><textElement verticalAlignment="Middle"/><text><![CDATA[Tipo]]></text></staticText>
+            <staticText><reportElement style="ColHeader" x="519" y="0" width="58" height="18"/><textElement verticalAlignment="Middle"/><text><![CDATA[Subtipo]]></text></staticText>
+            <staticText><reportElement style="ColHeader" x="577" y="0" width="42" height="18"/><textElement textAlignment="Center" verticalAlignment="Middle"/><text><![CDATA[Moneda]]></text></staticText>
+            <staticText><reportElement style="ColHeader" x="619" y="0" width="30" height="18"/><textElement textAlignment="Center" verticalAlignment="Middle"/><text><![CDATA[DIOT]]></text></staticText>
+            <staticText><reportElement style="ColHeader" x="649" y="0" width="78" height="18"/><textElement textAlignment="Center" verticalAlignment="Middle"/><text><![CDATA[RFC]]></text></staticText>
+            <staticText><reportElement style="ColHeader" x="727" y="0" width="75" height="18"><property name="net.sf.jasperreports.export.xls.auto.filter" value="End"/></reportElement><textElement textAlignment="Right" verticalAlignment="Middle"/><text><![CDATA[Saldo inicial]]></text></staticText>
+        </band>
+    </columnHeader>
+
+    <detail>
+        <band height="16" splitType="Prevent">
+            <textField isStretchWithOverflow="true" isBlankWhenNull="true">
+                <reportElement style="Fila" stretchType="RelativeToTallestObject" x="0" y="0" width="130" height="16"/>
+                <textElement verticalAlignment="Middle"/>
+                <textFieldExpression><![CDATA[$F{cuenta}]]></textFieldExpression>
+            </textField>
+            <textField isStretchWithOverflow="true" isBlankWhenNull="true">
+                <reportElement style="Fila" stretchType="RelativeToTallestObject" x="130" y="0" width="30" height="16"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle"/>
+                <textFieldExpression><![CDATA[$F{nivel}]]></textFieldExpression>
+            </textField>
+            <textField isStretchWithOverflow="true" isBlankWhenNull="true">
+                <reportElement style="Fila" stretchType="RelativeToTallestObject" x="160" y="0" width="159" height="16"/>
+                <textElement verticalAlignment="Middle"/>
+                <textFieldExpression><![CDATA[$F{descripcion}]]></textFieldExpression>
+            </textField>
+            <textField isStretchWithOverflow="true" isBlankWhenNull="true">
+                <reportElement style="Fila" stretchType="RelativeToTallestObject" x="319" y="0" width="52" height="16"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle"/>
+                <textFieldExpression><![CDATA[$F{codigoAgrupador}]]></textFieldExpression>
+            </textField>
+            <textField isStretchWithOverflow="true" isBlankWhenNull="true">
+                <reportElement style="Fila" stretchType="RelativeToTallestObject" x="371" y="0" width="58" height="16"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle"/>
+                <textFieldExpression><![CDATA[$F{naturaleza}]]></textFieldExpression>
+            </textField>
+            <textField isStretchWithOverflow="true" isBlankWhenNull="true">
+                <reportElement style="Fila" stretchType="RelativeToTallestObject" x="429" y="0" width="90" height="16"/>
+                <textElement verticalAlignment="Middle"/>
+                <textFieldExpression><![CDATA[$F{tipo}]]></textFieldExpression>
+            </textField>
+            <textField isStretchWithOverflow="true" isBlankWhenNull="true">
+                <reportElement style="Fila" stretchType="RelativeToTallestObject" x="519" y="0" width="58" height="16"/>
+                <textElement verticalAlignment="Middle"/>
+                <textFieldExpression><![CDATA[$F{subtipo}]]></textFieldExpression>
+            </textField>
+            <textField isStretchWithOverflow="true" isBlankWhenNull="true">
+                <reportElement style="Fila" stretchType="RelativeToTallestObject" x="577" y="0" width="42" height="16"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle"/>
+                <textFieldExpression><![CDATA[$F{moneda}]]></textFieldExpression>
+            </textField>
+            <textField isStretchWithOverflow="true" isBlankWhenNull="true">
+                <reportElement style="Fila" stretchType="RelativeToTallestObject" x="619" y="0" width="30" height="16"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle"/>
+                <textFieldExpression><![CDATA[$F{diot}]]></textFieldExpression>
+            </textField>
+            <textField isStretchWithOverflow="true" isBlankWhenNull="true">
+                <reportElement style="Fila" stretchType="RelativeToTallestObject" x="649" y="0" width="78" height="16"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle"/>
+                <textFieldExpression><![CDATA[$F{rfc}]]></textFieldExpression>
+            </textField>
+            <textField isStretchWithOverflow="true" pattern="$ #,##0.00" isBlankWhenNull="true">
+                <reportElement style="Fila" stretchType="RelativeToTallestObject" x="727" y="0" width="75" height="16"/>
+                <textElement textAlignment="Right" verticalAlignment="Middle"/>
+                <textFieldExpression><![CDATA[$F{saldoInicial}]]></textFieldExpression>
+            </textField>
+        </band>
+    </detail>
+
+    <pageFooter>
+        <band height="20">
+            <printWhenExpression><![CDATA[!$P{P_EXCEL}]]></printWhenExpression>
+            <line>
+                <reportElement x="0" y="2" width="802" height="1" forecolor="#C0C0C0"/>
+            </line>
+            <staticText>
+                <reportElement style="Base" x="0" y="5" width="400" height="14" forecolor="#808080"/>
+                <textElement verticalAlignment="Middle"/>
+                <text><![CDATA[Las cuentas resaltadas son de nivel 1 (cuentas de mayor).]]></text>
+            </staticText>
+            <textField>
+                <reportElement style="Base" x="602" y="5" width="160" height="14"/>
+                <textElement textAlignment="Right" verticalAlignment="Middle"/>
+                <textFieldExpression><![CDATA["Página " + $V{PAGE_NUMBER} + " de"]]></textFieldExpression>
+            </textField>
+            <textField evaluationTime="Report">
+                <reportElement style="Base" x="762" y="5" width="40" height="14"/>
+                <textElement verticalAlignment="Middle"/>
+                <textFieldExpression><![CDATA[" " + $V{PAGE_NUMBER}]]></textFieldExpression>
+            </textField>
+        </band>
+    </pageFooter>
+
+    <summary>
+        <band height="26">
+            <textField>
+                <reportElement style="InfoLabel" x="0" y="8" width="319" height="16"/>
+                <textElement verticalAlignment="Middle"/>
+                <textFieldExpression><![CDATA["Total de cuentas: " + $V{REPORT_COUNT}]]></textFieldExpression>
+            </textField>
+        </band>
+    </summary>
+</jasperReport>
