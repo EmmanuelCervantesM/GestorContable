@@ -543,8 +543,6 @@ public class RnGcDocumentosFiscalesTblController implements Serializable {
         if (usuarioCert != null) {
             usuarioCert.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
             usuarioCert.setUltimaFechaActualizacion(new Date());
-            System.out.print("regimen: " + usuarioCert.getRegimenId() + "  telefono: " + usuarioCert.getTelefono() + "  codigo: "
-                    + usuarioCert.getCodigoPostal() + "  correo: " + usuarioCert.getEmail() + "  contraseña: " + usuarioCert.getPasswordEmail());
             getFacade().edit(usuarioCert);
             System.out.print("Datos actualizados correctamente");
             // Vuelve a desactivar el modo edición

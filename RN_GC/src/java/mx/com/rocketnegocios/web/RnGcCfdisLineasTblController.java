@@ -2307,9 +2307,7 @@ public class RnGcCfdisLineasTblController implements Serializable {
         Sefactura sf = mx.com.rocketnegocios.util.ConfigPac.cliente(); // antes: http://www.jonima.com.mx:3014 (ver ConfigPac)
         SolCancelacion cancelacion = new SolCancelacion();
         System.out.println("UUID: " + cfdi.getUuid());
-        System.out.println("Key: " + Base64.getEncoder().encodeToString(cfdi.getCertificados_Id().getLlavePrivada()));
         System.out.println("Certificado: " + Base64.getEncoder().encodeToString(cfdi.getCertificados_Id().getCertificadoSelloDigital()));
-        System.out.println("Pass: " + Base64.getEncoder().encodeToString(cfdi.getCertificados_Id().getContraseniaLlavePrivada().getBytes()));
         String respuestaCancelar = sf.cancela(cfdi.getUuid(), Base64.getEncoder().encodeToString(cfdi.getCertificados_Id().getLlavePrivada()),
                 Base64.getEncoder().encodeToString(cfdi.getCertificados_Id().getCertificadoSelloDigital()),
                 Base64.getEncoder().encodeToString(cfdi.getCertificados_Id().getContraseniaLlavePrivada().getBytes()));
