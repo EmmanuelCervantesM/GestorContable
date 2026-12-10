@@ -12,18 +12,22 @@
             <h:form id="RnGcCertificadosTblEditForm">
                 <h:panelGroup id="display">
                     <p:outputLabel value="Los archivos .cer y .key se cargan de forma automatica al escogerlos" style="font-weight: 900" rendered="#{rnGcCertificadosTblController.selected != null}" />
-                    <p:fileUpload fileUploadListener="#{rnGcCertificadosTblController.fileUpload}" rendered="#{rnGcCertificadosTblController.selected != null}" invalidFileMessage="Solo se permiten archivos .cer y .key" label="Cargar Certificados" multiple="true" fileLimit="2" fileLimitMessage="Solo se puede escoger un archivo cer y key" mode="advanced" auto="true" sizeLimit="100000" allowTypes="/(\.|\/)(key|cer)$/" accept=".key,.cer" update="display">
-                    <p:growl life="10000" showDetail="true" />
-                    </p:fileUpload>
+                    <p:fileUpload fileUploadListener="#{rnGcCertificadosTblController.fileUpload}" rendered="#{rnGcCertificadosTblController.selected != null}" invalidFileMessage="Solo se permiten archivos .cer y .key" label="Cargar Certificados" multiple="true" fileLimit="2" fileLimitMessage="Solo se puede escoger un archivo cer y key" mode="advanced" auto="true" sequential="true" oncomplete="this.uploadedFileCount = 0" sizeLimit="100000" allowTypes="/(\.|\/)(key|cer)$/" accept=".key,.cer" update="archivosInfo datosCertificado"/>
 
-                    <p:panelGrid columns="2" rendered="#{rnGcCertificadosTblController.selected != null}">
+                    <p:panelGrid id="archivosInfo" columns="2" rendered="#{rnGcCertificadosTblController.selected != null}">
                         <p:outputLabel value="Archivo .cer:" style="font-weight: bold"/>
-                        <h:outputText value="#{rnGcCertificadosTblController.nombreArchivoCer != null ? rnGcCertificadosTblController.nombreArchivoCer : 'No cargado'}"/>
+                        <h:panelGroup>
+                            <h:outputText value="#{rnGcCertificadosTblController.nombreArchivoCer != null ? rnGcCertificadosTblController.nombreArchivoCer : 'No cargado'}"/>
+                            <h:outputText value="#{rnGcCertificadosTblController.avisoCer}" rendered="#{rnGcCertificadosTblController.avisoCer != null}" style="display:block; color:#a94442"/>
+                        </h:panelGroup>
                         <p:outputLabel value="Archivo .key:" style="font-weight: bold"/>
-                        <h:outputText value="#{rnGcCertificadosTblController.nombreArchivoKey != null ? rnGcCertificadosTblController.nombreArchivoKey : 'No cargado'}"/>
+                        <h:panelGroup>
+                            <h:outputText value="#{rnGcCertificadosTblController.nombreArchivoKey != null ? rnGcCertificadosTblController.nombreArchivoKey : 'No cargado'}"/>
+                            <h:outputText value="#{rnGcCertificadosTblController.avisoKey}" rendered="#{rnGcCertificadosTblController.avisoKey != null}" style="display:block; color:#a94442"/>
+                        </h:panelGroup>
                     </p:panelGrid>
 
-                    <p:panelGrid columns="4" rendered="#{rnGcCertificadosTblController.selected != null}">
+                    <p:panelGrid id="datosCertificado" columns="4" rendered="#{rnGcCertificadosTblController.selected != null}">
                         <p:outputLabel value="Nombre del Certificado" for="nombre" />
                         <p:inputText id="nombre" value="#{rnGcCertificadosTblController.selected.nombreCertificado}" style="width: 160px" title="Nombre Certificado"/>
                         <p:outputLabel value="Contraseña Llave Privada" for="passKey" />
@@ -51,7 +55,7 @@
                         <h:outputText id="tipo" value="#{rnGcCertificadosTblController.selected.tipo}" />
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcCertificadosTblController.update}" value="#{bundle.Save}" update="display,:RnGcCertificadosTblListForm:datalist,:growl" oncomplete="handleSubmit(args, 'RnGcCertificadosTblEditDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcCertificadosTblEditDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcCertificadosTblEditDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

@@ -36,7 +36,6 @@ import org.apache.commons.ssl.PKCS8Key;
 import org.apache.poi.util.IOUtils;
 import org.primefaces.event.FileUploadEvent;
 import org.primefaces.model.UploadedFile;
-import javax.faces.application.FacesMessage; // NUEVO para certificados 
 
 @Named("rnGcCertificadosTblController")
 @SessionScoped
@@ -53,6 +52,8 @@ public class RnGcCertificadosTblController implements Serializable {
     private UploadedFile file;
     private String nombreArchivoCer; // CERTIFICADOS 
     private String nombreArchivoKey; // CERTIFICADOS 
+    private String avisoCer;
+    private String avisoKey;
     private RnGcUsuariosTbl usuarioId;
     private List<RnGcCertificadosTbl> itemsUsuarios = null;
 
@@ -61,6 +62,23 @@ public class RnGcCertificadosTblController implements Serializable {
         return nombreArchivoCer;}
     
     public String getNombreArchivoKey(){ return nombreArchivoKey;}
+
+    /** Problema del último .cer elegido (por ejemplo, por qué se rechazó); null si no hubo. */
+    public String getAvisoCer() {
+        return avisoCer;
+    }
+
+    /** Motivo por el que se rechazó el último .key elegido; null si no hubo. */
+    public String getAvisoKey() {
+        return avisoKey;
+    }
+
+    private void limpiarArchivosElegidos() {
+        nombreArchivoCer = null;
+        nombreArchivoKey = null;
+        avisoCer = null;
+        avisoKey = null;
+    }
 
 
     public RnGcCertificadosTblController() {
@@ -72,8 +90,7 @@ public class RnGcCertificadosTblController implements Serializable {
 
     public void setSelected(RnGcCertificadosTbl selected) {
         this.selected = selected;
-        nombreArchivoCer = null;
-        nombreArchivoKey = null;  
+        limpiarArchivosElegidos();
     }
 
     protected void setEmbeddableKeys() {
@@ -100,6 +117,7 @@ public class RnGcCertificadosTblController implements Serializable {
 
     public RnGcCertificadosTbl prepareCreate() {
         selected = new RnGcCertificadosTbl();
+        limpiarArchivosElegidos();
         initializeEmbeddableKey();
         System.out.println("prepareCreate" + selected.getCertificadoSelloDigital() + " | " +  selected.getLlavePrivada());
         return selected;
@@ -124,7 +142,7 @@ public class RnGcCertificadosTblController implements Serializable {
 
     /**
      * CTR-13 / CTR-13.1: validaciones de alta, en el orden en que deben
-     * rechazar el guardado: contraseña de la llave, tipo determinado, y
+     * rechazar el guardado: archivos cargados, contraseña de la llave, tipo determinado, y
      * unicidad GLOBAL de numeroCertificado (CTR-13.1). Si es FIEL y queda Activa
      * y vigente, reemplaza automáticamente por Inactivo todas las FIEL activas
      * anteriores del usuario (E6). Los CSD no se inactivan: un usuario puede tener varios CSD
@@ -133,6 +151,15 @@ public class RnGcCertificadosTblController implements Serializable {
     private boolean validarAntesDeGuardarAlta() {
         if (selected == null) {
             return true;
+        }
+        // Un archivo rechazado al subirlo no queda en selected: se repite su motivo.
+        if (!isTieneCertificado()) {
+            JsfUtil.addErrorMessage(avisoCer != null ? avisoCer : "Falta cargar el archivo .cer");
+            return false;
+        }
+        if (!isTieneLlave()) {
+            JsfUtil.addErrorMessage(avisoKey != null ? avisoKey : "Falta cargar el archivo .key");
+            return false;
         }
         if (!contraseniaLlaveValida(selected.getLlavePrivada(), selected.getContraseniaLlavePrivada())) {
             JsfUtil.addErrorMessage("La contraseña de la llave privada es incorrecta");
@@ -321,9 +348,6 @@ public class RnGcCertificadosTblController implements Serializable {
     private void persist(PersistAction persistAction, String successMessage) {
         if (selected != null) {
             setEmbeddableKeys();
-            System.out.println(selected.getCertificadoSelloDigital() + " | " + selected.getContraseniaLlavePrivada() + " | "
-                    + selected.getLlavePrivada() + " | " + selected.getCreadoPor() + " | " + selected.getFechaCreacion() + " | "
-                    + selected.getUltimaActualizacionPor() + " | " + selected.getUltimaFechaActualizacion() + " | " + selected.getUsuariosId());
             try {
                 if (persistAction != PersistAction.DELETE) {
                     getFacade().edit(selected);
@@ -413,23 +437,25 @@ public class RnGcCertificadosTblController implements Serializable {
             // version/SO) y el gate anterior ignoraba el archivo en silencio.
             // El contenido real igual se valida abajo (X.509 y PKCS8).
             String nombreArchivo = event.getFile().getFileName() == null ? "" : event.getFile().getFileName().toLowerCase();
+            // El motivo de un rechazo se muestra junto al archivo y no en el growl: el .cer y el
+            // .key llegan en peticiones separadas y la segunda borraría el aviso de la primera.
             if (nombreArchivo.endsWith(".cer")) {
+                avisoCer = null;
                 certificado = IOUtils.toByteArray(event.getFile().getInputstream());
                 X509Certificate certificate;
                 try {
                     CertificateFactory cf = CertificateFactory.getInstance("X.509");
                     certificate = (X509Certificate) cf.generateCertificate(new java.io.ByteArrayInputStream(certificado));
                 } catch (CertificateException ex) {
-                    JsfUtil.addErrorMessage("El archivo .cer no es un certificado X.509 válido");
+                    avisoCer = event.getFile().getFileName() + " no se cargó: no es un certificado X.509 válido";
                     return;
                 }
-                selected.setCertificadoSelloDigital(certificado);
                 byte[] byteArray = certificate.getSerialNumber().toByteArray();
                 String numeroCertificado = new String(byteArray);
 
                 RnGcCertificadosTbl existente = ejbFacade.obtenerPorNumeroCertificado(numeroCertificado);
                 if (existente != null && (selected.getId() == null || !existente.getId().equals(selected.getId()))) {
-                    FacesContext.getCurrentInstance().addMessage(null, new FacesMessage(FacesMessage.SEVERITY_ERROR, "Este certificado ya está registrado", "No se puede subir el mismo certificado dos veces :)"));
+                    avisoCer = event.getFile().getFileName() + " no se cargó: el certificado " + numeroCertificado + " ya está registrado";
                     return;
                 }
                 selected.setCertificadoSelloDigital(certificado);
@@ -438,14 +464,15 @@ public class RnGcCertificadosTblController implements Serializable {
                 String tipo = CertificadoTipoUtil.determinarTipo(certificate);
                 selected.setTipo(tipo);
                 if (tipo == null) {
-                    JsfUtil.addErrorMessage("No se pudo determinar si el certificado es FIEL o CSD");
+                    avisoCer = "No se pudo determinar si el certificado es FIEL o CSD";
                 }
                 nombreArchivoCer = event.getFile().getFileName();
                 System.out.println("getNotAfter: " + certificate.getNotAfter() + " | tipo: " + tipo);
             } else if (nombreArchivo.endsWith(".key")) {
+                avisoKey = null;
                 llave = IOUtils.toByteArray(event.getFile().getInputstream());
                 if (!esLlavePrivadaValida(llave)) {
-                    JsfUtil.addErrorMessage("El archivo .key no es una llave privada válida");
+                    avisoKey = event.getFile().getFileName() + " no se cargó: no es una llave privada válida";
                     return;
                 }
                 selected.setLlavePrivada(llave);
