@@ -124,7 +124,7 @@
                         <p:outputLabel value="Selecciona catalogo" />
                     </f:facet>
                     <p:fileUpload id="plantilla" fileUploadListener="#{rnGcTrabajadoresTblController.leerPlantilla}" fileLimitMessage="Número máximo de archivos excedido" label="Buscar" cancelLabel="Cancelar" uploadLabel="Cargar" sequential="true"
-                                  mode="advanced" update=":RnGcTrabajadoresTblListForm:datalist, :growl" dragDropSupport="true" sizeLimit="1048576" fileLimit="20"  allowTypes="/(\.|\/)(xlsx|xlsm)$/">
+                                  mode="advanced" update=":RnGcTrabajadoresTblListForm:datalist, :growl" dragDropSupport="true" sizeLimit="1048576" fileLimit="20"  allowTypes="/(\.|\/)(xlsx|xlsm)$/" accept=".xlsx,.xlsm">
                         <p:growl life="10000" showDetail="true"/>      
                     </p:fileUpload>
                 </p:panel>

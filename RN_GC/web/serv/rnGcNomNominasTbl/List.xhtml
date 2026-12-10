@@ -88,7 +88,7 @@
                             <p:outputLabel value="Selecciona Plantilla" />
                         </f:facet>
                         <p:fileUpload id="plantilla" fileUploadListener="#{rnGcNomNominasTblController.leerPlantilla}" fileLimitMessage="Número máximo de archivos excedido" label="Buscar" cancelLabel="Cancelar" uploadLabel="Cargar" sequential="true"
-                                      mode="advanced" update="RnGcNomNominasTblListForm:datalist, :growl" dragDropSupport="true" sizeLimit="1048576" invalidSizeMessage="El archivo pasa de 1 MB." fileLimit="20" allowTypes="/(\.|\/)(xlsx)$/">
+                                      mode="advanced" update="RnGcNomNominasTblListForm:datalist, :growl" dragDropSupport="true" sizeLimit="1048576" invalidSizeMessage="El archivo pasa de 1 MB." fileLimit="20" allowTypes="/(\.|\/)(xlsx)$/" accept=".xlsx">
                             <p:growl life="10000" showDetail="true"/>      
                         </p:fileUpload>
                     </p:panel>

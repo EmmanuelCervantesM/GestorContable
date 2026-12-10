@@ -12,7 +12,7 @@
             <h:form id="RnGcCertificadosTblEditForm">
                 <h:panelGroup id="display">
                     <p:outputLabel value="Los archivos .cer y .key se cargan de forma automatica al escogerlos" style="font-weight: 900" rendered="#{rnGcCertificadosTblController.selected != null}" />
-                    <p:fileUpload fileUploadListener="#{rnGcCertificadosTblController.fileUpload}" rendered="#{rnGcCertificadosTblController.selected != null}" invalidFileMessage="Solo se permiten archivos .cer y .key" label="Cargar Certificados" multiple="true" fileLimit="2" fileLimitMessage="Solo se puede escoger un archivo cer y key" mode="advanced" auto="true" sizeLimit="100000" allowTypes="/(\.|\/)(key|cer)$/" update="display">
+                    <p:fileUpload fileUploadListener="#{rnGcCertificadosTblController.fileUpload}" rendered="#{rnGcCertificadosTblController.selected != null}" invalidFileMessage="Solo se permiten archivos .cer y .key" label="Cargar Certificados" multiple="true" fileLimit="2" fileLimitMessage="Solo se puede escoger un archivo cer y key" mode="advanced" auto="true" sizeLimit="100000" allowTypes="/(\.|\/)(key|cer)$/" accept=".key,.cer" update="display">
                     <p:growl life="10000" showDetail="true" />
                     </p:fileUpload>
 

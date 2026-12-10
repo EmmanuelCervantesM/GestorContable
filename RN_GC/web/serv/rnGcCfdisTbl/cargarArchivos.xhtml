@@ -16,7 +16,7 @@
             <h:form id="cargarArchivosListForm">
                 <p:panel header="Transacciones - Cargar Archivos">
                     <p:fileUpload id="archivo" fileUploadListener="#{cargarArchivosController.leerXML}" label="Seleccionar archivos XML" fileLimitMessage="Número máximo de archivos excedido" cancelLabel="Cancelar" uploadLabel="Cargar"
-                                  multiple="true" mode="advanced" sequential="true" dragDropSupport="false" update=":growl, :cargarArchivosListForm:archivo" sizeLimit="100000" fileLimit="100" allowTypes="/(\.|\/)(xml)$/" >
+                                  multiple="true" mode="advanced" sequential="true" dragDropSupport="false" update=":growl, :cargarArchivosListForm:archivo" sizeLimit="100000" fileLimit="100" allowTypes="/(\.|\/)(xml)$/" accept=".xml" >
                         <p:growl life="7500" showDetail="true"/>
                     </p:fileUpload>
                 </p:panel>

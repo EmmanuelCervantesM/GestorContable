@@ -128,7 +128,7 @@
                     </p:panelGrid>
                     <p:fileUpload id="archivoCsv" fileUploadListener="#{rnGcListaNegraTblController.importarCsv}" label="Buscar" cancelLabel="Cancelar" uploadLabel="Cargar"
                                   mode="advanced" update=":RnGcListaNegraTblListForm:datalist, :growl" fileLimit="1" sizeLimit="30000000"
-                                  allowTypes="/(\.|\/)(csv)$/" invalidFileMessage="Solo se aceptan archivos .csv" oncomplete="PF('ImportarCsvDialog').hide()"/>
+                                  allowTypes="/(\.|\/)(csv)$/" accept=".csv" invalidFileMessage="Solo se aceptan archivos .csv" oncomplete="PF('ImportarCsvDialog').hide()"/>
                 </h:form>
             </p:dialog>
 

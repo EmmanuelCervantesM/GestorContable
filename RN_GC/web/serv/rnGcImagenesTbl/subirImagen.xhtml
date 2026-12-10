@@ -18,7 +18,7 @@
                         <p:growl id="msgImagen" showDetail="true"/>
                         <h:panelGrid columns="3" cellpadding="10">
                             <p:fileUpload value="#{rnGcImagenesTblController.file}" 
-                                          mode="simple" skinSimple="true" label="Elegir Imagen"
+                                          mode="simple" skinSimple="true" label="Elegir Imagen" accept=".png,.jpg,.jpeg"
                                           sizeLimit="512000"/>
                             
                             <p:commandButton value="Subir Imágen" ajax="false" 
