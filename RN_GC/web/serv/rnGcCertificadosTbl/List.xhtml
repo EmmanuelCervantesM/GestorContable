@@ -44,8 +44,9 @@
                         <p:outputLabel value="E-mail: "  for="correo" />
                         <p:inputText id="correo" value="#{rnGcUsuariosTblController.usuarioCert.email}" style="width: 400px" title="E-mail" required="false" requiredMessage="Se requiere el E-mail" disabled="#{rnGcUsuariosTblController.editar == false}"/>
                         <p:outputLabel value="Contraseña e-mail:" for="contraseniaCorreo" />
-                        <p:inputText id="contraseniaCorreo" value="#{rnGcUsuariosTblController.usuarioCert.passwordEmail}" style="width: 150px" title="Contraseña e-mail" required="false" requiredMessage="Se requiere la contraseña para el e-mail" disabled="#{rnGcUsuariosTblController.editar == false}">
-                            <f:validateLength minimum="8"/>
+                        <p:inputText id="contraseniaCorreo" value="#{rnGcUsuariosTblController.usuarioCert.passwordEmail}" style="width: 150px" title="Contraseña e-mail" required="false" requiredMessage="Se requiere la contraseña para el e-mail" disabled="#{rnGcUsuariosTblController.editar == false}" validatorMessage="La contraseña del e-mail debe tener al menos 8 caracteres.">
+                            <!-- Campo opcional: vacío se acepta; si se captura, al menos 8 caracteres. -->
+                            <f:validateRegex pattern="^$|^.{8,}$"/>
                         </p:inputText>          
                     </p:panelGrid>
                     <h3 style="#{rnGcUsuariosTblController.editar ? '' : 'display:none;'}">Datos del patrón</h3>
