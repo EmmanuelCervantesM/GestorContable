@@ -517,37 +517,110 @@ public class RnGcPolizaHeaderTblController implements Serializable {
                 ResourceBundle.getBundle("/Bundle").getString("RnGcPolizaLineasTblDeleted"));
     }
 
+    /** Abre la póliza para editar. Trabaja con una copia: si se cierra sin guardar, no cambia nada. */
     public void prepareEdit() {
-        if (selected != null) {
-            itemsPolizaLineas = polizaLineasFacade.obtenerPolizaLineas(selected);
-            calcularSuma();
+        RnGcPolizaHeaderTbl poliza = (selected == null || selected.getId() == null) ? null : ejbFacade.find(selected.getId());
+        String motivo = motivoNoEditable(poliza);
+        if (motivo != null) {
+            JsfUtil.addErrorMessage(motivo);
+            FacesContext.getCurrentInstance().validationFailed();
+            return;
         }
+        selected = poliza;
+        tipoPolizaIdSeleccionado = poliza.getTipoPolizaId() == null ? null : poliza.getTipoPolizaId().getId();
+        itemsPolizaLineas = new ArrayList<>(polizaLineasFacade.findByPolizaHeader(poliza));
+        nuevaLinea = new RnGcPolizaLineasTbl();
+        calcularSuma();
+    }
+
+    /** Devuelve por qué no se puede editar la póliza, o null si sí se puede. */
+    private String motivoNoEditable(RnGcPolizaHeaderTbl poliza) {
+        if (poliza == null) {
+            return "Selecciona una póliza de la lista.";
+        }
+        if ("C".equals(poliza.getEstatus())) {
+            return "La póliza " + poliza.getNumeroPoliza() + " está cancelada y no se puede editar.";
+        }
+        if (poliza.getPeriodoId() == null) {
+            // Pólizas viejas sin periodo: se les asigna el activo
+            RnGcUsuariosTbl user = usuariosFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario());
+            RnGcPeriodosTbl activo = (user == null) ? null : periodosFacade.findActivo(user);
+            if (activo == null) {
+                return "Se debe activar un periodo para editar la póliza.";
+            }
+            poliza.setPeriodoId(activo);
+            return null;
+        }
+        RnGcPeriodosTbl periodo = periodosFacade.find(poliza.getPeriodoId().getId());
+        if (periodo == null || !"A".equals(periodo.getEstatus())) {
+            return "El periodo " + poliza.getPeriodoId().getMes() + "/" + poliza.getPeriodoId().getAnio()
+                    + " de la póliza " + poliza.getNumeroPoliza() + " está cerrado y no se puede editar.";
+        }
+        return null;
     }
 
     // ===================================
     // CREAR / EDITAR POLIZA COMPLETA
     // ===================================
 
+       /** Guarda los cambios de la póliza. Conserva su número y guarda todo junto o nada. */
     public void editar() {
-        System.out.println("selected: " + selected + " receptor: " + selected.getReceptor());
         try {
-            if (actualizarNumeroPoliza()) {
-                setEmbeddableKeys();
-                getFacade().edit(selected);
-                if (itemsPolizaLineas != null && !itemsPolizaLineas.isEmpty()) {
-                    for (RnGcPolizaLineasTbl linea : itemsPolizaLineas) {
-                        linea.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
-                        linea.setUltimaFechaActualizacion(new Date());
-                        polizaLineasFacade.edit(linea);
-                    }
-                }
-                obtenerpolizasPorUsuario();
+            // Se revisa contra la base: pudo cancelarse o cerrarse el periodo mientras se editaba
+            RnGcPolizaHeaderTbl actual = (selected == null || selected.getId() == null) ? null : ejbFacade.find(selected.getId());
+            String error = motivoNoEditable(actual);
+            if (error == null) {
+                error = validarEncabezado(actual.getPeriodoId());
             }
+            if (error != null) {
+                JsfUtil.addErrorMessage(error);
+                FacesContext.getCurrentInstance().validationFailed();
+                return;
+            }
+            if (!validarPolizaCuadrada()) {
+                return;
+            }
+            RnGcTipoPoliza tipo = tipoPolizaFacade.find(tipoPolizaIdSeleccionado);
+            selected.setTipoPolizaId(tipo);
+            selected.setTipoPoliza(tipo.getTipoPoliza());
+            selected.setPeriodoId(actual.getPeriodoId());
+
+            ejbFacade.actualizarConLineas(selected, itemsPolizaLineas, usuarioFirmado.obtenerIdUsuario());
+
+            JsfUtil.addSuccessMessage("Póliza " + actual.getNumeroPoliza() + " actualizada.");
+            obtenerpolizasPorUsuario();
             itemsPolizaLineas = new ArrayList<>();
-            selected = new RnGcPolizaHeaderTbl();
+            selected = null;
         } catch (Exception e) {
-            System.out.print("ErrorEditarPoliza: " + e.getLocalizedMessage());
+            Logger.getLogger(getClass().getName()).log(Level.SEVERE, "Error al editar la póliza", e);
+            Throwable causa = e;
+            while (causa.getCause() != null && !(causa instanceof IllegalStateException)) {
+                causa = causa.getCause();
+            }
+            JsfUtil.addErrorMessage(causa instanceof IllegalStateException
+                    ? causa.getMessage()
+                    : "No se pudo guardar la póliza. No se aplicó ningún cambio.");
+            FacesContext.getCurrentInstance().validationFailed();
         }
+    }
+
+    private String validarEncabezado(RnGcPeriodosTbl periodo) {
+        if (tipoPolizaIdSeleccionado == null) {
+            return "Selecciona el tipo de póliza.";
+        }
+        if (selected.getTipoMoneda() == null) {
+            return "Selecciona la moneda.";
+        }
+        if (selected.getTipoCambio() == null || selected.getTipoCambio() <= 0) {
+            return "El tipo de cambio debe ser mayor a cero.";
+        }
+        if (!"V".equals(selected.getEstatus()) && !"C".equals(selected.getEstatus())) {
+            return "Selecciona el estatus de la póliza.";
+        }
+        if (!fechaDentroDePeriodo(selected.getFecha(), periodo)) {
+            return "La fecha de la póliza debe estar dentro de su periodo (" + periodo.getMes() + "/" + periodo.getAnio() + ").";
+        }
+        return null;
     }
 
     public void crear() {

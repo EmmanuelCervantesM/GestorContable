@@ -111,8 +111,8 @@
                                              value="#{bundle.Edit}"
                                              process="@this"
                                              actionListener="#{rnGcPolizaHeaderTblController.prepareEdit}"
-                                             update=":RnGcPolizaHeaderTblEditForm :form4:polizaLineasEdittable2"
-                                             oncomplete="PF('RnGcPolizaHeaderTblEditDialog').show()"
+                                             update=":RnGcPolizaHeaderTblEditForm"
+                                             oncomplete="if (args &amp;&amp; !args.validationFailed) PF('RnGcPolizaHeaderTblEditDialog').show()"
                                              disabled="#{empty rnGcPolizaHeaderTblController.selected}"/>
 
                         </f:facet>

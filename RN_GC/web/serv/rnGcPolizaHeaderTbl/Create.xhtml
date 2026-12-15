@@ -264,6 +264,7 @@
               appendTo="@(body)">
 
         <h:form id="formNuevoAsiento">
+            <p:messages id="msgsAsiento" closable="true" />
             <p:panelGrid columns="2" style="width:100%">
 
                 <p:outputLabel value="Número de Cuenta:" for="cuentaNueva" />
@@ -300,7 +301,7 @@
             <p:commandButton value="Aceptar"
                              process="@form"
                              actionListener="#{rnGcPolizaHeaderTblController.agregarNuevaLinea}"
-                             update=":RnGcPolizaHeaderTblCreateForm:polizaLineasEdittable1 :RnGcPolizaHeaderTblCreateForm:msgs1"
+                             update=":RnGcPolizaHeaderTblCreateForm:polizaLineasEdittable1 :RnGcPolizaHeaderTblCreateForm:msgs1 :RnGcPolizaHeaderTblEditForm:polizaLineasEdittable2 :formNuevoAsiento:msgsAsiento"
                              oncomplete="if (!args.validationFailed) PF('dlgNuevoAsiento').hide();" />
 
             <p:commandButton value="Cancelar"

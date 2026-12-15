@@ -18,6 +18,14 @@ import mx.com.rocketnegocios.entities.RnGcPolizaHeaderTbl;
 import mx.com.rocketnegocios.entities.RnGcUsuariosTbl;
 ///////////////Polizas//////
 import mx.com.rocketnegocios.entities.RnGcPolizaLineasTbl;
+import java.util.Date; 
+import java.util.HashMap;
+import java.util.Map;
+import mx.com.rocketnegocios.entities.RnGcCatalogoCuentasTbl;
+import mx.com.rocketnegocios.entities.RnGcMonedasTbl;
+import mx.com.rocketnegocios.entities.RnGcPeriodosTbl;
+import mx.com.rocketnegocios.entities.RnGcTipoPoliza;
+
 
 /**
  *
@@ -166,5 +174,77 @@ public class RnGcPolizaHeaderTblFacade extends AbstractFacade<RnGcPolizaHeaderTb
         }
         em.flush();
         return guardada;
+    }
+// Polizas 
+// Guarda los cambios de una poliza en una sola transaccion, conserva su número, actualiza los asientos que siguen, borra los que quitaron y agrega los nuevos 
+public void actualizarConLineas(RnGcPolizaHeaderTbl cambios, List<RnGcPolizaLineasTbl> lineas, int usuario){
+    RnGcPolizaHeaderTbl poliza = em.createQuery("SELECT p FROM RnGcPolizaHeaderTbl p WHERE p.id = :id", RnGcPolizaHeaderTbl.class)
+         .setParameter("id", cambios.getId())
+         .setHint("javax.persistence.cache.storeMode", "REFRESH")
+         .getResultList().stream().findFirst().orElse(null);
+    if (poliza == null){
+        throw new IllegalStateException("La póliza ya no existe.");
+    }
+    if ("C".equals(poliza.getEstatus())){
+        throw new IllegalStateException("La póliza ya está cancelada y no se puede editar :(");
+    }
+    Map<Integer, RnGcPolizaLineasTbl> guardadas = new HashMap <>();
+    for (RnGcPolizaLineasTbl l : em.createNamedQuery("RnGcPolizaLineasTbl.findByPolizaHeaderId", RnGcPolizaLineasTbl.class)
+        .setParameter("polizaHeaderId", poliza)
+        .setHint("javax.persistence.cache.storeMode", "REFRESH")
+        .getResultList()){
+            guardadas.put(l.getId(), l);
+        }
+    Date ahora = new Date();
+    poliza.setTipoPolizaId(em.getReference(RnGcTipoPoliza.class, cambios.getTipoPolizaId().getId()));
+    poliza.setTipoPoliza(cambios.getTipoPoliza());
+    poliza.setTipoCambio(cambios.getTipoCambio());
+    poliza.setTipoMoneda(em.getReference(RnGcMonedasTbl.class, cambios.getTipoMoneda().getId()));
+    poliza.setPeriodoId(em.getReference(RnGcPeriodosTbl.class, cambios.getPeriodoId().getId()));
+    poliza.setFecha(cambios.getFecha());
+    poliza.setConcepto(cambios.getConcepto());
+    poliza.setEstatus(cambios.getEstatus());
+    poliza.setEstatus(cambios.getEstatus());
+    poliza.setUltimaActualizacionPor(usuario);
+    poliza.setUltimaFechaActualizacion(ahora);
+
+    for (RnGcPolizaLineasTbl l : lineas){
+        if (l.getId() != null){
+            RnGcPolizaLineasTbl guardada = guardadas.remove(l.getId());
+            if (guardada == null){
+                throw new IllegalStateException("Alguien más cambio los asientos de esta póliza. Ciérrala y vuelve a abrirla.");
+            }
+            copiarAsiento(l, guardada,usuario,ahora);
+        }
+    }
+    for (RnGcPolizaLineasTbl quitada : guardadas.values()){
+        if (poliza.getRnGcPolizaLineasTblCollection() !=null){
+            poliza.getRnGcPolizaLineasTblCollection().remove(quitada);
+        }
+        em.remove(quitada);
+    }
+    em.flush();
+
+    for (RnGcPolizaLineasTbl l : lineas){
+        if (l.getId() ==null){
+            RnGcPolizaLineasTbl nueva = new RnGcPolizaLineasTbl(); 
+            nueva.setPolizaHeaderId(poliza);
+            nueva.setSucursal("-");
+            nueva. setCreadoPor(poliza.getCreadoPor());
+            nueva.setFechaCreacion(ahora);
+            copiarAsiento(l,nueva,usuario,ahora);
+            em.persist(nueva);
+            em.flush();
+        }
+    }
+}
+
+    private void copiarAsiento(RnGcPolizaLineasTbl origen, RnGcPolizaLineasTbl destino, int usuario, Date ahora){
+        destino.setCatalogoCuentasId(em.getReference(RnGcCatalogoCuentasTbl.class, origen.getCatalogoCuentasId().getId()));
+        destino.setConcepto(origen.getConcepto());
+        destino.setCargo(origen.getCargo());
+        destino.setAbono(origen.getAbono());
+        destino.setUltimaActualizacionPor(usuario);
+        destino.setUltimaFechaActualizacion(ahora);
     }
 }
