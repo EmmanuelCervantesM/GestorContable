@@ -608,7 +608,6 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
     }
 
     private void persist(PersistAction persistAction, String successMessage) {
-        JsfUtil.addSuccessMessage(successMessage);
         cuentasUsuario = null; // se vuelve a leer la lista
         if (selected != null) {
             setEmbeddableKeys();
