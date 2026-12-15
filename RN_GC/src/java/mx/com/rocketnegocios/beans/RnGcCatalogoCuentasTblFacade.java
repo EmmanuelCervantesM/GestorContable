@@ -239,7 +239,7 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
                 "        ON ph.id = pl.polizaHeaderId " +
                 "    WHERE ph.fecha >= ? " +
                 "      AND ph.fecha < ? " +
-                "      AND ph.creadoPor = ? " +
+                "      AND ph.creadoPor = ? AND COALESCE(ph.estatus, 'V') <> 'C' " +
                 "      AND pl.creadoPor = ? " +
                 "    GROUP BY pl.catalogoCuentasId " +
                 "), " +
@@ -247,7 +247,7 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
                 "cuentas AS ( " +
                 "    SELECT " +
                 "        ct.id, " +
-                "        TRIM(ct.numeroCuenta) AS numeroCuenta, " +
+                "        TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) AS numeroCuenta, " +
                 "        ct.descripcionCuenta, " +
                 "        COALESCE(mp.totalCargo, 0) AS totalCargo, " +
                 "        COALESCE(mp.totalAbono, 0) AS totalAbono, " +
@@ -257,10 +257,10 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
                 "        ON mp.cuentaId = ct.id " +
                 "    WHERE ct.creadoPor = ? " +
                 "      AND ( " +
-                "             TRIM(ct.numeroCuenta) LIKE '4%' " +
-                "          OR TRIM(ct.numeroCuenta) LIKE '5%' " +
-                "          OR TRIM(ct.numeroCuenta) LIKE '6%' " +
-                "          OR TRIM(ct.numeroCuenta) LIKE '7%' " +
+                "             TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '4%' " +
+                "          OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '5%' " +
+                "          OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '6%' " +
+                "          OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '7%' " +
                 "      ) " +
                 "), " +
 
@@ -448,7 +448,7 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
             "WITH movimientos AS ( " +
             "    SELECT " +
             "        ct.id, " +
-            "        TRIM(ct.numeroCuenta) AS numeroCuenta, " +
+            "        TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) AS numeroCuenta, " +
             "        ct.descripcionCuenta, " +
             "        COALESCE(SUM(CASE WHEN ph.id IS NOT NULL THEN COALESCE(pl.cargo, 0) ELSE 0 END), 0) AS totalCargo, " +
             "        COALESCE(SUM(CASE WHEN ph.id IS NOT NULL THEN COALESCE(pl.abono, 0) ELSE 0 END), 0) AS totalAbono " +
@@ -459,56 +459,56 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
             "        ON ph.id = pl.polizaHeaderId " +
             "       AND ph.fecha >= ? " +
             "       AND ph.fecha < ? " +
-            "       AND ph.creadoPor = ? " +
+            "       AND ph.creadoPor = ? AND COALESCE(ph.estatus, 'V') <> 'C' " +
             "    WHERE ct.creadoPor = ? " +
             "      AND ( " +
 
-            "             TRIM(ct.numeroCuenta) = '101' OR TRIM(ct.numeroCuenta) LIKE '101-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '102' OR TRIM(ct.numeroCuenta) LIKE '102-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '105' OR TRIM(ct.numeroCuenta) LIKE '105-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '106' OR TRIM(ct.numeroCuenta) LIKE '106-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '107' OR TRIM(ct.numeroCuenta) LIKE '107-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '109' OR TRIM(ct.numeroCuenta) LIKE '109-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '113' OR TRIM(ct.numeroCuenta) LIKE '113-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '115' OR TRIM(ct.numeroCuenta) LIKE '115-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '120' OR TRIM(ct.numeroCuenta) LIKE '120-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '121' OR TRIM(ct.numeroCuenta) LIKE '121-%' " +
+            "             TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) = '101' OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '101-%' " +
+            "          OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) = '102' OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '102-%' " +
+            "          OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) = '105' OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '105-%' " +
+            "          OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) = '106' OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '106-%' " +
+            "          OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) = '107' OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '107-%' " +
+            "          OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) = '109' OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '109-%' " +
+            "          OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) = '113' OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '113-%' " +
+            "          OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) = '115' OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '115-%' " +
+            "          OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) = '120' OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '120-%' " +
+            "          OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) = '121' OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '121-%' " +
 
-            "          OR TRIM(ct.numeroCuenta) = '151' OR TRIM(ct.numeroCuenta) LIKE '151-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '152' OR TRIM(ct.numeroCuenta) LIKE '152-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '153' OR TRIM(ct.numeroCuenta) LIKE '153-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '154' OR TRIM(ct.numeroCuenta) LIKE '154-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '155' OR TRIM(ct.numeroCuenta) LIKE '155-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '156' OR TRIM(ct.numeroCuenta) LIKE '156-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '160' OR TRIM(ct.numeroCuenta) LIKE '160-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '171' OR TRIM(ct.numeroCuenta) LIKE '171-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '176' OR TRIM(ct.numeroCuenta) LIKE '176-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '180' OR TRIM(ct.numeroCuenta) LIKE '180-%' " +
+            "          OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) = '151' OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '151-%' " +
+            "          OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) = '152' OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '152-%' " +
+            "          OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) = '153' OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '153-%' " +
+            "          OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) = '154' OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '154-%' " +
+            "          OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) = '155' OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '155-%' " +
+            "          OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) = '156' OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '156-%' " +
+            "          OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) = '160' OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '160-%' " +
+            "          OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) = '171' OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '171-%' " +
+            "          OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) = '176' OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '176-%' " +
+            "          OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) = '180' OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '180-%' " +
 
-            "          OR TRIM(ct.numeroCuenta) = '201' OR TRIM(ct.numeroCuenta) LIKE '201-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '202' OR TRIM(ct.numeroCuenta) LIKE '202-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '203' OR TRIM(ct.numeroCuenta) LIKE '203-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '205' OR TRIM(ct.numeroCuenta) LIKE '205-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '206' OR TRIM(ct.numeroCuenta) LIKE '206-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '207' OR TRIM(ct.numeroCuenta) LIKE '207-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '213' OR TRIM(ct.numeroCuenta) LIKE '213-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '216' OR TRIM(ct.numeroCuenta) LIKE '216-%' " +
+            "          OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) = '201' OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '201-%' " +
+            "          OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) = '202' OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '202-%' " +
+            "          OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) = '203' OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '203-%' " +
+            "          OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) = '205' OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '205-%' " +
+            "          OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) = '206' OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '206-%' " +
+            "          OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) = '207' OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '207-%' " +
+            "          OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) = '213' OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '213-%' " +
+            "          OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) = '216' OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '216-%' " +
 
-            "          OR TRIM(ct.numeroCuenta) = '251' OR TRIM(ct.numeroCuenta) LIKE '251-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '252' OR TRIM(ct.numeroCuenta) LIKE '252-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '253' OR TRIM(ct.numeroCuenta) LIKE '253-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '255' OR TRIM(ct.numeroCuenta) LIKE '255-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '256' OR TRIM(ct.numeroCuenta) LIKE '256-%' " +
+            "          OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) = '251' OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '251-%' " +
+            "          OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) = '252' OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '252-%' " +
+            "          OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) = '253' OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '253-%' " +
+            "          OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) = '255' OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '255-%' " +
+            "          OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) = '256' OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '256-%' " +
 
-            "          OR TRIM(ct.numeroCuenta) = '301' OR TRIM(ct.numeroCuenta) LIKE '301-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '302' OR TRIM(ct.numeroCuenta) LIKE '302-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '303' OR TRIM(ct.numeroCuenta) LIKE '303-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '304' OR TRIM(ct.numeroCuenta) LIKE '304-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '305' OR TRIM(ct.numeroCuenta) LIKE '305-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '306' OR TRIM(ct.numeroCuenta) LIKE '306-%' " +
+            "          OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) = '301' OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '301-%' " +
+            "          OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) = '302' OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '302-%' " +
+            "          OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) = '303' OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '303-%' " +
+            "          OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) = '304' OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '304-%' " +
+            "          OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) = '305' OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '305-%' " +
+            "          OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) = '306' OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '306-%' " +
 
             "      ) " +
-            "    GROUP BY ct.id, TRIM(ct.numeroCuenta), ct.descripcionCuenta " +
+            "    GROUP BY ct.id, TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)), ct.descripcionCuenta " +
             "), " +
 
             "movimientos_calc AS ( " +
@@ -797,7 +797,7 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
                 "        ON ph.id = pl.polizaHeaderId " +
                 "       AND ph.fecha >= ? " +
                 "       AND ph.fecha < ? " +
-                "       AND ph.creadoPor = ? " +
+                "       AND ph.creadoPor = ? AND COALESCE(ph.estatus, 'V') <> 'C' " +
                 "    LEFT JOIN rn_gc_db_test.rn_gc_tipo_poliza tp " +
                 "        ON tp.id = ph.tipoPolizaId " +
                 "    WHERE ct.creadoPor = ? " +
@@ -917,7 +917,7 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
                 row.setNumeroPoliza(r[4] == null ? "" : r[4].toString());
             }
 
-            row.setNumeroCuenta(numeroCuenta);
+            row.setNumeroCuenta(numeroCuenta.replaceFirst("^0+(?=\\d)", ""));
             row.setDescripcionCuenta(r[6] == null ? "" : r[6].toString());
             row.setCargo(toBigDecimal(r[7]));
             row.setAbono(toBigDecimal(r[8]));
@@ -960,7 +960,7 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
                 "cuentas AS ( " +
                 "    SELECT " +
                 "        ct.id, " +
-                "        TRIM(ct.numeroCuenta) AS numeroCuenta, " +
+                "        TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) AS numeroCuenta, " +
                 "        ct.descripcionCuenta " +
                 "    FROM rn_gc_db_test.rn_gc_catalogo_cuentas_tbl ct " +
                 "    WHERE ct.creadoPor = ? " +
@@ -971,7 +971,7 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
                 "              ON phx.id = plx.polizaHeaderId " +
                 "          WHERE plx.catalogoCuentasId = ct.id " +
                 "            AND phx.fecha < ? " +
-                "            AND phx.creadoPor = ? " +
+                "            AND phx.creadoPor = ? AND COALESCE(phx.estatus, 'V') <> 'C' " +
                 "            AND plx.creadoPor = ? " +
                 "      ) " +
                 "), " +
@@ -984,8 +984,8 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
                 "              OR c.numeroCuenta LIKE '5%' " +
                 "              OR c.numeroCuenta LIKE '6%' " +
                 "              OR c.numeroCuenta LIKE '7%' " +
-                "            THEN COALESCE(SUM(COALESCE(pl.cargo, 0) - COALESCE(pl.abono, 0)), 0) " +
-                "            ELSE COALESCE(SUM(COALESCE(pl.abono, 0) - COALESCE(pl.cargo, 0)), 0) " +
+                "            THEN COALESCE(SUM(CASE WHEN ph.id IS NOT NULL THEN COALESCE(pl.cargo, 0) - COALESCE(pl.abono, 0) ELSE 0 END), 0) " +
+                "            ELSE COALESCE(SUM(CASE WHEN ph.id IS NOT NULL THEN COALESCE(pl.abono, 0) - COALESCE(pl.cargo, 0) ELSE 0 END), 0) " +
                 "        END AS saldoInicial " +
                 "    FROM cuentas c " +
                 "    LEFT JOIN rn_gc_db_test.rn_gc_poliza_lineas_tbl pl " +
@@ -993,7 +993,7 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
                 "    LEFT JOIN rn_gc_db_test.rn_gc_poliza_header_tbl ph " +
                 "        ON ph.id = pl.polizaHeaderId " +
                 "       AND ph.fecha < ? " +
-                "       AND ph.creadoPor = ? " +
+                "       AND ph.creadoPor = ? AND COALESCE(ph.estatus, 'V') <> 'C' " +
                 "    WHERE pl.creadoPor = ? " +
                 "       OR pl.creadoPor IS NULL " +
                 "    GROUP BY c.id, c.numeroCuenta " +
@@ -1012,7 +1012,7 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
                 "        ON ph.id = pl.polizaHeaderId " +
                 "    WHERE ph.fecha >= ? " +
                 "      AND ph.fecha < ? " +
-                "      AND ph.creadoPor = ? " +
+                "      AND ph.creadoPor = ? AND COALESCE(ph.estatus, 'V') <> 'C' " +
                 "      AND pl.creadoPor = ? " +
                 "    GROUP BY c.id, MONTH(ph.fecha) " +
                 ") " +
@@ -1174,7 +1174,7 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
                 "    COALESCE(tp.descripcion, '') AS tipoPoliza, " +
                 "    'Matriz' AS sucursal, " +
                 "    pl.id AS lineaId, " +
-                "    TRIM(ct.numeroCuenta) AS numeroCuenta, " +
+                "    TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) AS numeroCuenta, " +
                 "    ct.descripcionCuenta, " +
                 "    COALESCE(pl.cargo, 0) AS cargo, " +
                 "    COALESCE(pl.abono, 0) AS abono " +
@@ -1187,7 +1187,7 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
                 "    ON tp.id = ph.tipoPolizaId " +
                 "WHERE ph.fecha >= ? " +
                 "  AND ph.fecha < ? " +
-                "  AND ph.creadoPor = ? " +
+                "  AND ph.creadoPor = ? AND COALESCE(ph.estatus, 'V') <> 'C' " +
                 "  AND pl.creadoPor = ? " +
                 "  AND ct.creadoPor = ? " +
                 "ORDER BY ph.fecha, ph.id, pl.id";
