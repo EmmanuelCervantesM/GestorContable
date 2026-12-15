@@ -51,7 +51,7 @@
                     <p:commandButton value="Enviar correo de verificación" action="#{registroPublicoController.enviarCodigoVerificacion()}" update="growl @form" style="width:100%;"/>
                     <br/><br/>
                     <p:outputLabel value="Código de verificación:" />
-                    <p:inputText value="#{registroPublicoController.codigoIngresado}" maxlength="6" placeholder="6 dígitos" autocomplate="off" style="width:100%;" />
+                    <p:inputText value="#{registroPublicoController.codigoIngresado}" maxlength="6" placeholder="6 dígitos" autocomplete="off" style="width:100%;" />
                     <small style="color:#666">Ingresa el código de verificación que recibiste en tu correo electrónico o en SPAM </small>
                     <br/><br/>
 
@@ -103,7 +103,7 @@
                     <p:fileUpload mode="simple" skinSimple="true" value="#{registroPublicoController.certificadoCsdKey}" label="Elegir .key" accept=".key"/>
                     <br/><br/> 
                     <p:outputLabel value="Contraseña de la llave privada del CSD:" />
-                    <p:password id="certificadoCsdPassword" value="#{registroPublicoController.certificadoCsdPassword}" autocomplate="new-password" style="width:100%;" />
+                    <p:password id="certificadoCsdPassword" value="#{registroPublicoController.certificadoCsdPassword}" autocomplete="new-password" style="width:100%;" />
                     <h:selectBooleanCheckbox id="verCertificadoCsdPassword" onchange="togglePassword('certificadoCsdPassword')" />
                     <p:outputLabel for="verCertificadoCsdPassword" value=" Mostrar contraseña" /> 
                     <br/><br/>
