@@ -8,11 +8,14 @@
 
     <h:head>
         <title><ui:insert name="title">Default Title</ui:insert></title>
+        <link rel="icon" type="image/png" href="#{resource['images:icono.png']}" />
+        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/>
         <h:outputStylesheet library="css" name="jsfcrudRN.css"/>
         <h:outputScript library="js" name="jsfcrud.js"/>
     </h:head>
 
     <h:body>
+        <f:event type="preRenderView" listener="#{rnGcPeriodoContableTblController.revisarCambioDeMes}" />
 
         <p:growl id="growl" life="10000" showDetail="true"/>
 

@@ -32,6 +32,10 @@ import mx.com.rocketnegocios.web.util.JsfUtil.PersistAction;
 import org.primefaces.PrimeFaces;
 import org.primefaces.event.SelectEvent;
 
+// Cambiar de mes automaticamente 
+import java.time.LocalDate;
+import java.time.ZoneId;
+
 /**
  *
  * @author Aaron A Morales Hdez
@@ -210,6 +214,14 @@ public class RnGcPeriodoContableTblController implements Serializable {
             return;
         }
         if (!validarPropietario(selected)) return;
+
+        if (!"A".equals(selected.getEstatus())){
+            boolean hayOtroAbierto = getItems().stream().anyMatch(p -> "A".equalsIgnoreCase(p.getEstatus()) && !p.getId().equals(selected.getId()));
+            if (hayOtroAbierto){
+                FacesContext.getCurrentInstance().addMessage(null, new FacesMessage(FacesMessage.SEVERITY_WARN, "No permitido","Ya existe un perido abierto. Ciérralo antes de reabrir otro. "));
+                return;
+            }
+        }
 
         // alterna A <-> C
         String nuevo = "A".equals(selected.getEstatus()) ? "C" : "A";
@@ -440,6 +452,30 @@ private boolean esAbierto(RnGcPeriodosTbl p) {
 
     public void recargarItems() {
         items = cargarItemsUsuario();
+    }
+    private LocalDate ultimaRevisionMes; 
+    //La llama a templateRN.xhtml en cada página; solo consulta la base una vez al día por sesion :) 
+    public void revisarCambioDeMes(){
+        LocalDate hoy = LocalDate.now(ZoneId.of("America/Mexico_City"));
+        if(hoy.equals(ultimaRevisionMes)){
+            return;
+        }
+        try{
+            Integer uid = usuarioFirmado.obtenerIdUsuario();
+            RnGcUsuariosTbl user = (uid == null) ? null : usuarioFacade.obtenerUsuarioPorId(uid);
+            if (user == null){
+                return; 
+            }
+            RnGcPeriodosTbl nuevo = ejbFacade.avanzarAlMesActual (user, hoy);
+            ultimaRevisionMes = hoy; 
+            if (nuevo != null){
+                items = null; 
+                facturarController.notificarCambio();
+                FacesContext.getCurrentInstance().addMessage(null, new FacesMessage(FacesMessage.SEVERITY_INFO, "Cambio de mes", "Se cerró el periodo anterior y se abrió" + descripcion(nuevo) + ".Puedes cambiarlo en Periodo Abierto."));
+            }
+        } catch (Exception e){
+            sop("ERROR en el cambio de mes:" + rootCause(e));// no debe impedir que cargue la pagina 
+        }
     }
 
     // Solo los periodos del usuario de la sesion

@@ -16,6 +16,14 @@ import javax.persistence.PersistenceContext;
 import mx.com.rocketnegocios.entities.RnGcPeriodosTbl;
 import mx.com.rocketnegocios.entities.RnGcUsuariosTbl;
 
+// cambios de mes automaticos
+import java.time.LocalDate;
+import javax.persistence.LockModeType;
+import javax.persistence.TemporalType;
+
+
+
+
 /**
  *
  * @author Developer1
@@ -166,6 +174,79 @@ public RnGcPeriodosTbl buscarUltimoPeriodoPorUsuario(RnGcUsuariosTbl usuario){
             .getResultList();
         return l.isEmpty() ? null : l.get(0);
     }
-
-
+    /**
+    * Cambio de mes automatico (CTR17). si el periodo abierto ya temrino, lo cierra ya bre el del mes actual 
+    * creandolo si no existe se hace una sola vez por mes, si despues el usuario reabre un mes anterior, se repseta y
+    * devuelve el periodo que se abrio o null si no había nada que cambiar 
+    */
+   public RnGcPeriodosTbl avanzarAlMesActual(RnGcUsuariosTbl usuario, LocalDate hoy){
+    List<RnGcPeriodosTbl> abiertos = em.createQuery("SELECTED p FROM RnGcPeriodosTbl p WHERE p.usuariosId = :usuario AND p.estatus = 'A'" + "ORDER BY p.fechaInicioPeriodo DESC", RnGcPeriodosTbl.class)
+        .setParameter("usuario", usuario)
+        .setLockMode(LockModeType.PESSIMISTIC_WRITE).setHint("javax.persistence.cache.storeMode", "REFRESH").getResultList();
+        if (abiertos.isEmpty()){
+            return null; // el usario cerro todo no se abre nada por el 
+        }
+   LocalDate mesActual = hoy.withDayOfMonth(1);
+   LocalDate mesAbierto = aFecha(abiertos.get(0).getFechaInicioPeriodo()).withDatOfMonth(1);
+   if (!mesAbierto.isBefore(mesActual)){
+        return null;
+   }
+   RnGcPeriodosTbl actual = buscarPorMes(usuario,mesActual);
+   if (actual != null && !aFecha(actual.getUltimaFechaActualizacion()).isBefore(mesActual)){
+    return null; 
+   }
+   Date ahora = new Date();
+   for (RnGcPeriodosTbl p : abiertos){
+        p.setEstatus("C");
+        p.setUltimaActualizacionPor(usuario.getId());
+        p.setUltimaFechaActualizacion(ahora);
+   }
+   // meses intemredios que falten: se crean cerrados para no dejar huecos 
+   int consecutivo = siguienteConsecutivoPeriodo(usuario); 
+   for (LocalDate mes = mesAbierto.plusMonths(1); mes.isBefore(mesActual); mes = mes.plusMonths(1)){
+    if (buscarPorMes(usuario, mes) == null){
+        em.persist(nuevoPeriodo(usuario, mes, "C", consecutivo++, ahora));
+    }
+   }
+   if (actual == null){
+        actual = nuevoPeriodo (usuario, mesActual, "A", consecutivo, ahora);
+        em.persist(actual);
+   } else {
+        actual.setEstatus("A"); 
+        actual.setUltimaActualizacionPor(usuario.getId());
+        actual.setUltimaFechaActualizacion(ahora); 
+   }
+    em.flush();
+    return actual; 
+   }
+   private RnGcPeriodosTbl buscarPorMes(RnGcUsuariosTbl usuario, LocalDate mes){
+        List<RnGcPeriodosTbl> l = em.createQuery("SELECT p FROM RnGcPeriodosTbl p WHERE p.usuariosId = :usuario" + "AND p.fechaInicioPeriodo BETWEEN : ini AND :fin ORDER BY p.id",
+            RnGcPeriodosTbl.class)
+            .setParameter("usuario", usuario)
+            .setParameter("ini", java.sql.Date.valueOf(mes), TemporalType.DATE)
+            .setParameter("fin", java.sql.Date.valueOf(mes.withDayOfMonth(mes.lengthOfMonth())),TemporalType.DATE)
+            .setHint("javax.persistence.cache.storeMode", "REFRESH")
+            .setMaxResults(1)
+            .getResultList();
+            return l.isEmpty() ? null : l.get(0);
+   }
+   private RnGcPeriodosTbl nuevoPeriodo(RnGcUsuariosTbl usuario,LocalDate mes, String estatus, int consecutivo, Date ahora){
+        RnGcPeriodosTbl p= new RnGcPeriodosTbl();
+        p.setUsuariosId(usuario);
+        p.setPeriodoId(consecutivo);
+        p.setAnio(mes.getYear());
+        p.setMes(String.valueOf(mes.getMonthValue()));
+        p.setFechaInicioPeriodo(java.sql.Date.valueOf(mes));
+        p.setFechaFinPeriodo(java.sql.Date.valueOf(mes.withDayOfMonth(mes.lengthOfMonth())));
+        p.setTipoPeriodo("MENSUAL");
+        p.setEstatus(estatus);
+        p.setCreadoPor(usuario.getId());
+        p.setFechaCreacion(ahora);
+        p.setUltimaActualizacionPor(usuario.getId());
+        p.setUltimaFechaActualizacion(ahora);
+        return p;
+   }
+   private static LocalDate aFecha(Date fecha){
+        return new java.sql.Date(fecha.getTime()).toLocalDate();
+   }
 }
