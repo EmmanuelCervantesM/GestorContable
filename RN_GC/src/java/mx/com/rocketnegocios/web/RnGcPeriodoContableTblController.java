@@ -218,7 +218,7 @@ public class RnGcPeriodoContableTblController implements Serializable {
         if (!"A".equals(selected.getEstatus())){
             boolean hayOtroAbierto = getItems().stream().anyMatch(p -> "A".equalsIgnoreCase(p.getEstatus()) && !p.getId().equals(selected.getId()));
             if (hayOtroAbierto){
-                FacesContext.getCurrentInstance().addMessage(null, new FacesMessage(FacesMessage.SEVERITY_WARN, "No permitido","Ya existe un perido abierto. Ciérralo antes de reabrir otro. "));
+                FacesContext.getCurrentInstance().addMessage(null, new FacesMessage(FacesMessage.SEVERITY_WARN, "No permitido","Ya existe un periodo abierto. Ciérralo antes de reabrir otro. "));
                 return;
             }
         }
@@ -471,7 +471,7 @@ private boolean esAbierto(RnGcPeriodosTbl p) {
             if (nuevo != null){
                 items = null; 
                 facturarController.notificarCambio();
-                FacesContext.getCurrentInstance().addMessage(null, new FacesMessage(FacesMessage.SEVERITY_INFO, "Cambio de mes", "Se cerró el periodo anterior y se abrió" + descripcion(nuevo) + ".Puedes cambiarlo en Periodo Abierto."));
+                FacesContext.getCurrentInstance().addMessage(null, new FacesMessage(FacesMessage.SEVERITY_INFO, "Cambio de mes", "Se cerró el periodo anterior y se abrió " + descripcion(nuevo) + ".Puedes cambiarlo en Periodo Abierto."));
             }
         } catch (Exception e){
             sop("ERROR en el cambio de mes:" + rootCause(e));// no debe impedir que cargue la pagina 
