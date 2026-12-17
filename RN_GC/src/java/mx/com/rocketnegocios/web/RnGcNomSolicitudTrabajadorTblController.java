@@ -341,15 +341,6 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
     }
 
     public List<RnGcNomSolicitudesLineasTbl> getListaIncapacidad() {
-        if (listaIncapacidad == null) {
-            System.out.println("listaIncapacidad está vacía (null)");
-        } else {
-            System.out.println("Lista incapacidad contiene " + listaIncapacidad.size() + " elementos:");
-            for (RnGcNomSolicitudesLineasTbl item : listaIncapacidad) {
-                System.out.println(" - Id: " + item.getId() + ", TipoConcepto: " + item.getTipoConcepto() + ", TotalGravado: " + item.getTotalGravado());
-                // agrega aquí más campos que quieras ver
-            }
-        }
         return listaIncapacidad;
     }
 
@@ -358,19 +349,10 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
     }
 
     public List<RnGcNomSolicitudesLineasTbl> getListaOtrosPagos() {
-        if (listaOtrosPagos == null) {
-            System.out.println("listaOtrosPagos está vacía (null)");
-        } else {
-            System.out.println("Lista otros pagos contiene " + listaOtrosPagos.size() + " elementos:");
-            for (RnGcNomSolicitudesLineasTbl item : listaOtrosPagos) {
-                System.out.println(" - Id: " + item.getId() + ", TipoConcepto: " + item.getTipoConcepto() + ", TotalGravado: " + item.getTotalGravado());
-                // agrega aquí más campos que quieras ver
-            }
-        }
-        return listaIncapacidad;
+        return listaOtrosPagos;
     }
 
-    public void setOtrosPagos(List<RnGcNomSolicitudesLineasTbl> listaOtrosPagos) {
+    public void setListaOtrosPagos(List<RnGcNomSolicitudesLineasTbl> listaOtrosPagos) {
         this.listaOtrosPagos = listaOtrosPagos;
     }
 
