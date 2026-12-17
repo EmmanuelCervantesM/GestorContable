@@ -6,6 +6,7 @@ import java.io.FileInputStream;
 import java.io.InputStream;
 import mx.com.rocketnegocios.util.ReglasNomina;
 import mx.com.rocketnegocios.util.CargaPlantillaNomina;
+import mx.com.rocketnegocios.util.ConsultasCarga;
 import java.io.IOException;
 import org.primefaces.PrimeFaces;
 import mx.com.rocketnegocios.entities.RnGcNomNominasTbl;
@@ -43,6 +44,7 @@ import mx.com.rocketnegocios.beans.RnGcNomSolicitudTrabajadorTblFacade;
 import mx.com.rocketnegocios.beans.RnGcNomSolicitudesLineasTblFacade;
 import mx.com.rocketnegocios.beans.RnGcNomSolicitudesTblFacade;
 import mx.com.rocketnegocios.beans.RnGcNomTipoincapacidadTblFacade;
+import mx.com.rocketnegocios.beans.RnGcNomTipocontratoTblFacade;
 import mx.com.rocketnegocios.beans.RnGcNomTiponominaTblFacade;
 import mx.com.rocketnegocios.beans.RnGcNomTipootropagoTblFacade;
 import mx.com.rocketnegocios.beans.RnGcTrabajadoresTblFacade;
@@ -55,6 +57,7 @@ import mx.com.rocketnegocios.entities.RnGcNomPeriodonominaTbl;
 import mx.com.rocketnegocios.entities.RnGcNomSolicitudTrabajadorTbl;
 import mx.com.rocketnegocios.entities.RnGcNomSolicitudesLineasTbl;
 import mx.com.rocketnegocios.entities.RnGcNomSolicitudesTbl;
+import mx.com.rocketnegocios.entities.RnGcNomTipocontratoTbl;
 import mx.com.rocketnegocios.entities.RnGcNomTiponominaTbl;
 import mx.com.rocketnegocios.entities.RnGcTrabajadoresTbl;
 import mx.com.rocketnegocios.entities.RnGcUsuariosTbl;
@@ -126,6 +129,9 @@ public class RnGcNomNominasTblController implements Serializable {
 
     @EJB
     private RnGcNomOrigenrecursoTblFacade origenRecursoFacade;
+    /** Tipo de contrato del trabajador: decide si la plantilla necesita D2 (registro patronal). */
+    @EJB
+    private RnGcNomTipocontratoTblFacade tipoContratoFacade;
 
     @EJB
     private RnGcUsuariosTblFacade usuarioFacade;
@@ -733,6 +739,38 @@ public class RnGcNomNominasTblController implements Serializable {
         }
     }
 
+    /**
+     * Consultas de una carga de plantilla: cada catálogo una vez por clave y los trabajadores de la cuenta
+     * una vez. Viven en la petición (atributos de FacesContext), así que una carga nueva, o la que sigue a
+     * dar de alta trabajadores, vuelve a consultar.
+     */
+    private final class ConsultasPlantilla {
+
+        final ConsultasCarga.Memo<String, RnGcNomPercepcionesTbl> percepciones = new ConsultasCarga.Memo<>(percepcionFacade::obtenerXClave);
+        final ConsultasCarga.Memo<String, RnGcNomDeduccionesTbl> deducciones = new ConsultasCarga.Memo<>(deduccionFacade::obtenerXClave);
+        final ConsultasCarga.Memo<String, RnGcNomTipootropagoTbl> otrosPagos = new ConsultasCarga.Memo<>(otroPagoFacade::obtenerXClave);
+        final ConsultasCarga.Memo<String, RnGcNomTipoincapacidadTbl> incapacidades = new ConsultasCarga.Memo<>(incapacidadFacade::obtenerXClave);
+        final ConsultasCarga.Memo<Integer, RnGcNomTipocontratoTbl> contratos = new ConsultasCarga.Memo<>(tipoContratoFacade::obtenerXId);
+        private java.util.Map<String, RnGcTrabajadoresTbl> trabajadores;
+
+        RnGcTrabajadoresTbl trabajador(String numero) {
+            if (trabajadores == null) {
+                trabajadores = ConsultasCarga.porNumero(trabajadorFacade.trabajadoresCreadoPor(usuarioFirmado.obtenerIdUsuario()));
+            }
+            return ConsultasCarga.trabajador(trabajadores, numero);
+        }
+    }
+
+    private ConsultasPlantilla consultasCarga() {
+        java.util.Map<Object, Object> peticion = FacesContext.getCurrentInstance().getAttributes();
+        ConsultasPlantilla c = (ConsultasPlantilla) peticion.get(ConsultasPlantilla.class);
+        if (c == null) {
+            c = new ConsultasPlantilla();
+            peticion.put(ConsultasPlantilla.class, c);
+        }
+        return c;
+    }
+
     /** Trabajadores que vienen en más de una fila de la plantilla (desde la fila 17, columna A). */
     private List<CargaPlantillaNomina.Repetido> repetidosDe(byte[] archivo) throws IOException {
         List<CargaPlantillaNomina.FilaTrabajador> filas = new ArrayList<>();
@@ -804,7 +842,7 @@ public class RnGcNomNominasTblController implements Serializable {
                 System.out.println("✅ Percepción clave : " + clavePercepcion);
                 if (!clavePercepcion.isEmpty()) {
                     try {
-                        RnGcNomPercepcionesTbl percepcionAux = percepcionFacade.obtenerXClave(clavePercepcion);
+                        RnGcNomPercepcionesTbl percepcionAux = consultasCarga().percepciones.get(clavePercepcion);
 
                         if (percepcionAux != null) {
                             System.out.println("✅ Percepción encontrada: " + percepcionAux);
@@ -886,7 +924,7 @@ public class RnGcNomNominasTblController implements Serializable {
                 System.out.println("✅ Deducción clave : " + claveDeduccion);
                 if (!claveDeduccion.isEmpty()) {
                     try {
-                        RnGcNomDeduccionesTbl deduccionAux = deduccionFacade.obtenerXClave(claveDeduccion);
+                        RnGcNomDeduccionesTbl deduccionAux = consultasCarga().deducciones.get(claveDeduccion);
                         RnGcNomSolicitudesLineasTbl deduccionLinea = new RnGcNomSolicitudesLineasTbl();
 
                         deduccionLinea.setSolicitudTrabajadorId(trabajadorSol.getId());
@@ -948,7 +986,7 @@ public class RnGcNomNominasTblController implements Serializable {
                         System.out.println("✅ Otros Pagos clave : " + claveOtroPago);
                         if (!claveOtroPago.isEmpty()) {
                             //RnGcNomDeduccionesTbl otrosPagos = deduccionFacade.obtenerXClave(claveDeduccionAdicional);
-                            RnGcNomTipootropagoTbl otrosPagos = otroPagoFacade.obtenerXClave(claveOtroPago);
+                            RnGcNomTipootropagoTbl otrosPagos = consultasCarga().otrosPagos.get(claveOtroPago);
                             RnGcNomSolicitudesLineasTbl deduccionLineaExtra = new RnGcNomSolicitudesLineasTbl();
 
                             deduccionLineaExtra.setSolicitudTrabajadorId(trabajadorSol.getId());
@@ -1009,7 +1047,7 @@ public class RnGcNomNominasTblController implements Serializable {
 
                         System.out.println("✅ Incapacidad clave : " + claveTipoIncapacidad);
                         if (!claveTipoIncapacidad.isEmpty()) {
-                            RnGcNomTipoincapacidadTbl tipoIncapacidad = incapacidadFacade.obtenerXClave(claveTipoIncapacidad);
+                            RnGcNomTipoincapacidadTbl tipoIncapacidad = consultasCarga().incapacidades.get(claveTipoIncapacidad);
                             RnGcNomSolicitudesLineasTbl tipoIncapacidadExtra = new RnGcNomSolicitudesLineasTbl();
 
                             tipoIncapacidadExtra.setSolicitudTrabajadorId(trabajadorSol.getId());
@@ -1197,7 +1235,7 @@ public class RnGcNomNominasTblController implements Serializable {
                 try {
                     if (conRecibo.add(noTrabajador)) {
                         inicializarSolTrabajador();
-                        trabajador = trabajadorFacade.obtenerPorNoTrabajador(noTrabajador, usuarioFirmado.obtenerIdUsuario());
+                        trabajador = consultasCarga().trabajador(noTrabajador);
                         if (trabajador == null) {
                             avisosCarga.add("Fila " + (filaActual + 1) + ": el No. empleado " + noTrabajador + " no existe; no se le hizo recibo.");
                         } else {
@@ -1380,7 +1418,7 @@ public class RnGcNomNominasTblController implements Serializable {
                             }
                         }
 
-                        if (percepcionFacade.obtenerXClave(clave) == null) {
+                        if (consultasCarga().percepciones.get(clave) == null) {
                             errores.add("Fila " + (filaActual + 1) + ": La clave de percepción '" + clave + "' no existe en el catálogo.");
                             return errores;
                         }
@@ -1439,7 +1477,7 @@ public class RnGcNomNominasTblController implements Serializable {
                             }
                         }
 
-                        if (deduccionFacade.obtenerXClave(clave) == null) {
+                        if (consultasCarga().deducciones.get(clave) == null) {
                             errores.add("Fila " + (filaActual + 1) + ": La clave de la deducción '" + clave + "' no existe en el catálogo.");
                             return errores;
                         }
@@ -1498,7 +1536,7 @@ public class RnGcNomNominasTblController implements Serializable {
                             }
                         }
 
-                        if (otroPagoFacade.obtenerXClave(clave) == null) {
+                        if (consultasCarga().otrosPagos.get(clave) == null) {
                             errores.add("Fila " + (filaActual + 1) + ": La clave de otro pago '" + clave + "' no existe en el catálogo.");
                             return errores;
                         }
@@ -1558,7 +1596,7 @@ public class RnGcNomNominasTblController implements Serializable {
                             }
                         }
 
-                        if (incapacidadFacade.obtenerXClave(clave) == null) {
+                        if (consultasCarga().incapacidades.get(clave) == null) {
                             errores.add("Fila " + (filaActual + 1) + ": La clave de incapacidad '" + clave + "' no existe en el catálogo.");
                             return errores;
                         }
@@ -1595,7 +1633,7 @@ public class RnGcNomNominasTblController implements Serializable {
                 System.out.println("Fila " + (filaActual + 1) + ": No. Empleado leído = " + noEmpleadoString);
                 System.out.println("Consultando en catálogo: número de empleado = " + noEmpleadoString);
 
-                if (trabajadorFacade.obtenerPorNoTrabajador(noEmpleadoString, usuarioId) == null) {
+                if (consultasCarga().trabajador(noEmpleadoString) == null) {
                     errores.add("Fila " + (filaActual + 1) + ": El número de empleado '" + noEmpleadoString + "' no existe en el catálogo.");
                     return false;
                 }
