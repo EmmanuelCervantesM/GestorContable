@@ -185,6 +185,9 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
     private RnGcNomEstadosTblFacade estadoFacade;
 
     @EJB
+    private mx.com.rocketnegocios.beans.RnGcNomTipootropagoTblFacade tipoOtroPagoFacade;
+
+    @EJB
     private RnGcArchivosTblFacade archivoFacade;
 
     @EJB
@@ -1867,7 +1870,8 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
     public String totalOtraDeduccion(List<RnGcNomSolicitudesLineasTbl> Deducciones) {
         BigDecimal totalOtraDeduccion = BigDecimal.ZERO;
         for (RnGcNomSolicitudesLineasTbl deduccion : Deducciones) {
-            if (deduccion.getDeduccionId().getId() != 26) {
+            // NOM91: el ISR es la clave 002 del catálogo, no un id de la base (en prueba es el 26).
+            if (!SubsidioEmpleoNomina.DEDUCCION_ISR.equals(deduccion.getDeduccionId().getCveTipoDeduccion())) {
                 totalOtraDeduccion = totalOtraDeduccion.add(deduccion.getTotalGravado());
             }
         }
@@ -1877,7 +1881,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
     public String totalRetenido(List<RnGcNomSolicitudesLineasTbl> Deducciones) {
         BigDecimal totalRetenido = BigDecimal.ZERO;
         for (RnGcNomSolicitudesLineasTbl deduccion : Deducciones) {
-            if (deduccion.getDeduccionId().getId() == 26) {
+            if (SubsidioEmpleoNomina.DEDUCCION_ISR.equals(deduccion.getDeduccionId().getCveTipoDeduccion())) {
                 totalRetenido = totalRetenido.add(deduccion.getTotalGravado());
             }
         }
@@ -1920,7 +1924,12 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             BigDecimal totalSumDeducciones = SubsidioEmpleoNomina.totalDeducciones(deduccionesXml);
             System.out.println("Total deducciones: " + totalSumDeducciones);  // Ej: 1234.50
 
-            BigDecimal totalSumOtrosPagos = SubsidioEmpleoNomina.totalOtrosPagos(listaOtrosPagos);
+            // NOM105: el recibo de sueldos (régimen 02) lleva el 002 aunque la plantilla no traiga subsidio.
+            // Copia solo para el XML: la línea en cero no se guarda.
+            String tipoRegimenXml = solicitudTrabajador.getTrabajadorId().getTipoPersona();
+            List<RnGcNomSolicitudesLineasTbl> otrosPagosXml = SubsidioEmpleoNomina.conSubsidioObligatorio(listaOtrosPagos,
+                    tipoRegimenXml, "02".equals(tipoRegimenXml) ? tipoOtroPagoFacade.obtenerXClave(SubsidioEmpleoNomina.OTRO_PAGO_SUBSIDIO) : null);
+            BigDecimal totalSumOtrosPagos = SubsidioEmpleoNomina.totalOtrosPagos(otrosPagosXml);
             System.out.println("Total otros pagos: " + totalSumOtrosPagos);  // Ej: 1234.50
 
             BigDecimal totalSumIncapacida = solicitudLineasFacade.obtenerTotalIncapacidad(solicitudTrabajador.getId());
@@ -2207,7 +2216,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             }
 
             // NOM40: con nodo OtrosPagos va TotalOtrosPagos, aunque sea 0.00 (solo el subsidio).
-            if (!listaOtrosPagos.isEmpty()) {
+            if (!otrosPagosXml.isEmpty()) {
                 Attr totalOtrosPagos = doc.createAttribute("TotalOtrosPagos");
                 totalOtrosPagos.setValue(totalSumOtrosPagos.toPlainString());
                 pagos.setAttributeNode(totalOtrosPagos);
@@ -2230,9 +2239,14 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                 cfdisId.setRespuestaTimbrado(errorSncf.length() > 250 ? errorSncf.substring(0, 250) : errorSncf);
                 return false;
             }
-            if (conRegistroPatronal || nominaGobierno) {
+            // NOM5 y NOM6: con emisor persona física (RFC de 13) va la CURP de la cuenta; con persona moral, no.
+            boolean conCurpEmisor = ReglasNomina.llevaCurpEmisor(cfdisId.getRfcEmisor());
+            if (conRegistroPatronal || nominaGobierno || conCurpEmisor) {
                 Element emisorNom = doc.createElement("nomina12:Emisor");
                 pagos.appendChild(emisorNom);
+                if (conCurpEmisor && usuario != null && usuario.getCurp() != null && !usuario.getCurp().trim().isEmpty()) {
+                    emisorNom.setAttribute("Curp", usuario.getCurp().trim().toUpperCase());
+                }
                 mx.com.rocketnegocios.util.EntidadSncfNomina.escribir(doc, emisorNom, nominaGobierno, claveOrigen,
                         solicitudTrabajador.getMontoRecursoPropio());
                 //Attr rfcPatron = doc.createAttribute("RfcPatronOrigen");
@@ -2464,11 +2478,11 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             }
 
             System.out.println("Datos de otros pagos");
-            if (!listaOtrosPagos.isEmpty()) {
+            if (!otrosPagosXml.isEmpty()) {
                 Element otrosPagos = doc.createElement("nomina12:OtrosPagos");
                 pagos.appendChild(otrosPagos);
                 System.out.print("Paso a otros pagos");
-                for (RnGcNomSolicitudesLineasTbl otroPagos : listaOtrosPagos) {
+                for (RnGcNomSolicitudesLineasTbl otroPagos : otrosPagosXml) {
                     System.out.print("Paso a otros pago 11");
                     Element otroPago = doc.createElement("nomina12:OtroPago");
                     otrosPagos.appendChild(otroPago);

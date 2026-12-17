@@ -65,6 +65,33 @@ public final class SubsidioEmpleoNomina {
         return esSubsidio(otroPago) ? dos(BigDecimal.ZERO) : dos(importe(otroPago));
     }
 
+    /**
+     * NOM105: con TipoRegimen 02 el recibo debe llevar el OtroPago 002, salvo que traiga un 007 o un 008. Si
+     * la plantilla no lo trae, regresa una copia de la lista con un 002 en cero al final (Importe 0 y
+     * SubsidioCausado 0), como los recibos reales de sueldos del cliente. La línea agregada no se guarda.
+     * Con otro régimen, o sin el catálogo del 002, regresa la lista tal cual (NOM106 la revisa aparte).
+     */
+    public static List<RnGcNomSolicitudesLineasTbl> conSubsidioObligatorio(List<RnGcNomSolicitudesLineasTbl> otrosPagos,
+            String tipoRegimen, mx.com.rocketnegocios.entities.RnGcNomTipootropagoTbl tipo002) {
+        List<RnGcNomSolicitudesLineasTbl> lista = otrosPagos == null ? new ArrayList<RnGcNomSolicitudesLineasTbl>() : otrosPagos;
+        if (!"02".equals(tipoRegimen) || tipo002 == null) {
+            return lista;
+        }
+        for (RnGcNomSolicitudesLineasTbl o : lista) {
+            String clave = o.getTipoOtroPagoId() == null ? null : o.getTipoOtroPagoId().getCveTipoOtroPago();
+            if (OTRO_PAGO_SUBSIDIO.equals(clave) || "007".equals(clave) || "008".equals(clave)) {
+                return lista;
+            }
+        }
+        RnGcNomSolicitudesLineasTbl subsidio = new RnGcNomSolicitudesLineasTbl();
+        subsidio.setTipoOtroPagoId(tipo002);
+        subsidio.setTotalGravado(dos(BigDecimal.ZERO));
+        subsidio.setTotalExento(dos(BigDecimal.ZERO));
+        List<RnGcNomSolicitudesLineasTbl> resultado = new ArrayList<>(lista);
+        resultado.add(subsidio);
+        return resultado;
+    }
+
     /** TotalOtrosPagos (NOM40): la suma de los Importe que van en el XML. */
     public static BigDecimal totalOtrosPagos(List<RnGcNomSolicitudesLineasTbl> otrosPagos) {
         BigDecimal total = BigDecimal.ZERO;
