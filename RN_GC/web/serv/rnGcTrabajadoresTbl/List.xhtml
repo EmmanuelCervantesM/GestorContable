@@ -89,11 +89,11 @@
                                 <f:convertNumber type="currency" currencySymbol="$" />
                             </h:outputText>
                         </p:column>
-                        <p:column filterBy="#{item.sindicalizado eq 'S' ? 'Sí' : 'No'}" filterMatchMode="contains">
+                        <p:column filterBy="#{item.sindicalizado eq 'S' ? 'Sí' : item.sindicalizado eq 'N' ? 'No' : ''}" filterMatchMode="contains">
                             <f:facet name="header">
                                 <h:outputText value="#{bundle.ListRnGcTrabajadoresTblTitle_sindicalizado}"/>
                             </f:facet>
-                            <h:outputText value="#{item.sindicalizado eq 'S' ? 'Sí' : 'No'}"/>
+                            <h:outputText value="#{item.sindicalizado eq 'S' ? 'Sí' : item.sindicalizado eq 'N' ? 'No' : ''}"/>
                         </p:column>
                         <f:facet name="footer">
                             <p:commandButton id="createButton" icon="ui-icon-plus"   value="#{bundle.Create}" actionListener="#{rnGcTrabajadoresTblController.prepareCreate}" update=":RnGcTrabajadoresTblCreateForm" oncomplete="PF('RnGcTrabajadoresTblCreateDialog').show()"/>

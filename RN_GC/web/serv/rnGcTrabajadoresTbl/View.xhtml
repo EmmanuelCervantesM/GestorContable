@@ -83,7 +83,7 @@
                         <h:outputText value="#{rnGcTrabajadoresTblController.selected.tipoJornadaTblId.cveTipoJornada} - #{rnGcTrabajadoresTblController.selected.tipoJornadaTblId.descripcion}" title="Tipo de Jornada"/>
                        
                         <h:outputText value="Sindicalizado"/>
-                        <h:outputText value="#{rnGcTrabajadoresTblController.selected.sindicalizado eq 'S' ? 'Sí' : 'No'}" title="Sindicalizado"/>
+                        <h:outputText value="#{rnGcTrabajadoresTblController.selected.sindicalizado eq 'S' ? 'Sí' : rnGcTrabajadoresTblController.selected.sindicalizado eq 'N' ? 'No' : ''}" title="Sindicalizado"/>
                         
                         
                         
