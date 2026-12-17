@@ -49,7 +49,7 @@
                         </p:selectOneMenu>
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcDireccionesUsuariosTblController.update}" value="#{bundle.Save}" update="display,:RnGcDireccionesUsuariosTblListForm:datalist,:growl" oncomplete="handleSubmit(args, 'RnGcDireccionesUsuariosTblEditDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcDireccionesUsuariosTblEditDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcDireccionesUsuariosTblEditDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

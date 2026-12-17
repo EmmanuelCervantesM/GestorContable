@@ -151,7 +151,7 @@
                         
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcTrabajadoresTblController.update}" value="#{bundle.Save}" update="display,:RnGcTrabajadoresTblListForm:datalist,:growl" oncomplete="handleSubmit(args, 'RnGcTrabajadoresTblEditDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcTrabajadoresTblEditDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcTrabajadoresTblEditDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>
