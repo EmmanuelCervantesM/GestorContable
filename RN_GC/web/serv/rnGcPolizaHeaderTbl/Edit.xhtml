@@ -51,11 +51,8 @@
                     <h:outputText value="#{rnGcPolizaHeaderTblController.selected.periodoId.mes}/#{rnGcPolizaHeaderTblController.selected.periodoId.anio}"
                                   style="font-weight:bold" />
 
-                    <p:outputLabel value="Estatus:" for="estatus" />
-                    <p:selectOneMenu id="estatus" value="#{rnGcPolizaHeaderTblController.selected.estatus}">
-                        <f:selectItem itemLabel="Vigente" itemValue="V" />
-                        <f:selectItem itemLabel="Cancelado" itemValue="C" />
-                    </p:selectOneMenu>
+                    <h:outputText value="Estatus:" />
+                    <h:outputText value="Vigente" style="font-weight:bold" />
 
                     <p:outputLabel value="Moneda:" for="moneda" />
                     <p:selectOneMenu id="moneda" value="#{rnGcPolizaHeaderTblController.selected.tipoMoneda}">

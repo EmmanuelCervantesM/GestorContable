@@ -530,14 +530,14 @@ public class RnGcPolizaHeaderTblController implements Serializable {
             return "Selecciona una póliza de la lista.";
         }
         if ("C".equals(poliza.getEstatus())) {
-            return "La póliza " + poliza.getNumeroPoliza() + " está cancelada y no se puede editar.";
+            return "La póliza " + poliza.getNumeroPoliza() + " ya está cancelada.";
         }
         if (poliza.getPeriodoId() == null) {
             // Pólizas viejas sin periodo: se les asigna el activo
             RnGcUsuariosTbl user = usuariosFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario());
             RnGcPeriodosTbl activo = (user == null) ? null : periodosFacade.findActivo(user);
             if (activo == null) {
-                return "Se debe activar un periodo para editar la póliza.";
+                return "Se debe activar un periodo para modificar la póliza.";
             }
             poliza.setPeriodoId(activo);
             return null;
@@ -545,7 +545,7 @@ public class RnGcPolizaHeaderTblController implements Serializable {
         RnGcPeriodosTbl periodo = periodosFacade.find(poliza.getPeriodoId().getId());
         if (periodo == null || !"A".equals(periodo.getEstatus())) {
             return "El periodo " + poliza.getPeriodoId().getMes() + "/" + poliza.getPeriodoId().getAnio()
-                    + " de la póliza " + poliza.getNumeroPoliza() + " está cerrado y no se puede editar.";
+                    + " de la póliza " + poliza.getNumeroPoliza() + " está cerrado. Reábrelo para modificarla.";
         }
         return null;
     }
@@ -593,6 +593,76 @@ public class RnGcPolizaHeaderTblController implements Serializable {
                     : "No se pudo guardar la póliza. No se aplicó ningún cambio.");
             FacesContext.getCurrentInstance().validationFailed();
         }
+    }
+    //cancela la poliza seleccionada en la lista solo si esta vigente y su periodo esta abierto
+        public void cancelar() {
+        try {
+            RnGcPolizaHeaderTbl actual = (selected == null || selected.getId() == null) ? null : ejbFacade.find(selected.getId());
+            String error = motivoNoEditable(actual);
+            String motivo = motivoCancelacion == null ? "" : motivoCancelacion.trim();
+            int usuario = usuarioFirmado.obtenerIdUsuario();
+            if (error == null && motivo.isEmpty()) {
+                error = "Escribe el motivo de la cancelación.";
+            }
+            if (error == null && motivo.length() > 45) {
+                error = "El motivo no puede pasar de 45 caracteres.";
+            }
+            if (error == null && !usuariosFacade.contraseniaCorrecta(usuario, contraseniaCancelacion)) {
+                error = "La contraseña no es correcta. No se canceló la póliza.";
+            }
+            if (error != null) {
+                JsfUtil.addErrorMessage(error);
+                FacesContext.getCurrentInstance().validationFailed();
+                return;
+            }
+            int numero = ejbFacade.cancelar(actual.getId(), usuario, motivo);
+            JsfUtil.addSuccessMessage("Póliza " + numero + " cancelada. Ya no suma en los reportes.");
+            obtenerpolizasPorUsuario();
+            selected = null;
+        } catch (Exception e) {
+            Logger.getLogger(getClass().getName()).log(Level.SEVERE, "Error al cancelar la póliza", e);
+            Throwable causa = e;
+            while (causa.getCause() != null && !(causa instanceof IllegalStateException)) {
+                causa = causa.getCause();
+            }
+            JsfUtil.addErrorMessage(causa instanceof IllegalStateException
+                    ? causa.getMessage()
+                    : "No se pudo cancelar la póliza.");
+            FacesContext.getCurrentInstance().validationFailed();
+        } finally {
+            contraseniaCancelacion = null;
+        }
+    }
+
+    private String motivoCancelacion;
+    private String contraseniaCancelacion;
+
+    public String getMotivoCancelacion() { return motivoCancelacion; }
+    public void setMotivoCancelacion(String motivoCancelacion) { this.motivoCancelacion = motivoCancelacion; }
+    public String getContraseniaCancelacion() { return contraseniaCancelacion; }
+    public void setContraseniaCancelacion(String contraseniaCancelacion) { this.contraseniaCancelacion = contraseniaCancelacion; }
+
+    //revisa que la poliza se pueda cancelar antes de abrir la ventana que pide motivo y contraseña
+    public void prepararCancelacion() {
+        motivoCancelacion = null;
+        contraseniaCancelacion = null;
+        RnGcPolizaHeaderTbl actual = (selected == null || selected.getId() == null) ? null : ejbFacade.find(selected.getId());
+        String error = motivoNoEditable(actual);
+        if (error != null) {
+            JsfUtil.addErrorMessage(error);
+            FacesContext.getCurrentInstance().validationFailed();
+            return;
+        }
+        selected = actual;
+    }
+
+    //nombre de quien cancelo la poliza que se ve en detalle una cancelada ya no se modifica asi que es el ultimo usuario
+    public String getCanceladaPor() {
+        if (polizaDetalle == null || !"C".equals(polizaDetalle.getEstatus())) {
+            return "";
+        }
+        RnGcUsuariosTbl u = usuariosFacade.obtenerUsuarioPorId(polizaDetalle.getUltimaActualizacionPor());
+        return u == null || u.getNombreCompleto() == null ? "" : u.getNombreCompleto();
     }
 
     private String validarEncabezado(RnGcPeriodosTbl periodo) {

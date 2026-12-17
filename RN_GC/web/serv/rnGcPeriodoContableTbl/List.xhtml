@@ -62,7 +62,7 @@
              value="#{rnGcPeriodoContableTblController.labelEstatus(item)}"
              icon="#{rnGcPeriodoContableTblController.iconoEstatus(item)}"
              styleClass="#{rnGcPeriodoContableTblController.styleEstatus(item)}"
-             actionListener="#{rnGcPeriodoContableTblController.toggleEstatusSelected}"
+             action="#{rnGcPeriodoContableTblController.toggleEstatusSelected}"
              update="datalist :growl">
 
              <p:confirm header="Confirmación"
@@ -77,19 +77,13 @@
          <span style="display:inline-block; width:8px;"></span>
 
          <!-- Botón ELIMINAR -->
-         <p:commandButton value="Eliminar"
+          <p:commandButton value="Eliminar"
                  icon="ui-icon-trash"
                  styleClass="ui-button-danger"
-                 actionListener="#{rnGcPeriodoContableTblController.eliminarSelected}"
-                 update="datalist :growl"
-                 process="@this">
-  <p:confirm header="Confirmación"
-             message="¿Deseas eliminar definitivamente el periodo #{rnGcPeriodoContableTblController.descripcion(item)}?"
-             icon="ui-icon-alert"/>
-  <!-- pasamos el item a selected ANTES de ejecutar el método -->
-  <f:setPropertyActionListener value="#{item}"
-                               target="#{rnGcPeriodoContableTblController.selected}"/>
-</p:commandButton>
+                 process="@this"
+                 actionListener="#{rnGcPeriodoContableTblController.prepararEliminar(item)}"
+                 update=":periodoEliminarForm :growl"
+                 oncomplete="if (args &amp;&amp; !args.validationFailed) PF('periodoEliminarDialog').show()"/>
 
        </p:column>
           <f:facet name="footer">
@@ -116,6 +110,51 @@
     <style>
     .btn-trans.ui-button { opacity: .45; }
   </style>
+
+  <!-- ELIMINAR PERIODO: muestra el periodo (padre) y sus polizas (hijos) -->
+  <p:dialog widgetVar="periodoEliminarDialog" modal="true" resizable="false"
+            appendTo="@(body)" header="Eliminar periodo" width="650">
+    <h:form id="periodoEliminarForm">
+
+      <p>
+        <h:outputText value="Periodo: " />
+        <h:outputText value="#{rnGcPeriodoContableTblController.descripcion(rnGcPeriodoContableTblController.periodoAEliminar)}"
+                      style="font-weight:bold" />
+      </p>
+
+      <p:dataTable value="#{rnGcPeriodoContableTblController.polizasDelPeriodo}" var="poliza"
+                   rows="5" paginator="true" paginatorAlwaysVisible="false"
+                   emptyMessage="Este periodo no tiene pólizas.">
+        <f:facet name="header">Pólizas que contiene</f:facet>
+        <p:column headerText="Póliza">
+          <h:outputText value="#{poliza.tipoPolizaId.descripcion} #{poliza.numeroPoliza}" />
+        </p:column>
+        <p:column headerText="Fecha">
+          <h:outputText value="#{poliza.fecha}"><f:convertDateTime pattern="dd/MM/yyyy"/></h:outputText>
+        </p:column>
+        <p:column headerText="Concepto"><h:outputText value="#{poliza.concepto}" /></p:column>
+        <p:column headerText="Estatus"><h:outputText value="#{poliza.estatus eq 'C' ? 'Cancelada' : 'Vigente'}" /></p:column>
+      </p:dataTable>
+
+      <p>
+        <h:outputText value="#{rnGcPeriodoContableTblController.motivoNoEliminar}" style="color:#b00020; font-weight:bold"
+                      rendered="#{not empty rnGcPeriodoContableTblController.motivoNoEliminar}" />
+      </p>
+
+      <h:panelGrid columns="2" cellpadding="5" rendered="#{empty rnGcPeriodoContableTblController.motivoNoEliminar}">
+        <p:outputLabel value="Tu contraseña:" for="contrasenia" />
+        <p:password id="contrasenia" autocomplete="new-password"
+                    value="#{rnGcPeriodoContableTblController.contraseniaEliminar}" />
+      </h:panelGrid>
+
+      <p:commandButton value="Eliminar periodo" icon="ui-icon-trash" process="@form"
+                       rendered="#{empty rnGcPeriodoContableTblController.motivoNoEliminar}"
+                       actionListener="#{rnGcPeriodoContableTblController.confirmarEliminar()}"
+                       update=":periodoEliminarForm :rnGcPeriodoContableTblListForm:datalist :growl"
+                       oncomplete="if (args &amp;&amp; !args.validationFailed) PF('periodoEliminarDialog').hide()"/>
+      <p:commandButton value="Regresar" type="button" onclick="PF('periodoEliminarDialog').hide()"/>
+    </h:form>
+  </p:dialog>
 
   <h:panelGroup id="periodoCreatePanel" layout="block">
       <ui:include src="Create.xhtml"/>

@@ -69,16 +69,10 @@
                                       value="#{rnGcPolizaHeaderTblController.periodoActivoDescripcion}"
                                       style="font-weight:bold; opacity:0.7" />
 
-                        <p:outputLabel value="Estatus: " for="estatus" />
-                        <p:selectOneMenu id="estatus"
-                                         value="#{rnGcPolizaHeaderTblController.selected.estatus}">
-                            <f:selectItem itemLabel="Seleccione..." />
-                            <f:selectItem itemLabel="Vigente" itemValue="V" />
-                            <f:selectItem itemLabel="Cancelado" itemValue="C" />
-                            <p:ajax event="change" update="estatus" />
-                        </p:selectOneMenu>
-
+                        <h:outputText value="Estatus: " />
+                        <h:outputText value="Vigente" style="font-weight:bold; opacity:0.7" />
                         <p:outputLabel value="Moneda:" for="moneda" />
+                        
                         <p:selectOneMenu id="moneda"
                                          value="#{rnGcPolizaHeaderTblController.selected.tipoMoneda}">
                             <f:selectItems value="#{rnGcMonedasTblController.itemsAvailableSelectOne}"

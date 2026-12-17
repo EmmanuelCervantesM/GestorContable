@@ -245,6 +245,24 @@ public int actualizarConLineas(RnGcPolizaHeaderTbl cambios, List<RnGcPolizaLinea
     }
     return poliza.getNumeroPoliza();
 }
+    // Cancela la poliza no se borra conserva su numero y sus asientos, pero deja de sumar en los reporte
+    public int cancelar(Integer id, int usuario, String motivo) {
+        RnGcPolizaHeaderTbl poliza = em.createQuery("SELECT p FROM RnGcPolizaHeaderTbl p WHERE p.id = :id", RnGcPolizaHeaderTbl.class)
+                .setParameter("id", id)
+                .setHint("javax.persistence.cache.storeMode", "REFRESH")
+                .getResultList().stream().findFirst().orElse(null);
+        if (poliza == null) {
+            throw new IllegalStateException("La póliza ya no existe.");
+        }
+        if ("C".equals(poliza.getEstatus())) {
+            throw new IllegalStateException("La póliza " + poliza.getNumeroPoliza() + " ya está cancelada.");
+        }
+        poliza.setEstatus("C");
+        poliza.setAdicional1(motivo);
+        poliza.setUltimaActualizacionPor(usuario);
+        poliza.setUltimaFechaActualizacion(new Date());
+        return poliza.getNumeroPoliza();
+    }
 
     private void copiarAsiento(RnGcPolizaLineasTbl origen, RnGcPolizaLineasTbl destino, int usuario, Date ahora){
         destino.setCatalogoCuentasId(em.getReference(RnGcCatalogoCuentasTbl.class, origen.getCatalogoCuentasId().getId()));

@@ -19,6 +19,8 @@ import javax.persistence.TemporalType;
 import mx.com.rocketnegocios.entities.RnGcPeriodosTbl;
 import mx.com.rocketnegocios.entities.RnGcUsuariosTbl;
 
+import mx.com.rocketnegocios.entities.RnGcPolizaHeaderTbl;
+
 /**
  *
  * @author Developer1
@@ -254,5 +256,32 @@ public RnGcPeriodosTbl buscarUltimoPeriodoPorUsuario(RnGcUsuariosTbl usuario){
 
     private static LocalDate aFecha(Date fecha) {
         return new java.sql.Date(fecha.getTime()).toLocalDate();
+    }
+    
+    // Polizas que pertenecen al periodo tambien las canceladas
+    public List<RnGcPolizaHeaderTbl> obtenerPolizas(Integer periodoId) {
+        return em.createQuery("SELECT p FROM RnGcPolizaHeaderTbl p WHERE p.periodoId.id = :id "
+                + "ORDER BY p.tipoPoliza, p.numeroPoliza", RnGcPolizaHeaderTbl.class)
+                .setParameter("id", periodoId)
+                .getResultList();
+    }
+
+    //elimina el periodo solo si esta cerrado y no tiene polizas
+    public void eliminarVacio(Integer periodoId) {
+        //mismo bloqueo que usa la numeracion nadie puede agregar una poliza mientras se elimina
+        RnGcPeriodosTbl periodo = em.find(RnGcPeriodosTbl.class, periodoId, LockModeType.PESSIMISTIC_WRITE);
+        if (periodo == null) {
+            throw new IllegalStateException("El periodo ya no existe.");
+        }
+        if ("A".equalsIgnoreCase(periodo.getEstatus())) {
+            throw new IllegalStateException("No puedes eliminar un periodo abierto. Ciérralo primero.");
+        }
+        Long polizas = em.createQuery("SELECT COUNT(p) FROM RnGcPolizaHeaderTbl p WHERE p.periodoId.id = :id", Long.class)
+                .setParameter("id", periodoId)
+                .getSingleResult();
+        if (polizas > 0) {
+            throw new IllegalStateException("No se puede eliminar: el periodo tiene " + polizas + " póliza(s).");
+        }
+        em.remove(periodo);
     }
 }
