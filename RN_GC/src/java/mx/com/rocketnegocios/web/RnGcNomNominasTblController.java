@@ -1123,20 +1123,20 @@ public class RnGcNomNominasTblController implements Serializable {
                                 break;
                             case 6: // 7
 
-                                fechaPago = sdf.parse(obtenerValorCeldaComoTexto(cell));
+                                fechaPago = fechaDeCelda(cell, sdf);
                                 break;
                             case 7: // D8
 
                                 String valorFechaInicial = obtenerValorCeldaComoTexto(cell);
                                 System.out.println("📅 Fecha leída de celda: " + valorFechaInicial);
 
-                                periodoNomina.setFechaInicio(sdf.parse(valorFechaInicial));
+                                periodoNomina.setFechaInicio(fechaDeCelda(cell, sdf));
                                 break;
                             case 8: // D9
                                 String valorFechaFinal = obtenerValorCeldaComoTexto(cell);
                                 System.out.println("📅 Fecha leída de celda: " + valorFechaFinal);
 
-                                periodoNomina.setFechaFin(sdf.parse(valorFechaFinal));
+                                periodoNomina.setFechaFin(fechaDeCelda(cell, sdf));
                                 break;
                             case 9: // D10
                                 // Días pagados ya se calculan después con fechas, puedes usar si lo necesitas
@@ -1754,6 +1754,18 @@ public class RnGcNomNominasTblController implements Serializable {
         }
 
         return false;
+    }
+
+    /**
+     * Fecha del encabezado (D7 a D9): la plantilla las trae como texto dd/mm/aaaa, pero si la celda
+     * quedó como fecha de Excel (por ejemplo, al pegarla) se toma la fecha tal cual, igual que la
+     * acepta {@link #esFecha}.
+     */
+    private Date fechaDeCelda(Cell cell, SimpleDateFormat textoDdMmAaaa) throws java.text.ParseException {
+        if (cell.getCellType() == Cell.CELL_TYPE_NUMERIC && DateUtil.isCellDateFormatted(cell)) {
+            return cell.getDateCellValue();
+        }
+        return textoDdMmAaaa.parse(cell.getStringCellValue().trim());
     }
 
     private void validarEsNumero(Row row, int colIndex, int filaIndex, String campo, List<String> errores) {
