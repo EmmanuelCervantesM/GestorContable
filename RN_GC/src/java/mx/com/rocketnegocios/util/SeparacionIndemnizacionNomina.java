@@ -118,6 +118,18 @@ public final class SeparacionIndemnizacionNomina {
      */
     public static Calculo calcular(List<RnGcNomSolicitudesLineasTbl> percepciones, Date inicio, Date fin,
             BigDecimal ultimoSueldoMensOrd) {
+        return calcular(percepciones, inicio, fin, ultimoSueldoMensOrd, null, null, null);
+    }
+
+    /**
+     * Igual que {@link #calcular(List, Date, Date, BigDecimal)}, pero NumAñosServicio, IngresoAcumulable e
+     * IngresoNoAcumulable capturados en el recibo reemplazan a los calculados. Ninguna regla de la matriz
+     * de errores los compara con otro dato; las fórmulas son las de la guía de llenado. {@code null} = se
+     * usa el cálculo. El aviso de 90 UMA usa los años que van en el XML.
+     */
+    public static Calculo calcular(List<RnGcNomSolicitudesLineasTbl> percepciones, Date inicio, Date fin,
+            BigDecimal ultimoSueldoMensOrd, Integer anosCapturados, BigDecimal acumulableCapturado,
+            BigDecimal noAcumulableCapturado) {
         Calculo c = new Calculo();
         if (percepciones != null) {
             for (RnGcNomSolicitudesLineasTbl linea : percepciones) {
@@ -142,10 +154,12 @@ public final class SeparacionIndemnizacionNomina {
         if (!c.indemnizacion) {
             return c;
         }
-        c.numAnosServicio = inicio == null || fin == null ? 0 : anosDeServicio(inicio, fin);
+        c.numAnosServicio = anosCapturados != null ? anosCapturados
+                : inicio == null || fin == null ? 0 : anosDeServicio(inicio, fin);
         c.ultimoSueldoMensOrd = dos(ultimoSueldoMensOrd == null ? BigDecimal.ZERO : ultimoSueldoMensOrd);
-        c.ingresoAcumulable = dos(c.gravado.min(c.ultimoSueldoMensOrd));
-        c.ingresoNoAcumulable = dos(c.gravado.subtract(c.ultimoSueldoMensOrd).max(BigDecimal.ZERO));
+        c.ingresoAcumulable = dos(acumulableCapturado != null ? acumulableCapturado : c.gravado.min(c.ultimoSueldoMensOrd));
+        c.ingresoNoAcumulable = dos(noAcumulableCapturado != null ? noAcumulableCapturado
+                : c.gravado.subtract(c.ultimoSueldoMensOrd).max(BigDecimal.ZERO));
         BigDecimal uma = fin == null ? null : umaDiaria(fin);
         if (uma != null) {
             BigDecimal maximo = dos(NOVENTA.multiply(uma).multiply(new BigDecimal(c.numAnosServicio)));

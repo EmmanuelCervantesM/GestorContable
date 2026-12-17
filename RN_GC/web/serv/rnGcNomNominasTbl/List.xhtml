@@ -774,11 +774,44 @@
                         <h:outputText value=""/>
                         <h:outputText style="font-size: 0.9em; color: #555"
                                       value="Vacío: salario base × 30 = #{rnGcNomSolicitudTrabajadorTblController.ultimoSueldoPropuesto}. Se puede poner otro, por ejemplo con 30.4 días."/>
+
+                        <p:outputLabel for="numAnosServicio" value="Años de servicio"/>
+                        <p:inputNumber id="numAnosServicio" value="#{rnGcNomSolicitudTrabajadorTblController.selected.numAnosServicio}"
+                                       decimalPlaces="0" thousandSeparator="" minValue="0" maxValue="99"/>
+                        <h:outputText value=""/>
+                        <h:outputText style="font-size: 0.9em; color: #555"
+                                      value="Vacío: se calcula con las fechas (más de 6 meses cuenta como año) = #{rnGcNomSolicitudTrabajadorTblController.indemnizacionPropuesta.numAnosServicio}."
+                                      rendered="#{rnGcNomSolicitudTrabajadorTblController.indemnizacionPropuesta ne null}"/>
+                        <h:outputText style="font-size: 0.9em; color: #555" value="Vacío: se calcula con las fechas."
+                                      rendered="#{rnGcNomSolicitudTrabajadorTblController.indemnizacionPropuesta eq null}"/>
+
+                        <p:outputLabel for="ingresoAcumulable" value="Ingreso acumulable"/>
+                        <p:inputNumber id="ingresoAcumulable" value="#{rnGcNomSolicitudTrabajadorTblController.selected.ingresoAcumulable}"
+                                       decimalSeparator="." decimalPlaces="2" thousandSeparator="" minValue="0"/>
+                        <h:outputText value=""/>
+                        <h:outputText style="font-size: 0.9em; color: #555"
+                                      value="Vacío: el menor entre el gravado y el último sueldo = #{rnGcNomSolicitudTrabajadorTblController.indemnizacionPropuesta.ingresoAcumulable}."
+                                      rendered="#{rnGcNomSolicitudTrabajadorTblController.indemnizacionPropuesta ne null}"/>
+                        <h:outputText style="font-size: 0.9em; color: #555" value="Vacío: el menor entre el gravado y el último sueldo."
+                                      rendered="#{rnGcNomSolicitudTrabajadorTblController.indemnizacionPropuesta eq null}"/>
+
+                        <p:outputLabel for="ingresoNoAcumulable" value="Ingreso no acumulable"/>
+                        <p:inputNumber id="ingresoNoAcumulable" value="#{rnGcNomSolicitudTrabajadorTblController.selected.ingresoNoAcumulable}"
+                                       decimalSeparator="." decimalPlaces="2" thousandSeparator="" minValue="0"/>
+                        <h:outputText value=""/>
+                        <h:outputText style="font-size: 0.9em; color: #555"
+                                      value="Vacío: el gravado menos el último sueldo = #{rnGcNomSolicitudTrabajadorTblController.indemnizacionPropuesta.ingresoNoAcumulable}."
+                                      rendered="#{rnGcNomSolicitudTrabajadorTblController.indemnizacionPropuesta ne null}"/>
+                        <h:outputText style="font-size: 0.9em; color: #555" value="Vacío: el gravado menos el último sueldo."
+                                      rendered="#{rnGcNomSolicitudTrabajadorTblController.indemnizacionPropuesta eq null}"/>
                     </h:panelGrid>
+                    <h:outputText id="avisoIndemnizacion" style="display: block; color: #a94442; margin: 4px 0"
+                                  value="Aviso: #{rnGcNomSolicitudTrabajadorTblController.avisoIndemnizacionRecibo}"
+                                  rendered="#{rnGcNomSolicitudTrabajadorTblController.avisoIndemnizacionRecibo ne null}"/>
 
                     <p:commandButton id="guardarLineas" value="Guardar cambios" icon="ui-icon-check"
                                      actionListener="#{rnGcNomSolicitudTrabajadorTblController.guardarLineasEditadas}"
-                                     update="@form"
+                                     update="@form :growl :RnGcSolicitudTrabajadorTblListForm:datalist"
                                      oncomplete="if (!args.validationFailed) { PF('dialogEditarPercepciones').hide(); }" />
                     <p:commandButton value="Cancelar" icon="ui-icon-close"
                                      process="@this"

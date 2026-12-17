@@ -223,6 +223,9 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
     /** Valor del último sueldo mensual antes de editar, para Cancelar. */
     private java.math.BigDecimal ultimoSueldoOriginal;
     private java.math.BigDecimal montoRecursoPropioOriginal;
+    private Integer numAnosServicioOriginal;
+    private java.math.BigDecimal ingresoAcumulableOriginal;
+    private java.math.BigDecimal ingresoNoAcumulableOriginal;
     private List<RnGcNomSolicitudesLineasTbl> deduccionesOriginal;
     private List<RnGcNomSolicitudesLineasTbl> incapacidadOriginal;
     private List<RnGcNomSolicitudesLineasTbl> otrosPagosOriginal;
@@ -744,6 +747,9 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
         if (selected != null) {
             selected.setUltimoSueldoMensOrd(ultimoSueldoOriginal);
             selected.setMontoRecursoPropio(montoRecursoPropioOriginal);
+            selected.setNumAnosServicio(numAnosServicioOriginal);
+            selected.setIngresoAcumulable(ingresoAcumulableOriginal);
+            selected.setIngresoNoAcumulable(ingresoNoAcumulableOriginal);
         }
         percepcionesEliminadas.clear();
         deduccionesEliminadas.clear();
@@ -837,6 +843,10 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             getFacade().edit(selected); // también el último sueldo mensual ordinario (indemnización)
         }
         JsfUtil.addSuccessMessage("Percepciones y deducciones actualizadas.");
+        String aviso = getAvisoIndemnizacionRecibo();
+        if (aviso != null) {
+            JsfUtil.addWarningMessage("Aviso: " + aviso);
+        }
 
     }
 
@@ -850,6 +860,9 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
         // Aquí y no en prepararEdicion...: el actionListener del lápiz corre antes que este action.
         ultimoSueldoOriginal = selected != null ? selected.getUltimoSueldoMensOrd() : null;
         montoRecursoPropioOriginal = selected != null ? selected.getMontoRecursoPropio() : null;
+        numAnosServicioOriginal = selected != null ? selected.getNumAnosServicio() : null;
+        ingresoAcumulableOriginal = selected != null ? selected.getIngresoAcumulable() : null;
+        ingresoNoAcumulableOriginal = selected != null ? selected.getIngresoNoAcumulable() : null;
         cargarPercepcionesYDeducciones();
     }
 
@@ -1517,6 +1530,42 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
     private static java.math.BigDecimal ultimoSueldoMensual(RnGcNomSolicitudTrabajadorTbl recibo) {
         return SeparacionIndemnizacionNomina.ultimoSueldoMensOrd(recibo.getUltimoSueldoMensOrd(),
                 recibo.getTrabajadorId() == null ? null : recibo.getTrabajadorId().getSalarioBase());
+    }
+
+    /**
+     * Lo que va en SeparacionIndemnizacion si se dejan vacíos los campos del recibo seleccionado, con
+     * las percepciones que se están editando. {@code null} si no hay 022, 023 ni 025.
+     */
+    public SeparacionIndemnizacionNomina.Calculo getIndemnizacionPropuesta() {
+        if (selected == null || selected.getTrabajadorId() == null) {
+            return null;
+        }
+        SeparacionIndemnizacionNomina.Calculo c = SeparacionIndemnizacionNomina.calcular(listaPercepciones,
+                selected.getTrabajadorId().getFechaInicio(), selected.getFechaPago(), ultimoSueldoMensual(selected));
+        return c.hayIndemnizacion() ? c : null;
+    }
+
+    /**
+     * Cálculo de la indemnización como va en el XML: con los años e ingresos capturados en el recibo
+     * cuando no están vacíos.
+     */
+    private SeparacionIndemnizacionNomina.Calculo calculoIndemnizacion(RnGcNomSolicitudTrabajadorTbl recibo,
+            List<RnGcNomSolicitudesLineasTbl> percepciones) {
+        return SeparacionIndemnizacionNomina.calcular(percepciones, recibo.getTrabajadorId().getFechaInicio(),
+                recibo.getFechaPago(), ultimoSueldoMensual(recibo), recibo.getNumAnosServicio(),
+                recibo.getIngresoAcumulable(), recibo.getIngresoNoAcumulable());
+    }
+
+    /**
+     * Aviso de 90 UMA por año de servicio (art. 93, fr. XIII LISR) del recibo que se está editando, con
+     * los mismos datos que irán al XML; {@code null} si no pasa o no hay indemnización. Se muestra antes
+     * de timbrar para corregir el gravado y el ISR a tiempo.
+     */
+    public String getAvisoIndemnizacionRecibo() {
+        if (selected == null || selected.getTrabajadorId() == null) {
+            return null;
+        }
+        return calculoIndemnizacion(selected, listaPercepciones).getAviso();
     }
 
     /** Lo que se usará si el campo del recibo seleccionado se deja vacío: salario base × 30. */
@@ -2344,9 +2393,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             pagos.appendChild(percepciones);
             // CTR-15.8: con 022, 023 o 025 los sueldos y la indemnización van en totales separados
             // (NOM70, NOM71 y NOM77) y se agrega el nodo SeparacionIndemnizacion (NOM78).
-            SeparacionIndemnizacionNomina.Calculo separacion = SeparacionIndemnizacionNomina.calcular(listaPercepciones,
-                    solicitudTrabajador.getTrabajadorId().getFechaInicio(), solicitudTrabajador.getFechaPago(),
-                    ultimoSueldoMensual(solicitudTrabajador));
+            SeparacionIndemnizacionNomina.Calculo separacion = calculoIndemnizacion(solicitudTrabajador, listaPercepciones);
             avisoIndemnizacion = separacion.getAviso();
             // NOM37: TotalSueldos lleva gravado más exento de las percepciones que no son 022, 023, 025, 039 ni 044.
             if (separacion.haySueldos()) {

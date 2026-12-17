@@ -93,6 +93,15 @@ public class RnGcNomSolicitudTrabajadorTbl implements Serializable {
     /** Último sueldo mensual ordinario del recibo de indemnización; null = salario base × 30. */
     @Column(name = "ultimoSueldoMensOrd")
     private BigDecimal ultimoSueldoMensOrd;
+    /** NumAñosServicio capturado del recibo de indemnización; null = calculado con las fechas. */
+    @Column(name = "numAnosServicio")
+    private Integer numAnosServicio;
+    /** IngresoAcumulable capturado; null = el menor entre el gravado y el último sueldo. */
+    @Column(name = "ingresoAcumulable")
+    private BigDecimal ingresoAcumulable;
+    /** IngresoNoAcumulable capturado; null = el gravado menos el último sueldo. */
+    @Column(name = "ingresoNoAcumulable")
+    private BigDecimal ingresoNoAcumulable;
     @Basic(optional = false)
     @NotNull
     @Size(min = 1, max = 1)
@@ -273,5 +282,29 @@ public class RnGcNomSolicitudTrabajadorTbl implements Serializable {
 
     public void setMontoRecursoPropio(BigDecimal montoRecursoPropio) {
         this.montoRecursoPropio = montoRecursoPropio;
+    }
+
+    public Integer getNumAnosServicio() {
+        return numAnosServicio;
+    }
+
+    public void setNumAnosServicio(Integer numAnosServicio) {
+        this.numAnosServicio = numAnosServicio;
+    }
+
+    public BigDecimal getIngresoAcumulable() {
+        return ingresoAcumulable;
+    }
+
+    public void setIngresoAcumulable(BigDecimal ingresoAcumulable) {
+        this.ingresoAcumulable = ingresoAcumulable;
+    }
+
+    public BigDecimal getIngresoNoAcumulable() {
+        return ingresoNoAcumulable;
+    }
+
+    public void setIngresoNoAcumulable(BigDecimal ingresoNoAcumulable) {
+        this.ingresoNoAcumulable = ingresoNoAcumulable;
     }
 }
