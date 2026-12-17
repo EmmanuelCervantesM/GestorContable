@@ -22,6 +22,7 @@ public final class ReglasNomina {
 
     /** RFC de persona moral (12) o física (13), según el patrón de {@code tdCFDI.xsd}. */
     static final String NS_NOMINA = "http://www.sat.gob.mx/nomina12";
+    static final String NS_CFDI = "http://www.sat.gob.mx/cfd/4";
     /** Percepciones de separación o indemnización (NOM71). */
     private static final List<String> INDEMNIZACION = Arrays.asList("022", "023", "025");
     /** Percepciones de jubilación, pensión o retiro (NOM79). */
@@ -46,6 +47,14 @@ public final class ReglasNomina {
         }
         String clave = tipoContrato.trim();
         return clave.length() == 2 && clave.compareTo("01") >= 0 && clave.compareTo("08") <= 0;
+    }
+
+    /**
+     * NOM5 y NOM6: {@code nomina12:Emisor/@Curp} va solo si el RFC emisor del comprobante es de
+     * persona física (13 caracteres); con persona moral (12) no debe existir.
+     */
+    public static boolean llevaCurpEmisor(String rfcEmisor) {
+        return rfcEmisor != null && rfcEmisor.trim().length() == 13;
     }
 
     /**
@@ -108,11 +117,116 @@ public final class ReglasNomina {
         if (comprobante.hasAttribute("CondicionesDePago")) {
             errores.add("CondicionesDePago: en el CFDI de nómina este atributo no debe existir (guía de llenado).");
         }
+        NodeList receptores = doc.getElementsByTagNameNS(NS_CFDI, "Receptor");
+        if (receptores.getLength() > 0) {
+            String rfc = ((Element) receptores.item(0)).getAttribute("Rfc").trim();
+            if (rfc.length() != 13) {
+                errores.add("NOM8: el RFC del trabajador (" + rfc + ") debe ser de persona física, de 13 caracteres.");
+            }
+        }
         NodeList nominas = doc.getElementsByTagNameNS(NS_NOMINA, "Nomina");
         for (int i = 0; i < nominas.getLength(); i++) {
             revisarNomina((Element) nominas.item(i), errores);
         }
         return errores;
+    }
+
+    /** Claves de c_Estado con país MEX (catCFDI_V_4_20261001, c_Estado), para NOM66. */
+    private static final List<String> ESTADOS_MEX = Arrays.asList("AGU", "BCN", "BCS", "CAM", "CHP", "CHH", "COA", "COL",
+            "CMX", "DUR", "GUA", "GRO", "HID", "JAL", "MEX", "MIC", "MOR", "NAY", "NLE", "OAX", "PUE", "QUE", "ROO", "SLP",
+            "SIN", "SON", "TAB", "TAM", "TLA", "VER", "YUC", "ZAC");
+
+    /**
+     * NOM64: dígito de control de una CLABE de 18 dígitos, según la Circular 12/2018 de Banxico: cada uno de
+     * los primeros 17 dígitos por 3, 7, 1 (en ciclo), módulo 10 de cada producto, se suman y el dígito es
+     * (10 − suma mód 10) mód 10.
+     */
+    public static boolean clabeValida(String clabe) {
+        if (clabe == null || !clabe.matches("[0-9]{18}")) {
+            return false;
+        }
+        int[] pesos = {3, 7, 1};
+        int suma = 0;
+        for (int i = 0; i < 17; i++) {
+            suma += ((clabe.charAt(i) - '0') * pesos[i % 3]) % 10;
+        }
+        return (10 - suma % 10) % 10 == clabe.charAt(17) - '0';
+    }
+
+    /** NOM35 y NOM53: FechaInicialPago y FechaInicioRelLaboral no pueden ser posteriores a FechaFinalPago. */
+    private static void revisarFechas(Element nomina, Element receptor, List<String> errores) {
+        String fin = nomina.getAttribute("FechaFinalPago");
+        if (fin.isEmpty()) {
+            return;
+        }
+        // Las fechas van como aaaa-mm-dd (t_Fecha), así que se comparan como texto.
+        String inicio = nomina.getAttribute("FechaInicialPago");
+        if (!inicio.isEmpty() && inicio.compareTo(fin) > 0) {
+            errores.add("NOM35: la fecha inicial de pago (" + inicio + ") es posterior a la fecha final (" + fin + ").");
+        }
+        String relacion = receptor.getAttribute("FechaInicioRelLaboral");
+        if (!relacion.isEmpty() && relacion.compareTo(fin) > 0) {
+            errores.add("NOM53: la fecha de inicio de la relación laboral (" + relacion
+                    + ") es posterior a la fecha final de pago (" + fin + ").");
+        }
+    }
+
+    /**
+     * NOM91, NOM92 y NOM96: cada deducción mayor que cero, y TotalImpuestosRetenidos igual a la suma de las
+     * deducciones 002 (ISR), o ausente si no hay ninguna.
+     */
+    private static void revisarDeducciones(Element nomina, List<String> errores) {
+        Element deducciones = hijo(nomina, "Deducciones");
+        if (deducciones == null) {
+            return;
+        }
+        BigDecimal isr = BigDecimal.ZERO;
+        boolean hayIsr = false;
+        NodeList lista = deducciones.getElementsByTagNameNS(NS_NOMINA, "Deduccion");
+        for (int i = 0; i < lista.getLength(); i++) {
+            Element d = (Element) lista.item(i);
+            BigDecimal importe = numero(d.getAttribute("Importe"));
+            if (importe != null && importe.signum() <= 0) {
+                errores.add("NOM96: la deducción " + d.getAttribute("TipoDeduccion") + " debe tener un importe mayor que cero.");
+            }
+            if ("002".equals(d.getAttribute("TipoDeduccion"))) {
+                hayIsr = true;
+                isr = isr.add(importe == null ? BigDecimal.ZERO : importe);
+            }
+        }
+        BigDecimal retenidos = numero(deducciones.getAttribute("TotalImpuestosRetenidos"));
+        if (!hayIsr && deducciones.hasAttribute("TotalImpuestosRetenidos")) {
+            errores.add("NOM92: sin deducciones 002 (ISR) no debe existir TotalImpuestosRetenidos.");
+        } else if (hayIsr && (retenidos == null || retenidos.compareTo(isr) != 0)) {
+            errores.add("NOM91: TotalImpuestosRetenidos (" + deducciones.getAttribute("TotalImpuestosRetenidos")
+                    + ") debe ser igual a la suma de las deducciones 002 (" + isr.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString() + ").");
+        }
+    }
+
+    /**
+     * NOM100, NOM105 y NOM106: los otros pagos distintos del 002 van con importe mayor que cero; con TipoRegimen
+     * 02 debe ir el 002 (subsidio), salvo que haya 007 u 008; con otro régimen no van 002, 007 ni 008.
+     */
+    private static void revisarOtrosPagos(Element nomina, String regimen, List<String> errores) {
+        List<String> tipos = new ArrayList<>();
+        NodeList lista = nomina.getElementsByTagNameNS(NS_NOMINA, "OtroPago");
+        for (int i = 0; i < lista.getLength(); i++) {
+            Element o = (Element) lista.item(i);
+            String tipo = o.getAttribute("TipoOtroPago");
+            tipos.add(tipo);
+            BigDecimal importe = numero(o.getAttribute("Importe"));
+            if (!"002".equals(tipo) && importe != null && importe.signum() <= 0) {
+                errores.add("NOM100: el otro pago " + tipo + " debe tener un importe mayor que cero.");
+            }
+        }
+        boolean ajuste = tipos.contains("007") || tipos.contains("008");
+        if ("02".equals(regimen)) {
+            if (!tipos.contains("002") && !ajuste) {
+                errores.add("NOM105: con TipoRegimen 02 debe ir el otro pago 002 (subsidio para el empleo), aunque sea en cero.");
+            }
+        } else if (tipos.contains("002") || ajuste) {
+            errores.add("NOM106: con TipoRegimen " + regimen + " no van los otros pagos 002, 007 ni 008 (son solo de sueldos, régimen 02).");
+        }
     }
 
     /** NOM48 a NOM50: el MontoRecursoPropio solo con IM y menor que TotalPercepciones + TotalOtrosPagos. */
@@ -139,6 +253,19 @@ public final class ReglasNomina {
         }
     }
 
+    /** NOM5 y NOM6: la CURP del Emisor de nómina va solo si el RFC emisor del comprobante es de persona física. */
+    private static void revisarCurpEmisor(Element nomina, Element emisor, List<String> errores) {
+        NodeList emisores = nomina.getOwnerDocument().getElementsByTagNameNS(NS_CFDI, "Emisor");
+        String rfcEmisor = emisores.getLength() == 0 ? null : ((Element) emisores.item(0)).getAttribute("Rfc");
+        boolean conCurp = emisor != null && !emisor.getAttribute("Curp").trim().isEmpty();
+        if (llevaCurpEmisor(rfcEmisor) && !conCurp) {
+            errores.add("NOM6: el emisor " + rfcEmisor.trim() + " es persona física: en el Emisor de nómina debe ir su Curp "
+                    + "(regístrela en Certificados, «Editar datos»).");
+        } else if (!llevaCurpEmisor(rfcEmisor) && emisor != null && emisor.hasAttribute("Curp")) {
+            errores.add("NOM5: el emisor es persona moral: el Emisor de nómina no debe llevar Curp.");
+        }
+    }
+
     private static void revisarNomina(Element nomina, List<String> errores) {
         Element emisor = hijo(nomina, "Emisor");
         Element receptor = hijo(nomina, "Receptor");
@@ -152,6 +279,7 @@ public final class ReglasNomina {
         } else if ("E".equals(tipoNomina) && !"99".equals(periodicidad)) {
             errores.add("NOM34: en la nómina extraordinaria (E) la periodicidad de pago debe ser 99 (Otra periodicidad).");
         }
+        revisarCurpEmisor(nomina, emisor, errores);
 
         String contrato = receptor.getAttribute("TipoContrato");
         String regimen = receptor.getAttribute("TipoRegimen");
@@ -182,8 +310,15 @@ public final class ReglasNomina {
             }
         }
 
+        revisarFechas(nomina, receptor, errores);
         revisarCuenta(receptor, errores);
+        String entidad = receptor.getAttribute("ClaveEntFed");
+        if (!entidad.isEmpty() && !ESTADOS_MEX.contains(entidad)) {
+            errores.add("NOM66: la entidad federativa del trabajador (" + entidad + ") debe ser un estado de México del catálogo c_Estado.");
+        }
         revisarEntidadSncf(nomina, emisor, errores);
+        revisarDeducciones(nomina, errores);
+        revisarOtrosPagos(nomina, regimen, errores);
 
         boolean indemnizacion = false;
         boolean jubilacion = false;
@@ -341,10 +476,21 @@ public final class ReglasNomina {
         }
     }
 
-    /** NOM63 y NOM65: una CLABE (18) va sin Banco; tarjeta (16), cuenta (11) o celular (10), con Banco. */
+    /**
+     * NOM62 a NOM65: la cuenta lleva 10, 11, 16 o 18 dígitos; una CLABE (18) va sin Banco y con su dígito de
+     * control correcto; tarjeta (16), cuenta (11) o celular (10), con Banco.
+     */
     private static void revisarCuenta(Element receptor, List<String> errores) {
         String cuenta = receptor.getAttribute("CuentaBancaria");
         boolean banco = receptor.hasAttribute("Banco");
+        if (!cuenta.isEmpty() && !Arrays.asList(10, 11, 16, 18).contains(cuenta.length())) {
+            errores.add("NOM62: la cuenta bancaria del trabajador tiene " + cuenta.length()
+                    + " dígitos; debe tener 10 (celular), 11 (cuenta), 16 (tarjeta) o 18 (CLABE).");
+            return;
+        }
+        if (cuenta.length() == 18 && !clabeValida(cuenta)) {
+            errores.add("NOM64: el dígito de control de la CLABE " + cuenta + " no es correcto; revise la cuenta del trabajador.");
+        }
         if (cuenta.length() == 18 && banco) {
             errores.add("NOM63: con una CLABE (18 dígitos) no se debe registrar el Banco.");
         } else if ((cuenta.length() == 16 || cuenta.length() == 11 || cuenta.length() == 10) && !banco) {
