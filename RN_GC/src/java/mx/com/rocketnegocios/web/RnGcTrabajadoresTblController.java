@@ -115,13 +115,7 @@ public class RnGcTrabajadoresTblController implements Serializable {
     }
 
     public String obtenerDescripcionTipoPersona(String tipoPersona) {
-        if ("02".equals(tipoPersona)) {
-            return tipoPersona + " - Salariado";
-        } else if ("09".equals(tipoPersona)) {
-            return tipoPersona + " - Asimilado";
-        } else {
-            return tipoPersona; // Si no es ni 02 ni 03, simplemente devuelve el valor tal cual.
-        }
+        return mx.com.rocketnegocios.util.PlantillaTrabajadores.regimenConTipo(tipoPersona);
     }
 
     public StreamedContent getDownLoadFile() {
@@ -235,9 +229,7 @@ public class RnGcTrabajadoresTblController implements Serializable {
     /** Régimen de contratación y tipo de contrato que no van con el tipo o con el régimen; {@code null} si van. */
     static String errorCombinacion(String tipoEmpleado, String claveRegimen,
             RnGcNomTiporegimencontratacionTbl regimenContratacion, String claveContrato) {
-        String error = mx.com.rocketnegocios.util.TipoTrabajador.errorRegimenContratacion(tipoEmpleado,
-                regimenContratacion == null ? null : regimenContratacion.getCveTipoRegimenContratacion());
-        return error != null ? error : mx.com.rocketnegocios.util.TipoTrabajador.errorContrato(tipoEmpleado, claveRegimen, claveContrato);
+        return mx.com.rocketnegocios.util.CargaTrabajador.errorCombinacion(tipoEmpleado, claveRegimen, regimenContratacion, claveContrato);
     }
 
     public void update() {
@@ -372,9 +364,15 @@ public class RnGcTrabajadoresTblController implements Serializable {
         List<String> rechazos = new ArrayList<>();
         int insertados = 0;
 
+        XSSFWorkbook workbook;
         try {
-            XSSFWorkbook workbook = new XSSFWorkbook(event.getFile().getInputstream());
-
+            workbook = new XSSFWorkbook(event.getFile().getInputstream());
+        } catch (Exception e) {
+            // Un archivo que no es Excel no se procesa: un solo mensaje y sin resumen de la carga.
+            JsfUtil.addErrorMessage(mx.com.rocketnegocios.util.PlantillaTrabajadores.ARCHIVO_NO_EXCEL);
+            return;
+        }
+        try {
             XSSFSheet sheet = workbook.getSheet("Trabajadores"); // nombre de la hoja
 
             if (sheet == null) {
@@ -385,6 +383,8 @@ public class RnGcTrabajadoresTblController implements Serializable {
             //int firstRow = sheet.getFirstRowNum();
             int firstRow = 5; // Encabezado en la fila 6 de Excel; los datos inician en la fila 7
             int lastRow = sheet.getLastRowNum();
+            // Cada catálogo se consulta una vez por descripción en toda la carga, no en cada fila.
+            mx.com.rocketnegocios.util.CargaTrabajador.Catalogos catalogos = catalogosDeCarga();
 
             for (int i = firstRow + 1; i <= lastRow; i++) { // omitir encabezado
                 Row row = sheet.getRow(i);
@@ -424,38 +424,16 @@ public class RnGcTrabajadoresTblController implements Serializable {
                     continue;
                 }
 
-                System.out.println("Fila " + filaExcel + " - Valores:");
-                System.out.println(
-                        "Tipo: " + sysAsim + ", "
-                        + "Nombre: " + nombre + ", "
-                        + "Apellido Paterno: " + apellidoPaterno + ", "
-                        + "Apellido Materno: " + apellidoMaterno + ", "
-                        + "CURP: " + curp + ", "
-                        + "RFC: " + rfc + ", "
-                        + "Régimen Fiscal: " + regimenFiscal + ", "
-                        + "NSS: " + nss + ", "
-                        + "Fecha Inicio: " + fechaInicioLaboral + ", "
-                        + "Salario Base: " + salarioBase + ", "
-                        + "SDI: " + salarioDiarioIntegrado + ", "
-                        + "Entidad: " + entidadFederativa + ", "
-                        + "CP: " + codigoPostal + ", "
-                        + "Régimen Contratación: " + regimenContratacion + ", "
-                        + "Riesgo Puesto: " + riesgoPuesto + ", "
-                        + "Tipo Contrato: " + tipoContrato + ", "
-                        + "Tipo Jornada: " + tipoJornada + ", "
-                        + "Sindicalizado: " + sindicalizado + ", "
-                        + "Email: " + email + ", "
-                        + "Observaciones: " + observaciones + ", "
-                        + "Puesto: " + puesto
-                );
-
-                if (!sysAsim.equalsIgnoreCase("Salariado") && !sysAsim.equalsIgnoreCase("Asimilado")) {
-                    rechazarFila(rechazos, filaExcel, "el tipo de trabajador debe ser 'Salariado' o 'Asimilado' (valor: '" + sysAsim + "').");
+                // Columna A: S o A (también «Salariado» o «Asimilado», que escribe el formulario del Excel).
+                String tipoDeLaFila = mx.com.rocketnegocios.util.PlantillaTrabajadores.tipoDeColumnaA(sysAsim);
+                if (tipoDeLaFila == null) {
+                    rechazarFila(rechazos, filaExcel, mx.com.rocketnegocios.util.PlantillaTrabajadores.errorTipo(sysAsim));
                     continue;
                 }
+                sysAsim = tipoDeLaFila;
                 // Datos obligatorios según el régimen (cliente, «Información nómina 12092026»).
                 RnGcNomTiporegimenTbl regimenDeLaFila = regimenFiscal == null || regimenFiscal.trim().isEmpty()
-                        ? null : ejbFacadeRegimen.obternerRegimenByDescripcion(regimenFiscal);
+                        ? null : catalogos.regimen(regimenFiscal);
                 String errorTipo = regimenDeLaFila == null ? null
                         : mx.com.rocketnegocios.util.ReglasNomina.revisarTipoTrabajador(sysAsim, regimenDeLaFila.getCveTipoRegimen());
                 if (errorTipo != null) {
@@ -515,237 +493,75 @@ public class RnGcTrabajadoresTblController implements Serializable {
                     continue; // Salta inserción
                 }
 
-                // Valicar que los catalogos exista para Salariado
-                if (sysAsim.equalsIgnoreCase("Salariado")) {
-                    SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");
-                    sdf.setLenient(false); // Para que no acepte fechas inválidas como 2023/02/30
-
-                    Date fechaInicioLaboralDate = null;
-                    try {
-                        fechaInicioLaboralDate = sdf.parse(fechaInicioLaboral);
-                    } catch (ParseException e) {
-                        rechazarFila(rechazos, filaExcel, "fecha inicio laboral inválida '" + fechaInicioLaboral + "' (formato esperado aaaa-mm-dd).");
-                        continue; // Sigue con la siguiente fila
-                    }
-
-                    RnGcNomTiporegimenTbl regimenFiscalTbl = ejbFacadeRegimen.obternerRegimenByDescripcion(regimenFiscal);
-                    // Validar si el resultado o la clave son nulas
-                    if (regimenFiscalTbl == null || regimenFiscalTbl.getCveTipoRegimen() == null) {
-                        rechazarFila(rechazos, filaExcel, "régimen fiscal no válido '" + regimenFiscal + "'.");
-                        continue; // pasa a la siguiente fila del archivo
-                    }
-
-                    // Aquí ya puedes usar el valor de cveTipoRegimen
-                    String claveRegimen = regimenFiscalTbl.getCveTipoRegimen();
-                    System.out.println("Clave de régimen obtenida: " + claveRegimen);
-
-                    RnGcNomEstadosTbl entidadFederativaTbl = ejbFacadeEstado.obtenerByNombre(entidadFederativa);
-                    // Validar si el resultado o la clave son nulas
-                    if (entidadFederativaTbl == null || entidadFederativaTbl.getNombre() == null) {
-                        rechazarFila(rechazos, filaExcel, "entidad federativa no válida '" + entidadFederativa + "'.");
-                        continue; // pasa a la siguiente fila del archivo
-                    }
-
-                    RnGcNomRiesgopuestoTbl riesgoPuestoTbl = ejbFacadeRiesgoPuesto.obtenerByDescripcion(riesgoPuesto);
-                    // Validar si el resultado o la clave son nulas
-                    if (riesgoPuestoTbl == null || riesgoPuestoTbl.getCveRiesgoPuesto() == null) {
-                        rechazarFila(rechazos, filaExcel, "riesgo del puesto no válido '" + riesgoPuesto + "'.");
-                        continue; // pasa a la siguiente fila del archivo
-                    }
-
-                    RnGcNomTipocontratoTbl tipoContratoTbl = ejbFacadeTipoContrato.obtenerByDescripcion(tipoContrato);
-                    // Validar si el resultado o la clave son nulas
-                    if (tipoContratoTbl == null || tipoContratoTbl.getCveTipoContrato() == null) {
-                        rechazarFila(rechazos, filaExcel, "tipo de contrato no válido '" + tipoContrato + "'.");
-                        continue; // pasa a la siguiente fila del archivo
-                    }
-
-                    RnGcNomTipojornadaTbl tipoJornadaTbl = ejbFacadeJornada.obtenerByDescripcion(tipoJornada);
-                    // Validar si el resultado o la clave son nulas
-                    if (tipoJornadaTbl == null || tipoJornadaTbl.getCveTipoJornada() == null) {
-                        rechazarFila(rechazos, filaExcel, "tipo de jornada no válido '" + tipoJornada + "'.");
-                        continue; // pasa a la siguiente fila del archivo
-                    }
-
-                    RnGcNomTiporegimencontratacionTbl regimenContratacionTbl = ejbFacadeTipoContratacion.obternerRegimenContratacionByDescripcion(regimenContratacion);
-                    // Validar si el resultado o la clave son nulas
-                    if (regimenContratacionTbl == null || regimenContratacionTbl.getCveTipoRegimenContratacion() == null) {
-                        rechazarFila(rechazos, filaExcel, "régimen de contratación no válido '" + regimenContratacion + "'.");
-                        continue; // pasa a la siguiente fila del archivo
-                    }
-                    String errorCombinacionFila = errorCombinacion(sysAsim, regimenFiscalTbl.getCveTipoRegimen(),
-                            regimenContratacionTbl, tipoContratoTbl.getCveTipoContrato());
-                    if (errorCombinacionFila != null) {
-                        rechazarFila(rechazos, filaExcel, errorCombinacionFila);
-                        continue;
-                    }
-
-                    RnGcTrabajadoresTbl nuevoTrabajador = new RnGcTrabajadoresTbl();
-                    nuevoTrabajador.setTipoEmpleado("Salariado");
-                    nuevoTrabajador.setNombre(nombre.toUpperCase());
-                    nuevoTrabajador.setApPaterno(apellidoPaterno.toUpperCase());
-                    nuevoTrabajador.setApMaterno(apellidoMaterno.toUpperCase());
-                    nuevoTrabajador.setCurp(curp.toUpperCase());
-                    nuevoTrabajador.setRfc(rfc.toUpperCase());
-                    nuevoTrabajador.setTipoPersona(regimenFiscalTbl.getCveTipoRegimen());
-                    nuevoTrabajador.setRegimenFicalId(regimenFiscalTbl);
-                    nuevoTrabajador.setNss(nss.toUpperCase());
-                    nuevoTrabajador.setFechaInicio(fechaInicioLaboralDate);
-                    nuevoTrabajador.setSalarioBase(salarioBase);
-                    nuevoTrabajador.setSdi(salarioDiarioIntegrado);
-                    nuevoTrabajador.setEstadoId(entidadFederativaTbl.getId());
-                    nuevoTrabajador.setEntidadFederativaId(entidadFederativaTbl);
-                    nuevoTrabajador.setCodigoPostal(codigoPostal);
-                    nuevoTrabajador.setRegimenContratacionId(regimenContratacionTbl);
-                    nuevoTrabajador.setRiesgoPuestoTblId(riesgoPuestoTbl);
-                    nuevoTrabajador.setTipoContratoId(tipoContratoTbl.getId());
-                    nuevoTrabajador.setTipoJornadaTblId(tipoJornadaTbl);
-                    nuevoTrabajador.setSindicalizado(
-                            "si".equalsIgnoreCase(sindicalizado) ? "S" : "N"
-                    );
-                    nuevoTrabajador.setPuesto(puesto);
-                    nuevoTrabajador.setEmail1(email.toLowerCase());
-                    nuevoTrabajador.setObservaciones(observaciones);
-                    nuevoTrabajador.setNoTrabajador(ejbFacade.obtenerSiguienteNoTrabajador(usuarioFirmado.obtenerIdUsuario()));
-
-                    // Persistir en la base de datos
-                    Date now = new Date();
-                    nuevoTrabajador.setCreadoPor(usuarioFirmado.obtenerIdUsuario());
-                    nuevoTrabajador.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
-                    nuevoTrabajador.setFechaCreacion(now);
-                    nuevoTrabajador.setUltimaFechaActualizacion(now);
-
-                    String nombreCompleto = nombre.toUpperCase() + " " + apellidoPaterno.toUpperCase() + " " + apellidoMaterno.toUpperCase();
-                    nuevoTrabajador.setNombreCompleto(nombreCompleto);
-
-                    if (insertarTrabajador(nuevoTrabajador, filaExcel, rechazos)) {
-                        insertados++;
-                    }
+                // Catálogos y armado del trabajador: una sola rama para salariados y asimilados.
+                mx.com.rocketnegocios.util.CargaTrabajador.Resultado resultado = mx.com.rocketnegocios.util.CargaTrabajador.construir(
+                        mx.com.rocketnegocios.util.CargaTrabajador.Fila.deCeldas(new String[]{sysAsim, nombre, apellidoPaterno,
+                            apellidoMaterno, curp, rfc, regimenFiscal, nss, fechaInicioLaboral, salarioBase, salarioDiarioIntegrado,
+                            entidadFederativa, codigoPostal, regimenContratacion, riesgoPuesto, tipoContrato, tipoJornada,
+                            sindicalizado, email, observaciones, puesto}), catalogos);
+                if (resultado.getError() != null) {
+                    rechazarFila(rechazos, filaExcel, resultado.getError());
+                    continue;
                 }
-
-                // Valicar que los catalogos exista para Asimilado
-                if ("Asimilado".equalsIgnoreCase(sysAsim)) {
-                    System.out.println("Entro a Asimilado");
-
-                    // Parsear fecha de inicio laboral solo si tiene valor
-                    Date fechaInicioLaboralDate = null;
-                    if (!fechaInicioLaboral.isEmpty()) {
-                        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");
-                        sdf.setLenient(false); // No aceptar fechas inválidas
-                        try {
-                            fechaInicioLaboralDate = sdf.parse(fechaInicioLaboral);
-                        } catch (ParseException e) {
-                            rechazarFila(rechazos, filaExcel, "fecha inicio laboral inválida '" + fechaInicioLaboral + "' (formato esperado aaaa-mm-dd).");
-                            continue; // pasa a la siguiente fila
-                        }
-                    }
-
-                    // Obtener entidades obligatorias
-                    RnGcNomTiporegimenTbl regimenFiscalTbl = ejbFacadeRegimen.obternerRegimenByDescripcion(regimenFiscal);
-                    RnGcNomTiporegimencontratacionTbl regimenContratacionTbl = ejbFacadeTipoContratacion.obternerRegimenContratacionByDescripcion(regimenContratacion);
-
-                    // Validar obligatorios (entidades)
-                    if (regimenFiscalTbl == null || regimenFiscalTbl.getCveTipoRegimen() == null) {
-                        rechazarFila(rechazos, filaExcel, "régimen fiscal no válido '" + regimenFiscal + "'.");
-                        continue;
-                    }
-                    if (regimenContratacionTbl == null || regimenContratacionTbl.getCveTipoRegimenContratacion() == null) {
-                        rechazarFila(rechazos, filaExcel, "régimen de contratación no válido '" + regimenContratacion + "'.");
-                        continue;
-                    }
-
-                    // Obtener entidades opcionales si tienen valor
-                    RnGcNomEstadosTbl entidadFederativaTbl = null;
-                    if (!entidadFederativa.isEmpty()) {
-                        entidadFederativaTbl = ejbFacadeEstado.obtenerByNombre(entidadFederativa);
-                        if (entidadFederativaTbl == null) {
-                            System.out.println("Estado no encontrado, se dejará null para la fila " + filaExcel);
-                        }
-                    }
-
-                    RnGcNomRiesgopuestoTbl riesgoPuestoTbl = null;
-                    if (!riesgoPuesto.isEmpty()) {
-                        riesgoPuestoTbl = ejbFacadeRiesgoPuesto.obtenerByDescripcion(riesgoPuesto);
-                        if (riesgoPuestoTbl == null) {
-                            System.out.println("Riesgo de puesto no encontrado, se dejará null para la fila " + filaExcel);
-                        }
-                    }
-
-                    RnGcNomTipocontratoTbl tipoContratoTbl = null;
-                    if (!tipoContrato.isEmpty()) {
-                        tipoContratoTbl = ejbFacadeTipoContrato.obtenerByDescripcion(tipoContrato);
-                        if (tipoContratoTbl == null) {
-                            System.out.println("Tipo de contrato no encontrado, se dejará null para la fila " + filaExcel);
-                        }
-                    }
-                    String errorCombinacionFila = errorCombinacion(sysAsim, regimenFiscalTbl.getCveTipoRegimen(),
-                            regimenContratacionTbl, tipoContratoTbl == null ? null : tipoContratoTbl.getCveTipoContrato());
-                    if (errorCombinacionFila != null) {
-                        rechazarFila(rechazos, filaExcel, errorCombinacionFila);
-                        continue;
-                    }
-
-                    RnGcNomTipojornadaTbl tipoJornadaTbl = null;
-                    if (!tipoJornada.isEmpty()) {
-                        tipoJornadaTbl = ejbFacadeJornada.obtenerByDescripcion(tipoJornada);
-                        if (tipoJornadaTbl == null) {
-                            System.out.println("Tipo de jornada no encontrado, se dejará null para la fila " + filaExcel);
-                        }
-                    }
-
-                    // Crear el trabajador
-                    RnGcTrabajadoresTbl nuevoTrabajador = new RnGcTrabajadoresTbl();
-                    nuevoTrabajador.setTipoEmpleado("Asimilado");
-                    nuevoTrabajador.setNombre(nombre.toUpperCase());
-                    nuevoTrabajador.setApPaterno(apellidoPaterno.toUpperCase());
-                    nuevoTrabajador.setApMaterno(apellidoMaterno.toUpperCase());
-                    nuevoTrabajador.setCurp(curp.toUpperCase());
-                    nuevoTrabajador.setRfc(rfc.toUpperCase());
-                    nuevoTrabajador.setTipoPersona(regimenFiscalTbl.getCveTipoRegimen());
-                    nuevoTrabajador.setRegimenFicalId(regimenFiscalTbl);
-                    nuevoTrabajador.setNss(nss.toUpperCase());
-                    nuevoTrabajador.setFechaInicio(fechaInicioLaboralDate);
-                    nuevoTrabajador.setSalarioBase(salarioBase);
-                    nuevoTrabajador.setSdi(salarioDiarioIntegrado);
-                    nuevoTrabajador.setEstadoId(entidadFederativaTbl != null ? entidadFederativaTbl.getId() : null);
-                    nuevoTrabajador.setEntidadFederativaId(entidadFederativaTbl);
-                    nuevoTrabajador.setCodigoPostal(codigoPostal);
-                    nuevoTrabajador.setRegimenContratacionId(regimenContratacionTbl);
-                    nuevoTrabajador.setRiesgoPuestoTblId(riesgoPuestoTbl);
-                    nuevoTrabajador.setTipoContratoId(tipoContratoTbl != null ? tipoContratoTbl.getId() : null);
-                    nuevoTrabajador.setTipoJornadaTblId(tipoJornadaTbl);
-                    nuevoTrabajador.setSindicalizado("si".equalsIgnoreCase(sindicalizado) ? "S" : "N");
-                    nuevoTrabajador.setPuesto(puesto.isEmpty() ? null : puesto);
-                    nuevoTrabajador.setEmail1(email.toLowerCase());
-                    nuevoTrabajador.setObservaciones(observaciones);
-                    nuevoTrabajador.setNoTrabajador(ejbFacade.obtenerSiguienteNoTrabajador(usuarioFirmado.obtenerIdUsuario()));
-                    // El asimilado no lleva datos de sueldos aunque vengan en la plantilla
-                    mx.com.rocketnegocios.util.TipoTrabajador.quitarDatosQueNoLleva(nuevoTrabajador);
-
-                    // Fechas y usuario
-                    Date now = new Date();
-                    nuevoTrabajador.setCreadoPor(usuarioFirmado.obtenerIdUsuario());
-                    nuevoTrabajador.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
-                    nuevoTrabajador.setFechaCreacion(now);
-                    nuevoTrabajador.setUltimaFechaActualizacion(now);
-
-                    // Nombre completo
-                    String nombreCompleto = nombre.toUpperCase() + " " + apellidoPaterno.toUpperCase() + " " + apellidoMaterno.toUpperCase();
-                    nuevoTrabajador.setNombreCompleto(nombreCompleto);
-
-                    if (insertarTrabajador(nuevoTrabajador, filaExcel, rechazos)) {
-                        insertados++;
-                    }
+                RnGcTrabajadoresTbl nuevoTrabajador = resultado.getTrabajador();
+                nuevoTrabajador.setNoTrabajador(ejbFacade.obtenerSiguienteNoTrabajador(usuarioFirmado.obtenerIdUsuario()));
+                Date now = new Date();
+                nuevoTrabajador.setCreadoPor(usuarioFirmado.obtenerIdUsuario());
+                nuevoTrabajador.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
+                nuevoTrabajador.setFechaCreacion(now);
+                nuevoTrabajador.setUltimaFechaActualizacion(now);
+                if (insertarTrabajador(nuevoTrabajador, filaExcel, rechazos)) {
+                    insertados++;
                 }
-
             }
         } catch (Exception e) {
-            System.err.println("Error al leer la plantilla: " + e.getMessage());
-            e.printStackTrace();
+            java.util.logging.Logger.getLogger(RnGcTrabajadoresTblController.class.getName())
+                    .log(java.util.logging.Level.SEVERE, "Error al leer la plantilla de trabajadores", e);
             JsfUtil.addErrorMessage("Error al leer la plantilla: " + e.getMessage());
         }
 
         mostrarResumenCarga(insertados, rechazos);
+    }
+
+    /** Catálogos de la carga de trabajadores, cada uno consultado una vez por descripción. */
+    private mx.com.rocketnegocios.util.CargaTrabajador.Catalogos catalogosDeCarga() {
+        final mx.com.rocketnegocios.util.ConsultasCarga.Memo<String, RnGcNomTiporegimenTbl> regimenes
+                = new mx.com.rocketnegocios.util.ConsultasCarga.Memo<>(ejbFacadeRegimen::obternerRegimenByDescripcion);
+        final mx.com.rocketnegocios.util.ConsultasCarga.Memo<String, RnGcNomTiporegimencontratacionTbl> contrataciones
+                = new mx.com.rocketnegocios.util.ConsultasCarga.Memo<>(ejbFacadeTipoContratacion::obternerRegimenContratacionByDescripcion);
+        final mx.com.rocketnegocios.util.ConsultasCarga.Memo<String, RnGcNomEstadosTbl> estados
+                = new mx.com.rocketnegocios.util.ConsultasCarga.Memo<>(ejbFacadeEstado::obtenerByNombre);
+        final mx.com.rocketnegocios.util.ConsultasCarga.Memo<String, RnGcNomRiesgopuestoTbl> riesgos
+                = new mx.com.rocketnegocios.util.ConsultasCarga.Memo<>(ejbFacadeRiesgoPuesto::obtenerByDescripcion);
+        final mx.com.rocketnegocios.util.ConsultasCarga.Memo<String, RnGcNomTipocontratoTbl> contratos
+                = new mx.com.rocketnegocios.util.ConsultasCarga.Memo<>(ejbFacadeTipoContrato::obtenerByDescripcion);
+        final mx.com.rocketnegocios.util.ConsultasCarga.Memo<String, RnGcNomTipojornadaTbl> jornadas
+                = new mx.com.rocketnegocios.util.ConsultasCarga.Memo<>(ejbFacadeJornada::obtenerByDescripcion);
+        return new mx.com.rocketnegocios.util.CargaTrabajador.Catalogos() {
+            public RnGcNomTiporegimenTbl regimen(String d) {
+                return regimenes.get(d);
+            }
+
+            public RnGcNomTiporegimencontratacionTbl regimenContratacion(String d) {
+                return contrataciones.get(d);
+            }
+
+            public RnGcNomEstadosTbl estado(String d) {
+                return estados.get(d);
+            }
+
+            public RnGcNomRiesgopuestoTbl riesgo(String d) {
+                return riesgos.get(d);
+            }
+
+            public RnGcNomTipocontratoTbl contrato(String d) {
+                return contratos.get(d);
+            }
+
+            public RnGcNomTipojornadaTbl jornada(String d) {
+                return jornadas.get(d);
+            }
+        };
     }
 
     private boolean insertarTrabajador(RnGcTrabajadoresTbl nuevoTrabajador, int filaExcel, List<String> rechazos) {
