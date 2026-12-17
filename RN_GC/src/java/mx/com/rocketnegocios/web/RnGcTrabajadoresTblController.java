@@ -369,8 +369,6 @@ public class RnGcTrabajadoresTblController implements Serializable {
     private static final int MAX_MENSAJES_RECHAZO = 20;
 
     public void leerPlantilla(FileUploadEvent event) throws IOException {
-        System.out.println("Archivo recibido: " + event.getFile().getFileName());
-
         List<String> rechazos = new ArrayList<>();
         int insertados = 0;
 
@@ -380,7 +378,6 @@ public class RnGcTrabajadoresTblController implements Serializable {
             XSSFSheet sheet = workbook.getSheet("Trabajadores"); // nombre de la hoja
 
             if (sheet == null) {
-                System.out.println("No se encontró una hoja llamada 'Trabajadores'.");
                 JsfUtil.addErrorMessage("El archivo no contiene una hoja llamada 'Trabajadores'.");
                 return;
             }
@@ -753,22 +750,18 @@ public class RnGcTrabajadoresTblController implements Serializable {
 
     private boolean insertarTrabajador(RnGcTrabajadoresTbl nuevoTrabajador, int filaExcel, List<String> rechazos) {
         try {
-            System.out.println("Trabajador : " + nuevoTrabajador);
             getFacade().create(nuevoTrabajador);
-            System.out.println("ID generado: " + nuevoTrabajador.getId());
-            System.out.println("Trabajador insertado exitosamente en la fila " + filaExcel);
             return true;
         } catch (Exception ex) {
-            System.err.println("Error al insertar trabajador en la fila " + filaExcel + ": " + ex.getMessage());
+            java.util.logging.Logger.getLogger(RnGcTrabajadoresTblController.class.getName())
+                    .log(java.util.logging.Level.WARNING, "No se pudo guardar el trabajador de la fila " + filaExcel, ex);
             rechazarFila(rechazos, filaExcel, "error al guardar el trabajador (" + ex.getMessage() + ").");
             return false;
         }
     }
 
     private void rechazarFila(List<String> rechazos, int filaExcel, String motivo) {
-        String mensaje = "Fila " + filaExcel + ": " + motivo;
-        System.out.println(mensaje);
-        rechazos.add(mensaje);
+        rechazos.add("Fila " + filaExcel + ": " + motivo);
     }
 
     private void validarObligatorio(List<String> faltantes, String valor, String campo) {
@@ -785,7 +778,6 @@ public class RnGcTrabajadoresTblController implements Serializable {
 
     private void mostrarResumenCarga(int insertados, List<String> rechazos) {
         String resumen = "Carga de trabajadores terminada: " + insertados + " insertados, " + rechazos.size() + " rechazados.";
-        System.out.println(resumen);
         if (rechazos.isEmpty()) {
             JsfUtil.addSuccessMessage(resumen);
             return;
@@ -854,13 +846,9 @@ public class RnGcTrabajadoresTblController implements Serializable {
     }
 
     public void descargaPlantilla() throws IOException {
-        System.out.println("descargarPlantilla");
         File plantilla = new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Archivos/Trabajadores_Formulario.xlsm"));
-        System.out.println("plantilla: " + plantilla);
         byte[] aux = FileUtils.readFileToByteArray(plantilla);
-        System.out.println("aux: " + aux);
         InputStream streamPlantilla = new ByteArrayInputStream(aux);
-        System.out.println("streamPlantilla: " + streamPlantilla);
         downLoadFile = new DefaultStreamedContent(streamPlantilla,
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 "plantilla_trabajadores_" + new SimpleDateFormat("dd-MM-yyyy HH:mm:ss").format(new Date()).concat(".xlsm"));
