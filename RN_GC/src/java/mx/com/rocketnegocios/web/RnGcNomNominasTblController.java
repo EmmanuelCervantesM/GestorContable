@@ -2008,9 +2008,11 @@ public class RnGcNomNominasTblController implements Serializable {
                 JsfUtil.addErrorMessage("No se encontró la plantilla de nómina para descargar");
                 return;
             }
-            // Se descarga con el registro patronal y la razón social de la cuenta conectada.
-            byte[] aux = mx.com.rocketnegocios.util.PlantillaNomina.paraCuenta(FileUtils.readFileToByteArray(plantilla),
-                    usuarioFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario()));
+            // Se descarga con el registro patronal y la razón social de la cuenta conectada y, para no
+            // teclear 1000 trabajadores, prellenada: con una nómina elegida en la lista, sus trabajadores
+            // e importes; sin nómina elegida, los trabajadores de la cuenta sin importes.
+            byte[] aux = mx.com.rocketnegocios.util.PlantillaNomina.prellenada(FileUtils.readFileToByteArray(plantilla),
+                    usuarioFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario()), encabezadoAnterior(), recibosParaPlantilla());
             InputStream streamPlantilla = new ByteArrayInputStream(aux);
             downLoadFile = new DefaultStreamedContent(streamPlantilla,
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -2019,6 +2021,56 @@ public class RnGcNomNominasTblController implements Serializable {
             System.err.println("Ocurrio un error al descargar la plantilla de nomina");
             JsfUtil.addErrorMessage("Ocurrió un error al descargar la plantilla de nómina");
         }
+    }
+
+    /** Encabezado de la nómina elegida en la lista; {@code null} si no hay una elegida. */
+    private mx.com.rocketnegocios.util.PlantillaNomina.Encabezado encabezadoAnterior() {
+        if (selected == null || selected.getId() == null) {
+            return null;
+        }
+        return new mx.com.rocketnegocios.util.PlantillaNomina.Encabezado(selected.getNombreNomina(),
+                selected.getTipoNominaId() == null ? null : selected.getTipoNominaId().getDescripcion(),
+                selected.getPeriodicidadPagoId() == null ? null : selected.getPeriodicidadPagoId().getDescripcion(),
+                selected.getOrigenRecursoId() == null ? null : selected.getOrigenRecursoId().getDescripcion());
+    }
+
+    /**
+     * Trabajadores de la plantilla prellenada. Con una nómina elegida, sus recibos con sus líneas, leídas
+     * en una sola consulta; si no, los trabajadores de la cuenta sin líneas.
+     */
+    private List<mx.com.rocketnegocios.util.PlantillaNomina.Recibo> recibosParaPlantilla() {
+        List<mx.com.rocketnegocios.util.PlantillaNomina.Recibo> recibos = new ArrayList<>();
+        RnGcNomSolicitudesTbl anterior = selected == null || selected.getId() == null ? null : solicitudFacade.obtenerXNomina(selected.getId());
+        List<RnGcNomSolicitudTrabajadorTbl> recibosAnteriores = anterior == null ? null : soliTrabajadorFacade.obtenerXSolicitud(anterior);
+        if (recibosAnteriores == null || recibosAnteriores.isEmpty()) {
+            for (RnGcTrabajadoresTbl t : trabajadorFacade.trabajadoresCreadoPor(usuarioFirmado.obtenerIdUsuario())) {
+                recibos.add(new mx.com.rocketnegocios.util.PlantillaNomina.Recibo(t, null));
+            }
+            return recibos;
+        }
+        java.util.Map<Integer, List<RnGcNomSolicitudesLineasTbl>> lineas = new java.util.HashMap<>();
+        int menor = Integer.MAX_VALUE;
+        int mayor = Integer.MIN_VALUE;
+        for (RnGcNomSolicitudTrabajadorTbl r : recibosAnteriores) {
+            lineas.put(r.getId(), new ArrayList<RnGcNomSolicitudesLineasTbl>());
+            menor = Math.min(menor, r.getId());
+            mayor = Math.max(mayor, r.getId());
+        }
+        List<RnGcNomSolicitudesLineasTbl> todas = solicitudesLineasFacade.obtenerXSoliTrabajador(menor, mayor);
+        for (RnGcNomSolicitudesLineasTbl l : todas == null ? new ArrayList<RnGcNomSolicitudesLineasTbl>() : todas) {
+            // El rango de ids puede traer recibos de otra nómina: solo se toman los de esta.
+            List<RnGcNomSolicitudesLineasTbl> delRecibo = lineas.get(l.getSolicitudTrabajadorId());
+            if (delRecibo != null) {
+                delRecibo.add(l);
+            }
+        }
+        for (RnGcNomSolicitudTrabajadorTbl r : recibosAnteriores) {
+            if (r.getTrabajadorId() != null) {
+                recibos.add(new mx.com.rocketnegocios.util.PlantillaNomina.Recibo(r.getTrabajadorId(), lineas.get(r.getId()),
+                        r.getMontoRecursoPropio()));
+            }
+        }
+        return recibos;
     }
 
     public void eliminarDatos() {
