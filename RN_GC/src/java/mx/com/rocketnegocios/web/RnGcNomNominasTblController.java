@@ -720,9 +720,16 @@ public class RnGcNomNominasTblController implements Serializable {
             avisosCarga.add(r.aviso());
         }
         guardarPlantilla(archivo);
+        FacesMessage.Severity peor = FacesContext.getCurrentInstance().getMaximumSeverity();
+        if (peor != null && peor.compareTo(FacesMessage.SEVERITY_ERROR) >= 0) {
+            return; // el error ya está en pantalla; la ventana sigue abierta para cargar otro archivo
+        }
+        PrimeFaces.current().executeScript("PF('RnGcNominaTblDocDialog').hide()");
         if (!avisosCarga.isEmpty()) {
             PrimeFaces.current().ajax().update("ResultadoCargaForm");
             PrimeFaces.current().executeScript("PF('ResultadoCargaDialog').show()");
+        } else {
+            JsfUtil.addSuccessMessage("Nómina «" + selected.getNombreNomina() + "» cargada.");
         }
     }
 
