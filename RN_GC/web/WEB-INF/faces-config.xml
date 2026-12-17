@@ -11,6 +11,7 @@
         </navigation-case>
     </navigation-rule>
     <application>
+        <message-bundle>MensajesJsf</message-bundle>
         <resource-bundle>
             <base-name>/Bundle</base-name>
             <var>bundle</var>

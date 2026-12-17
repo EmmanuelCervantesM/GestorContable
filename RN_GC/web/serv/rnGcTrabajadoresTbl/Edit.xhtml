@@ -34,31 +34,31 @@
                         <p:inputText id="noEmpleado" value="#{rnGcTrabajadoresTblController.selected.noTrabajador}" title="No. Empleado" readonly="true"/>
                         
                         <p:outputLabel value="#{bundle.CreateRnGcTrabajadoresTblLabel_nombre}" for="nombre" />
-                        <p:inputText id="nombre" value="#{rnGcTrabajadoresTblController.selected.nombre}" title="#{bundle.CreateRnGcTrabajadoresTblTitle_nombre}" required="true" />
+                        <p:inputText id="nombre" label="Nombre" value="#{rnGcTrabajadoresTblController.selected.nombre}" title="#{bundle.CreateRnGcTrabajadoresTblTitle_nombre}" required="true" />
                         
                         <p:outputLabel value="#{bundle.CreateRnGcTrabajadoresTblLabel_apPaterno}" for="apPaterno" />   
-                        <p:inputText id="apPaterno" value="#{rnGcTrabajadoresTblController.selected.apPaterno}" title="#{bundle.CreateRnGcTrabajadoresTblTitle_apPaterno}" required="true"  />
+                        <p:inputText id="apPaterno" label="Apellido Paterno" value="#{rnGcTrabajadoresTblController.selected.apPaterno}" title="#{bundle.CreateRnGcTrabajadoresTblTitle_apPaterno}" required="true"  />
                         
                         <p:outputLabel value="#{bundle.CreateRnGcTrabajadoresTblLabel_apMaterno}" for="apMaterno" />                     
-                        <p:inputText id="apMaterno" value="#{rnGcTrabajadoresTblController.selected.apMaterno}" title="#{bundle.CreateRnGcTrabajadoresTblTitle_apMaterno}" required="true"  />
+                        <p:inputText id="apMaterno" label="Apellido Materno" value="#{rnGcTrabajadoresTblController.selected.apMaterno}" title="#{bundle.CreateRnGcTrabajadoresTblTitle_apMaterno}" required="true"  />
                         
                         <p:outputLabel value="#{bundle.CreateRnGcTrabajadoresTblLabel_curp}" for="curp"  />
-                        <p:inputText id="curp" value="#{rnGcTrabajadoresTblController.selected.curp}" title="#{bundle.CreateRnGcTrabajadoresTblTitle_curp}"   maxlength="18"  required="true" />
+                        <p:inputText id="curp" label="CURP" value="#{rnGcTrabajadoresTblController.selected.curp}" title="#{bundle.CreateRnGcTrabajadoresTblTitle_curp}"   maxlength="18"  required="true" />
                                   
                         <p:outputLabel value="#{bundle.CreateRnGcTrabajadoresTblLabel_rfc}" for="rfc" />
-                        <p:inputText id="rfc" value="#{rnGcTrabajadoresTblController.selected.rfc}" title="#{bundle.CreateRnGcTrabajadoresTblTitle_rfc}"  maxlength="13"  required="true"/>
+                        <p:inputText id="rfc" label="RFC" value="#{rnGcTrabajadoresTblController.selected.rfc}" title="#{bundle.CreateRnGcTrabajadoresTblTitle_rfc}"  maxlength="13"  required="true"/>
                        
                         <p:outputLabel id="lbl_nss" value="#{bundle.CreateRnGcTrabajadoresTblLabel_nss}" for="nss" />
-                        <p:inputText id="nss" disabled="#{rnGcTrabajadoresTblController.esAsimilado()}" value="#{rnGcTrabajadoresTblController.selected.nss}" title="#{bundle.CreateRnGcTrabajadoresTblTitle_nss}" required="#{rnGcTrabajadoresTblController.esSalariado()}"/>                    
+                        <p:inputText id="nss" label="NSS" disabled="#{rnGcTrabajadoresTblController.esAsimilado()}" value="#{rnGcTrabajadoresTblController.selected.nss}" title="#{bundle.CreateRnGcTrabajadoresTblTitle_nss}" required="#{rnGcTrabajadoresTblController.esSalariado()}"/>                    
                         
                         <p:outputLabel id="lbl_salarioBase" value="Salario Base" for="salarioBase" />
                         <p:inputNumber id="salarioBase" disabled="#{rnGcTrabajadoresTblController.esAsimilado()}" value="#{rnGcTrabajadoresTblController.selected.salarioBase}" title="Salario Base" required="#{rnGcTrabajadoresTblController.esSalariado()}"  decimalSeparator="." decimalPlaces="2" thousandSeparator="" />
                         
                         <p:outputLabel id="lbl_sdi" value="#{bundle.CreateRnGcTrabajadoresTblLabel_sdi}" for="sdi" />
-                        <p:inputNumber  id="sdi" disabled="#{rnGcTrabajadoresTblController.esAsimilado()}" value="#{rnGcTrabajadoresTblController.selected.sdi}" title="#{bundle.CreateRnGcTrabajadoresTblTitle_sdi}" required="#{rnGcTrabajadoresTblController.esSalariado()}" decimalSeparator="." decimalPlaces="2" thousandSeparator="" />
+                        <p:inputNumber  id="sdi" label="SDI" disabled="#{rnGcTrabajadoresTblController.esAsimilado()}" value="#{rnGcTrabajadoresTblController.selected.sdi}" title="#{bundle.CreateRnGcTrabajadoresTblTitle_sdi}" required="#{rnGcTrabajadoresTblController.esSalariado()}" decimalSeparator="." decimalPlaces="2" thousandSeparator="" />
                         
                         <p:outputLabel value="#{bundle.CreateRnGcTrabajadoresTblLabel_tipoPersona}" for="tipoPersona" />
-                        <p:selectOneMenu id="tipoPersona" style="width: 120px" value="#{rnGcTrabajadoresTblController.selected.tipoPersona}" title="#{bundle.CreateRnGcTrabajadoresTblTitle_tipoPersona}" required="true" >
+                        <p:selectOneMenu id="tipoPersona" label="Tipo Persona" style="width: 120px" value="#{rnGcTrabajadoresTblController.selected.tipoPersona}" title="#{bundle.CreateRnGcTrabajadoresTblTitle_tipoPersona}" required="true" >
                             <f:selectItem itemLabel="Selecciona Tipo Regimen"/>
                             <f:selectItems value="#{rnGcTrabajadoresTblController.regimenesDelTipo}" var="regimen"
                                            itemLabel="#{regimen.cveTipoRegimen} - #{regimen.descripcion}"
@@ -114,7 +114,7 @@
                         </p:selectOneMenu>
                         
                         <p:outputLabel id="lbl_puesto" value="#{bundle.CreateRnGcTrabajadoresTblLabel_puesto}" for="puesto" />
-                        <p:inputText id="puesto" disabled="#{rnGcTrabajadoresTblController.esAsimilado()}" value="#{rnGcTrabajadoresTblController.selected.puesto}" title="#{bundle.CreateRnGcTrabajadoresTblTitle_puesto}" maxlength="100" required="#{rnGcTrabajadoresTblController.esSalariado()}"/>
+                        <p:inputText id="puesto" label="Puesto" disabled="#{rnGcTrabajadoresTblController.esAsimilado()}" value="#{rnGcTrabajadoresTblController.selected.puesto}" title="#{bundle.CreateRnGcTrabajadoresTblTitle_puesto}" maxlength="100" required="#{rnGcTrabajadoresTblController.esSalariado()}"/>
                         
                         <p:outputLabel id="lbl_tipoJornada" value="Tipo de Jornada" for="tipoJornada" />
                         <p:selectOneMenu id="tipoJornada" disabled="#{rnGcTrabajadoresTblController.esAsimilado()}"  value="#{rnGcTrabajadoresTblController.selected.tipoJornadaTblId}"  style="width: 120px" title="#{bundle.CreateRnGcTrabajadoresTblTitle_tipoPersona}" required="#{rnGcTrabajadoresTblController.esSalariado()}" >
