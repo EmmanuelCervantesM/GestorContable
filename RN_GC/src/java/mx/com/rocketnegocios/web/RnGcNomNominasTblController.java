@@ -1287,8 +1287,9 @@ public class RnGcNomNominasTblController implements Serializable {
             XSSFWorkbook excel = new XSSFWorkbook(new ByteArrayInputStream(archivo));
             XSSFSheet sheet = excel.getSheetAt(0);
 
-            // 1. VALIDAR ENCABEZADO (D2, D3, D4, D6, D7, D8, D9, D10, D11)
-            int[] filasCabecera = {1, 2, 3, 5, 6, 7, 8, 9, 10}; // índice base 0
+            // 1. VALIDAR ENCABEZADO (D3, D4, D6, D7, D8, D9, D10, D11). D2 se revisa por trabajador:
+            // solo los de sueldos (TipoContrato 01 a 08) llevan registro patronal (NOM42 y NOM43).
+            int[] filasCabecera = {2, 3, 5, 6, 7, 8, 9, 10}; // índice base 0
             for (int fila : filasCabecera) {
                 Row row = sheet.getRow(fila);
                 Cell cell = (row != null) ? row.getCell(3) : null;
@@ -1360,6 +1361,11 @@ public class RnGcNomNominasTblController implements Serializable {
             }
             boolean ingresosMixtos = nominaGobierno && origenDeLaPlantilla != null
                     && mx.com.rocketnegocios.util.EntidadSncfNomina.MIXTOS.equals(origenDeLaPlantilla.getCveOrigenRecurso());
+
+            Row filaD2 = sheet.getRow(1);
+            Cell celdaD2 = filaD2 == null ? null : filaD2.getCell(3);
+            String valorD2 = esCeldaVacia(celdaD2) ? "" : obtenerValorCeldaComoTexto(celdaD2);
+            boolean faltaD2Avisado = false;
 
             // 2. VALIDAR DATOS DE EMPLEADOS desde fila 17 (índice 16)
             int filaActual = 16;

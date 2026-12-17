@@ -34,6 +34,24 @@ public final class PlantillaNomina {
         }
     }
 
+    /**
+     * Revisión de D2 (registro patronal) para una fila de trabajador. Por NOM42 y NOM43 el
+     * RegistroPatronal solo va con TipoContrato del 01 al 08 (sueldos); con asimilados (09, 10 o
+     * 99) no sale en el XML, así que D2 vacía solo es error si el trabajador es de sueldos.
+     *
+     * @return el mensaje para el usuario, o {@code null} si está bien
+     */
+    public static String errorRegistroPatronal(String valorD2, int filaExcel, String tipoContrato) {
+        if (valorD2 != null && !valorD2.trim().isEmpty()) {
+            return null;
+        }
+        if (!ReglasNomina.llevaRegistroPatronal(tipoContrato)) {
+            return null;
+        }
+        return "La celda D2 (registro patronal) está vacía y la fila " + filaExcel + " es de sueldos (TipoContrato "
+                + tipoContrato.trim() + "); con TipoContrato 01 a 08 el recibo lleva el registro patronal.";
+    }
+
     /** Escribe el texto en la columna D de la fila; vacío o {@code null} no escribe nada. */
     private static void escribir(XSSFSheet hoja, int fila, String texto) {
         if (texto == null || texto.trim().isEmpty()) {
