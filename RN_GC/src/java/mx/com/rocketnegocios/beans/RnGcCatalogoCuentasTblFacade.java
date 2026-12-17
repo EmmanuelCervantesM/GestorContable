@@ -780,7 +780,7 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
 
                 "        CASE " +
                 "            WHEN COUNT(DISTINCT CASE WHEN ph.id IS NOT NULL THEN ph.id END) = 1 " +
-                "                THEN CAST(MAX(CASE WHEN ph.id IS NOT NULL THEN ph.id END) AS CHAR) " +
+                "                THEN CAST(MAX(CASE WHEN ph.id IS NOT NULL THEN ph.numeroPoliza END) AS CHAR) " +
                 "            WHEN COUNT(DISTINCT CASE WHEN ph.id IS NOT NULL THEN ph.id END) > 1 " +
                 "                THEN 'VARIAS' " +
                 "            ELSE '' " +
@@ -1177,7 +1177,8 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
                 "    TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) AS numeroCuenta, " +
                 "    ct.descripcionCuenta, " +
                 "    COALESCE(pl.cargo, 0) AS cargo, " +
-                "    COALESCE(pl.abono, 0) AS abono " +
+                "    COALESCE(pl.abono, 0) AS abono, " +
+                "    ph.numeroPoliza AS numeroPoliza " +
                 "FROM rn_gc_db_test.rn_gc_poliza_header_tbl ph " +
                 "INNER JOIN rn_gc_db_test.rn_gc_poliza_lineas_tbl pl " +
                 "    ON pl.polizaHeaderId = ph.id " +
@@ -1247,7 +1248,7 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
                 polizaActual = polizaId;
                 fechaActual = fechaPoliza;
                 tipoPolizaActual = tipoPoliza;
-                numeroPolizaActual = polizaId != null ? polizaId.toString() : "";
+                numeroPolizaActual = r[9] == null ? "" : r[9].toString();
 
                 totalCargo = BigDecimal.ZERO;
                 totalAbono = BigDecimal.ZERO;
@@ -1269,7 +1270,7 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
                     sucursal,
                     tipoPoliza,
                     fechaPoliza,
-                    polizaId != null ? polizaId.toString() : "",
+                    numeroPolizaActual,
                     numeroCuenta,
                     descripcionCuenta,
                     cargo,

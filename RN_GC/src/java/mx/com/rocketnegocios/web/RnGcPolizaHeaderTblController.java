@@ -388,15 +388,6 @@ public class RnGcPolizaHeaderTblController implements Serializable {
     // CRUD HEADER
     // ===================================
 
-    public void create() {
-        if (actualizarNumeroPoliza()) {
-            persist(PersistAction.CREATE,
-                    ResourceBundle.getBundle("/Bundle").getString("RnGcPolizaHeaderTblCreated"));
-            if (!JsfUtil.isValidationFailed()) {
-                items = null;
-            }
-        }
-    }
 
     public void update() {
         persist(PersistAction.UPDATE,
@@ -585,9 +576,9 @@ public class RnGcPolizaHeaderTblController implements Serializable {
             selected.setTipoPoliza(tipo.getTipoPoliza());
             selected.setPeriodoId(actual.getPeriodoId());
 
-            ejbFacade.actualizarConLineas(selected, itemsPolizaLineas, usuarioFirmado.obtenerIdUsuario());
+            int numero = ejbFacade.actualizarConLineas(selected, itemsPolizaLineas, usuarioFirmado.obtenerIdUsuario());
 
-            JsfUtil.addSuccessMessage("Póliza " + actual.getNumeroPoliza() + " actualizada.");
+            JsfUtil.addSuccessMessage("Póliza " + numero + " actualizada.");
             obtenerpolizasPorUsuario();
             itemsPolizaLineas = new ArrayList<>();
             selected = null;
@@ -626,10 +617,6 @@ public class RnGcPolizaHeaderTblController implements Serializable {
     public void crear() {
         try {
             if (!validarPolizaCuadrada()) {
-                return;
-            }
-            if (!actualizarNumeroPoliza()) {
-                FacesContext.getCurrentInstance().validationFailed();
                 return;
             }
             Date ahora = new Date();
@@ -800,53 +787,6 @@ public class RnGcPolizaHeaderTblController implements Serializable {
             selected.setNumeroPoliza(tipopoliza.getNumeroSecuencia() + 1);
         } else if ("".equals(selected.getTipoPolizaId())) {
             selected.setNumeroPoliza(0);
-        }
-    }
-
-    public boolean actualizarNumeroPoliza() {
-        try {
-            Integer idUsuario = usuarioFirmado.obtenerIdUsuario();
-
-            System.out.println("=== actualizarNumeroPoliza() INICIO ===");
-            System.out.println("Usuario logueado: " + idUsuario);
-
-            int consecutivo = ejbFacade.obtenerConsecutivoPorUsuario(idUsuario);
-
-            System.out.println("Consecutivo calculado: " + consecutivo);
-
-            selected.setNumeroPoliza(consecutivo);
-
-            System.out.println("selected.numeroPoliza asignado: " + selected.getNumeroPoliza());
-            System.out.println("=== actualizarNumeroPoliza() FIN OK ===");
-
-            return true;
-
-        } catch (Exception e) {
-            System.out.println("Error en actualizarNumeroPoliza(): " + e.getMessage());
-            e.printStackTrace();
-            JsfUtil.addErrorMessage("No se pudo calcular el consecutivo de la póliza");
-            return false;
-        }
-    }
-    
-    public Integer obtenerNumeroConsecutivoPoliza() {
-        try {
-            Integer idUsuario = usuarioFirmado.obtenerIdUsuario();
-
-            System.out.println("=== obtenerNumeroConsecutivoPoliza() INICIO ===");
-            System.out.println("Usuario logueado: " + idUsuario);
-
-            int consecutivo = ejbFacade.obtenerConsecutivoPorUsuario(idUsuario);
-
-            System.out.println("Consecutivo obtenido desde facade: " + consecutivo);
-            System.out.println("=== obtenerNumeroConsecutivoPoliza() FIN OK ===");
-
-            return consecutivo;
-
-        } catch (Exception e) {
-            System.out.println("Error en obtenerNumeroConsecutivoPoliza(): " + e.getMessage());
-            e.printStackTrace();
-            return null;
         }
     }
 
@@ -1053,13 +993,9 @@ public class RnGcPolizaHeaderTblController implements Serializable {
             selected.setFechaCreacion(new Date());
             selected.setCreadoPor(usuarioFirmado.obtenerIdUsuario());
 
-            Integer numConsecutivo = obtenerNumeroConsecutivoPoliza();
-            selected.setNumeroPoliza(numConsecutivo);
-
             System.out.println("tipoPolizaIdSeleccionado: " + tipoPolizaIdSeleccionado);
             System.out.println("tipoPoliza seleccionado: " + tipoPoliza.getTipoPoliza());
             System.out.println("selected.getTipoPolizaId(): " + selected.getTipoPolizaId());
-            System.out.println("Numero consecutivo: " + numConsecutivo);
             
             crear();
 

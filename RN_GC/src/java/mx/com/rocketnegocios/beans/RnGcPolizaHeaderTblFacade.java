@@ -26,6 +26,8 @@ import mx.com.rocketnegocios.entities.RnGcMonedasTbl;
 import mx.com.rocketnegocios.entities.RnGcPeriodosTbl;
 import mx.com.rocketnegocios.entities.RnGcTipoPoliza;
 
+import javax.persistence.LockModeType;
+
 
 /**
  *
@@ -139,21 +141,17 @@ public class RnGcPolizaHeaderTblFacade extends AbstractFacade<RnGcPolizaHeaderTb
         return idGenerado;
     }
 
-    public int obtenerConsecutivoPorUsuario(Integer creadoPor) {
-        try {
-            Long total = em.createNamedQuery("RnGcPolizaHeaderTbl.countByCreadoPor", Long.class)
-                    .setParameter("creadoPor", creadoPor)
-                    .getSingleResult();
-
-            System.out.println("Total de líneas para usuario " + creadoPor + ": " + total);
-
-            return total.intValue() + 1;
-
-        } catch (Exception e) {
-            System.out.println("Error al obtener consecutivo por usuario: " + e.getMessage());
-            e.printStackTrace();
-            return 0;
-        }
+    // Siguiente número de póliza: cada tipo lleva su propia cuenta y se reinicia en cada periodo
+    private int siguienteNumero(int creadoPor, Integer tipoPolizaId, Integer periodoId) {
+        // Bloquea el periodo hasta terminar de guardar, para que dos pólizas a la vez no tomen el mismo número
+        em.find(RnGcPeriodosTbl.class, periodoId, LockModeType.PESSIMISTIC_WRITE);
+        Integer ultimo = em.createQuery("SELECT MAX(p.numeroPoliza) FROM RnGcPolizaHeaderTbl p "
+                + "WHERE p.creadoPor = :usuario AND p.tipoPolizaId.id = :tipo AND p.periodoId.id = :periodo", Integer.class)
+                .setParameter("usuario", creadoPor)
+                .setParameter("tipo", tipoPolizaId)
+                .setParameter("periodo", periodoId)
+                .getSingleResult();
+        return ultimo == null ? 1 : ultimo + 1;
     }
     // nuevo metodo para la clasificacion de usuarios 
     public List<RnGcPolizaHeaderTbl> obtenerCreadoPorLista(List<Integer> ids){
@@ -166,6 +164,8 @@ public class RnGcPolizaHeaderTblFacade extends AbstractFacade<RnGcPolizaHeaderTb
         return lista;
     }
     public RnGcPolizaHeaderTbl guardarConLineas(RnGcPolizaHeaderTbl header, List<RnGcPolizaLineasTbl>lineas){
+        header.setNumeroPoliza(siguienteNumero(header.getCreadoPor(),
+        header.getTipoPolizaId().getId(), header.getPeriodoId().getId()));
         RnGcPolizaHeaderTbl guardada = em.merge(header);
         em.flush();
         for (RnGcPolizaLineasTbl linea : lineas){
@@ -177,7 +177,7 @@ public class RnGcPolizaHeaderTblFacade extends AbstractFacade<RnGcPolizaHeaderTb
     }
 // Polizas 
 // Guarda los cambios de una poliza en una sola transaccion, conserva su número, actualiza los asientos que siguen, borra los que quitaron y agrega los nuevos 
-public void actualizarConLineas(RnGcPolizaHeaderTbl cambios, List<RnGcPolizaLineasTbl> lineas, int usuario){
+public int actualizarConLineas(RnGcPolizaHeaderTbl cambios, List<RnGcPolizaLineasTbl> lineas, int usuario){
     RnGcPolizaHeaderTbl poliza = em.createQuery("SELECT p FROM RnGcPolizaHeaderTbl p WHERE p.id = :id", RnGcPolizaHeaderTbl.class)
          .setParameter("id", cambios.getId())
          .setHint("javax.persistence.cache.storeMode", "REFRESH")
@@ -196,6 +196,12 @@ public void actualizarConLineas(RnGcPolizaHeaderTbl cambios, List<RnGcPolizaLine
             guardadas.put(l.getId(), l);
         }
     Date ahora = new Date();
+    Integer tipoNuevo = cambios.getTipoPolizaId().getId();
+    Integer periodoNuevo = cambios.getPeriodoId().getId();
+    // Si cambia de tipo o de periodo, toma el siguiente número de ese tipo
+    if (poliza.getTipoPolizaId() == null || !tipoNuevo.equals(poliza.getTipoPolizaId().getId()) || poliza.getPeriodoId() == null || !periodoNuevo.equals(poliza.getPeriodoId().getId())) {
+        poliza.setNumeroPoliza(siguienteNumero(poliza.getCreadoPor(), tipoNuevo, periodoNuevo));
+    }
     poliza.setTipoPolizaId(em.getReference(RnGcTipoPoliza.class, cambios.getTipoPolizaId().getId()));
     poliza.setTipoPoliza(cambios.getTipoPoliza());
     poliza.setTipoCambio(cambios.getTipoCambio());
@@ -237,6 +243,7 @@ public void actualizarConLineas(RnGcPolizaHeaderTbl cambios, List<RnGcPolizaLine
             em.flush();
         }
     }
+    return poliza.getNumeroPoliza();
 }
 
     private void copiarAsiento(RnGcPolizaLineasTbl origen, RnGcPolizaLineasTbl destino, int usuario, Date ahora){
