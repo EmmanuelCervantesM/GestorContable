@@ -829,7 +829,12 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             solicitudLineasFacade.edit(o);
         }
         if (selected != null && selected.getId() != null) {
-            getFacade().edit(selected); // último sueldo mensual ordinario (indemnización)
+            // Totales del recibo (lista, vista previa y cancelación) con las líneas como quedaron.
+            mx.com.rocketnegocios.util.TotalesReciboNomina.aplicar(selected,
+                    solicitudLineasFacade.obtenerPercepcionesConTipoRegistro(selected.getId()),
+                    solicitudLineasFacade.obtenerDeduccionesConTipoRegistro(selected.getId()),
+                    solicitudLineasFacade.obtenerOtrosPagosConTipoRegistro(selected.getId()));
+            getFacade().edit(selected); // también el último sueldo mensual ordinario (indemnización)
         }
         JsfUtil.addSuccessMessage("Percepciones y deducciones actualizadas.");
 

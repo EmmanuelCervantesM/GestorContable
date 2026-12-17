@@ -531,27 +531,8 @@ public class RnGcNomNominasTblController implements Serializable {
             List<RnGcNomSolicitudesLineasTbl> percepciones = solicitudesLineasFacade.obtenerPercepcionesConTipoRegistro(soliTrabajador.getId());
             List<RnGcNomSolicitudesLineasTbl> deducciones = solicitudesLineasFacade.obtenerDeduccionesConTipoRegistro(soliTrabajador.getId());
             List<RnGcNomSolicitudesLineasTbl> otrosPagos = solicitudesLineasFacade.obtenerOtrosPagosConTipoRegistro(soliTrabajador.getId());
-            List<RnGcNomSolicitudesLineasTbl> incapacidades = solicitudesLineasFacade.obtenerIncapacidadConTipoRegistro(soliTrabajador.getId());
-            BigDecimal percepcion = BigDecimal.ZERO;
-            BigDecimal deduccion = BigDecimal.ZERO;
-            BigDecimal otroPago = BigDecimal.ZERO;
-            BigDecimal incapacidad = BigDecimal.ZERO;
-            for (RnGcNomSolicitudesLineasTbl percep : percepciones) {
-                percepcion = percepcion.add(percep.getTotalGravado()).add(percep.getTotalExento());
-            }
-            for (RnGcNomSolicitudesLineasTbl deduc : deducciones) {
-                deduccion = deduccion.add(deduc.getTotalGravado());
-            }
-            for (RnGcNomSolicitudesLineasTbl otrPago : otrosPagos) {
-                otroPago = otroPago.add(otrPago.getTotalGravado());
-            }
-            for (RnGcNomSolicitudesLineasTbl incap : incapacidades) {
-                incapacidad = incapacidad.add(incap.getTotalGravado());
-            }
-            BigDecimal totalPercepciones = percepcion.add(otroPago).add(incapacidad);
-            soliTrabajador.setTotalPercepciones(totalPercepciones);
-            soliTrabajador.setTotalDeducciones(deduccion);
-            soliTrabajador.setImporteNeto(totalPercepciones.subtract(deduccion));
+            // Mismos totales que el XML; las incapacidades no suman.
+            mx.com.rocketnegocios.util.TotalesReciboNomina.aplicar(soliTrabajador, percepciones, deducciones, otrosPagos);
             soliTrabajadorFacade.edit(soliTrabajador);
         }
     }
