@@ -1,5 +1,9 @@
 package mx.com.rocketnegocios.util;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.LinkedHashMap;
@@ -107,16 +111,167 @@ public final class CargaPlantillaNomina {
         recibo.setEstatus("A");
     }
 
+    /**
+     * No. empleado de la plantilla que no están en Trabajadores, en el orden en que aparecen, con el
+     * nombre y apellidos de su primera fila que los trae, para ofrecer darlos de alta. Un No. vacío o
+     * que no es número no se ofrece: lo avisa la validación de la plantilla.
+     */
+    public static List<TrabajadorNuevo> nuevos(List<FilaTrabajador> filas, java.util.function.Predicate<String> existe) {
+        Map<String, TrabajadorNuevo> porNumero = new LinkedHashMap<>();
+        for (FilaTrabajador fila : filas) {
+            String numero = numeroEmpleado(fila.numero);
+            if (!numero.matches("\\d+") || existe.test(numero)) {
+                continue;
+            }
+            TrabajadorNuevo nuevo = porNumero.computeIfAbsent(numero, TrabajadorNuevo::new);
+            nuevo.celdas.add(fila.columna + fila.filaExcel);
+            if (nuevo.nombre.isEmpty() && fila.dato(0) != null && !fila.dato(0).trim().isEmpty()) {
+                nuevo.nombre = fila.dato(0).trim();
+                nuevo.apPaterno = fila.dato(1) == null ? "" : fila.dato(1).trim();
+                nuevo.apMaterno = fila.dato(2) == null ? "" : fila.dato(2).trim();
+            }
+        }
+        return new ArrayList<>(porNumero.values());
+    }
+
+    /** Columnas con No. empleado: A (recibo) y K, P y U (listas de deducciones, otros pagos e incapacidades). */
+    private static final int[] COLUMNAS_NUMERO = {0, 10, 15, 20};
+    /** Primera fila de datos de la plantilla (fila 17 de Excel). */
+    private static final int PRIMERA_FILA = 16;
+
+    /**
+     * Revisa que el No. empleado de la fila sea de la persona que dice la plantilla (columnas B, C y
+     * D). Un número mal escrito que existe sería el recibo de otra persona. No cuentan mayúsculas,
+     * acentos ni espacios de más; sin nombre en la plantilla no se compara.
+     *
+     * @return el mensaje para el usuario, o {@code null} si coincide
+     */
+    public static String errorNombre(int filaExcel, String numero, String nombre, String apPaterno, String apMaterno,
+            RnGcTrabajadoresTbl trabajador) {
+        String enPlantilla = nombreCompleto(nombre, apPaterno, apMaterno);
+        if (trabajador == null || enPlantilla.isEmpty()) {
+            return null;
+        }
+        String enTrabajadores = nombreCompleto(trabajador.getNombre(), trabajador.getApPaterno(), trabajador.getApMaterno());
+        if (sinAcentos(enPlantilla).equals(sinAcentos(enTrabajadores))) {
+            return null;
+        }
+        return "Fila " + filaExcel + ": el No. empleado " + numero + " es de «" + enTrabajadores
+                + "», pero la plantilla dice «" + enPlantilla + "». Revisa el número.";
+    }
+
+    private static String nombreCompleto(String nombre, String apPaterno, String apMaterno) {
+        return (limpio(nombre) + " " + limpio(apPaterno) + " " + limpio(apMaterno)).trim().replaceAll("\\s+", " ").toUpperCase();
+    }
+
+    private static String sinAcentos(String texto) {
+        return Normalizer.normalize(texto, Normalizer.Form.NFD).replaceAll("\\p{M}", "");
+    }
+
+    /**
+     * Cambia en la plantilla cada No. empleado de {@code cambios} (No. del Excel → No. asignado al
+     * darlo de alta) en las columnas A, K, P y U, desde la fila 17 hasta la primera celda vacía de
+     * cada columna. Una celda numérica sigue numérica y una de texto sigue de texto.
+     */
+    public static byte[] renumerar(byte[] archivo, Map<String, String> cambios) throws IOException {
+        try (XSSFWorkbook excel = new XSSFWorkbook(new ByteArrayInputStream(archivo));
+                ByteArrayOutputStream salida = new ByteArrayOutputStream()) {
+            XSSFSheet hoja = excel.getSheetAt(0);
+            for (int columna : COLUMNAS_NUMERO) {
+                for (int fila = PRIMERA_FILA;; fila++) {
+                    Row row = hoja.getRow(fila);
+                    Cell celda = row == null ? null : row.getCell(columna);
+                    String valor = textoDe(celda);
+                    if (valor.isEmpty()) {
+                        break;
+                    }
+                    String nuevo = cambios.get(numeroEmpleado(valor));
+                    if (nuevo == null) {
+                        continue;
+                    }
+                    if (celda.getCellType() == Cell.CELL_TYPE_NUMERIC) {
+                        celda.setCellValue(Double.parseDouble(nuevo));
+                    } else {
+                        celda.setCellValue(nuevo);
+                    }
+                }
+            }
+            excel.write(salida);
+            return salida.toByteArray();
+        }
+    }
+
+    private static String textoDe(Cell celda) {
+        if (celda == null) {
+            return "";
+        }
+        if (celda.getCellType() == Cell.CELL_TYPE_NUMERIC) {
+            return String.valueOf(celda.getNumericCellValue());
+        }
+        if (celda.getCellType() == Cell.CELL_TYPE_STRING) {
+            return celda.getStringCellValue().trim();
+        }
+        return "";
+    }
+
+    /** Un No. empleado de la plantilla que no existe en Trabajadores. */
+    public static final class TrabajadorNuevo {
+
+        private final String numero;
+        private final List<String> celdas = new ArrayList<>();
+        private String nombre = "";
+        private String apPaterno = "";
+        private String apMaterno = "";
+
+        TrabajadorNuevo(String numero) {
+            this.numero = numero;
+        }
+
+        public String getNumero() {
+            return numero;
+        }
+
+        public String getNombre() {
+            return nombre;
+        }
+
+        public String getApPaterno() {
+            return apPaterno;
+        }
+
+        public String getApMaterno() {
+            return apMaterno;
+        }
+
+        /** «JUAN PEREZ LOPEZ»; vacío si la plantilla no trae el nombre. */
+        public String getNombreCompleto() {
+            return (nombre + " " + apPaterno + " " + apMaterno).trim().replaceAll("\\s+", " ");
+        }
+
+        /** Celdas de la plantilla donde viene su No. empleado: «A18, K17». */
+        public String getCeldasTexto() {
+            return String.join(", ", celdas);
+        }
+    }
+
     /** Datos de un trabajador en una fila de la plantilla (columnas A, B, C, D y J). */
     public static final class FilaTrabajador {
 
         private final int filaExcel;
+        private final String columna;
         private final String numero;
         private final String[] datos;
 
         public FilaTrabajador(int filaExcel, String numero, String nombre, String apPaterno, String apMaterno,
                 String montoRecursoPropio) {
+            this(filaExcel, "A", numero, nombre, apPaterno, apMaterno, montoRecursoPropio);
+        }
+
+        /** {@code columna}: dónde viene el No. empleado (A en el recibo; K, P o U en las listas). */
+        public FilaTrabajador(int filaExcel, String columna, String numero, String nombre, String apPaterno,
+                String apMaterno, String montoRecursoPropio) {
             this.filaExcel = filaExcel;
+            this.columna = columna;
             this.numero = numero;
             this.datos = new String[]{nombre, apPaterno, apMaterno, montoRecursoPropio};
         }

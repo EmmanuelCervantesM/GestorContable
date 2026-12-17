@@ -1389,8 +1389,26 @@ public class RnGcNomNominasTblController implements Serializable {
                 validarEsNumero(row, 7, filaActual, "Importe gravado", errores);
                 validarEsNumero(row, 8, filaActual, "Importe exento", errores);
 
-                // Validar que No. Trabajador exista
-                validarNoEmpleadoExistente(row, 0, filaActual, usuarioId, errores);
+                // Validar que No. Trabajador exista y sea de la persona que dice la plantilla
+                if (validarNoEmpleadoExistente(row, 0, filaActual, usuarioId, errores) && !esCeldaVacia(row.getCell(0))) {
+                    String numero = String.valueOf(Integer.parseInt(CargaPlantillaNomina.numeroEmpleado(getValorCelda(row.getCell(0)))));
+                    RnGcTrabajadoresTbl trabajadorFila = consultasCarga().trabajador(numero);
+                    String errorNombre = CargaPlantillaNomina.errorNombre(filaActual + 1, numero, getValorCelda(row.getCell(1)),
+                            getValorCelda(row.getCell(2)), getValorCelda(row.getCell(3)), trabajadorFila);
+                    if (errorNombre != null) {
+                        errores.add(errorNombre);
+                    }
+                    // D2 vacía: un solo aviso, con la primera fila de sueldos.
+                    if (!faltaD2Avisado && trabajadorFila != null && trabajadorFila.getTipoContratoId() != null) {
+                        RnGcNomTipocontratoTbl contrato = consultasCarga().contratos.get(trabajadorFila.getTipoContratoId());
+                        String errorD2 = mx.com.rocketnegocios.util.PlantillaNomina.errorRegistroPatronal(valorD2, filaActual + 1,
+                                contrato == null ? null : contrato.getCveTipoContrato());
+                        if (errorD2 != null) {
+                            errores.add(errorD2);
+                            faltaD2Avisado = true;
+                        }
+                    }
+                }
 
                 // VALIDAR que la clave de percepción exista
                 Cell celdaClavePercepcion = row.getCell(5); // Columna F (índice 5)
