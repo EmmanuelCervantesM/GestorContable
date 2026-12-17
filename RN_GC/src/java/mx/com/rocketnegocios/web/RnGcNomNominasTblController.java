@@ -64,6 +64,7 @@ import mx.com.rocketnegocios.entities.RnGcUsuariosTbl;
 import mx.com.rocketnegocios.util.UsuarioFirmado;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.util.CellReference;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.primefaces.event.FileUploadEvent;
@@ -85,6 +86,12 @@ public class RnGcNomNominasTblController implements Serializable {
     /** Plantilla con trabajadores repetidos que espera la decisión del usuario. */
     private byte[] plantillaPendiente;
     private List<CargaPlantillaNomina.Repetido> repetidosPendientes = new ArrayList<>();
+    /** Plantilla que trae No. empleado que no existen; se vuelve a procesar tras darlos de alta. */
+    private byte[] plantillaConNuevos;
+    private List<CargaPlantillaNomina.TrabajadorNuevo> trabajadoresNuevos = new ArrayList<>();
+    /** Da de alta a los trabajadores nuevos y recuerda con qué No. quedó cada uno. */
+    @Inject
+    private RnGcTrabajadoresTblController trabajadoresController;
     /** Filas que no se cargaron, o que se juntaron, en la última carga de la plantilla. */
     private List<String> avisosCarga = new ArrayList<>();
 
@@ -662,10 +669,26 @@ public class RnGcNomNominasTblController implements Serializable {
     }
 
     public void leerPlantilla(FileUploadEvent event) {
+        trabajadoresController.olvidarNumerosAsignadosDesdeNomina();
+        procesarPlantilla(event.getFile().getContents());
+    }
+
+    private void procesarPlantilla(byte[] archivo) {
         try {
-            byte[] archivo = event.getFile().getContents();
             plantillaPendiente = null;
             repetidosPendientes = new ArrayList<>();
+            plantillaConNuevos = null;
+            trabajadoresNuevos = new ArrayList<>();
+
+            // No. empleado que no están en Trabajadores: se ofrecen para alta antes de validar lo demás.
+            List<CargaPlantillaNomina.TrabajadorNuevo> nuevos = nuevosDe(archivo);
+            if (!nuevos.isEmpty()) {
+                plantillaConNuevos = archivo;
+                trabajadoresNuevos = nuevos;
+                PrimeFaces.current().ajax().update("TrabajadoresNuevosForm");
+                PrimeFaces.current().executeScript("PF('RnGcNominaTblDocDialog').hide(); PF('TrabajadoresNuevosDialog').show()");
+                return;
+            }
 
             // Validar el archivo Excel, si hay errores retorna la lista de errores
             List<String> errores = validarCampos(archivo);
@@ -787,6 +810,82 @@ public class RnGcNomNominasTblController implements Serializable {
             }
         }
         return CargaPlantillaNomina.repetidos(filas);
+    }
+
+    /**
+     * No. empleado de la plantilla (columna A del recibo y las listas de deducciones, otros pagos e
+     * incapacidades: K, P y U) que no están en Trabajadores de la cuenta.
+     */
+    private List<CargaPlantillaNomina.TrabajadorNuevo> nuevosDe(byte[] archivo) throws IOException {
+        List<CargaPlantillaNomina.FilaTrabajador> filas = new ArrayList<>();
+        try (XSSFWorkbook excel = new XSSFWorkbook(new ByteArrayInputStream(archivo))) {
+            XSSFSheet sheet = excel.getSheetAt(0);
+            for (int columna : new int[]{0, 10, 15, 20}) {
+                for (int fila = 16;; fila++) {
+                    Row row = sheet.getRow(fila);
+                    if (row == null || esCeldaVacia(row.getCell(columna))) {
+                        break;
+                    }
+                    boolean recibo = columna == 0;
+                    filas.add(new CargaPlantillaNomina.FilaTrabajador(fila + 1, CellReference.convertNumToColString(columna),
+                            getValorCelda(row.getCell(columna)),
+                            recibo ? getValorCelda(row.getCell(1)) : null, recibo ? getValorCelda(row.getCell(2)) : null,
+                            recibo ? getValorCelda(row.getCell(3)) : null, null));
+                }
+            }
+        }
+        return CargaPlantillaNomina.nuevos(filas, numero -> consultasCarga().trabajador(numero) != null);
+    }
+
+    public List<CargaPlantillaNomina.TrabajadorNuevo> getTrabajadoresNuevos() {
+        return trabajadoresNuevos;
+    }
+
+    /** Si el No. empleado de la plantilla ya se dio de alta desde la ventana de trabajadores nuevos. */
+    public boolean estaDadoDeAlta(String numero) {
+        return numeroAsignado(numero) != null
+                || trabajadorFacade.obtenerPorNoTrabajador(numero, usuarioFirmado.obtenerIdUsuario()) != null;
+    }
+
+    /** No. con que se dio de alta el No. {@code numero} del Excel; {@code null} si no se ha dado de alta. */
+    public String numeroAsignado(String numero) {
+        return trabajadoresController.getNumerosAsignadosDesdeNomina().get(numero);
+    }
+
+    /**
+     * «Volver a cargar»: procesa otra vez la plantilla que tenía trabajadores nuevos, sin elegirla de
+     * nuevo, con el No. que se asignó a cada uno en lugar del que traía el Excel.
+     */
+    public void volverACargarPlantilla() {
+        if (plantillaConNuevos == null) {
+            JsfUtil.addErrorMessage("No hay plantilla pendiente; vuelve a cargar el archivo.");
+            return;
+        }
+        java.util.Map<String, String> asignados = new java.util.LinkedHashMap<>(trabajadoresController.getNumerosAsignadosDesdeNomina());
+        byte[] archivo = plantillaConNuevos;
+        if (!asignados.isEmpty()) {
+            try {
+                archivo = CargaPlantillaNomina.renumerar(archivo, asignados);
+            } catch (IOException ex) {
+                Logger.getLogger(RnGcNomNominasTblController.class.getName()).log(Level.SEVERE, "No se pudo cambiar el No. empleado", ex);
+                JsfUtil.addErrorMessage("No se pudo usar el No. asignado en la plantilla; vuelve a cargar el archivo.");
+                return;
+            }
+            StringBuilder cambios = new StringBuilder();
+            for (java.util.Map.Entry<String, String> e : asignados.entrySet()) {
+                cambios.append(cambios.length() == 0 ? "" : ", ").append(e.getKey()).append(" → ").append(e.getValue());
+            }
+            JsfUtil.addWarningMessage("Se cargó con el No. empleado asignado. Corrige tu Excel para la próxima nómina: " + cambios + ".");
+        }
+        procesarPlantilla(archivo);
+    }
+
+    /** «Cancelar» en la ventana de trabajadores nuevos: no se carga nada. */
+    public void cancelarTrabajadoresNuevos() {
+        plantillaConNuevos = null;
+        trabajadoresNuevos = new ArrayList<>();
+        trabajadoresController.olvidarNumerosAsignadosDesdeNomina();
+        JsfUtil.addSuccessMessage("No se cargó la nómina. Da de alta a los trabajadores y vuelve a cargar el Excel.");
     }
 
     public List<CargaPlantillaNomina.Repetido> getRepetidosPendientes() {

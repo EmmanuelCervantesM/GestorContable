@@ -31,6 +31,7 @@ import javax.ejb.EJBException;
 import javax.inject.Named;
 import javax.enterprise.context.SessionScoped;
 import javax.faces.component.UIComponent;
+import javax.faces.application.FacesMessage;
 import javax.faces.context.FacesContext;
 import javax.faces.convert.Converter;
 import javax.faces.convert.FacesConverter;
@@ -88,6 +89,9 @@ public class RnGcTrabajadoresTblController implements Serializable {
 
     private List<RnGcTrabajadoresTbl> items = null;
     private RnGcTrabajadoresTbl selected;
+    /** No. que trae el Excel de nómina para el trabajador que se está dando de alta desde la carga. */
+    private String numeroPlantillaEnAlta;
+    private final java.util.Map<String, String> numerosAsignadosDesdeNomina = new java.util.LinkedHashMap<>();
     private UploadedFile file;
     private UsuarioFirmado usuarioFirmado = new UsuarioFirmado();
     private StreamedContent downLoadFile;
@@ -162,13 +166,51 @@ public class RnGcTrabajadoresTblController implements Serializable {
     public RnGcTrabajadoresTbl prepareCreate() {
         selected = new RnGcTrabajadoresTbl();
         initializeEmbeddableKey();
+        numeroPlantillaEnAlta = null;
 
         selected.setNoTrabajador(ejbFacade.obtenerSiguienteNoTrabajador(usuarioFirmado.obtenerIdUsuario()));
         return selected;
     }
 
+    /**
+     * «Dar de alta» desde la carga de la plantilla de nómina: el formulario nuevo lleva el nombre del
+     * Excel y el siguiente No. empleado (los números van seguidos). Al guardarlo se recuerda qué número
+     * traía el Excel, para que «Volver a cargar» use el asignado.
+     */
+    public void prepararAltaDesdeNomina(String numero, String nombre, String apPaterno, String apMaterno) {
+        if (numerosAsignadosDesdeNomina.containsKey(numero)) {
+            selected = null;
+            JsfUtil.addErrorMessage("El No. " + numero + " del Excel ya se dio de alta con el No. "
+                    + numerosAsignadosDesdeNomina.get(numero) + ".");
+            return;
+        }
+        prepareCreate();
+        numeroPlantillaEnAlta = numero;
+        selected.setNombre(nombre == null || nombre.trim().isEmpty() ? null : nombre.trim().toUpperCase());
+        selected.setApPaterno(apPaterno == null || apPaterno.trim().isEmpty() ? null : apPaterno.trim().toUpperCase());
+        selected.setApMaterno(apMaterno == null || apMaterno.trim().isEmpty() ? null : apMaterno.trim().toUpperCase());
+        org.primefaces.PrimeFaces.current().executeScript("PF('RnGcTrabajadoresTblCreateDialog').show()");
+    }
+
+    /** No. del Excel de nómina → No. con que se dio de alta desde la ventana de trabajadores nuevos. */
+    public java.util.Map<String, String> getNumerosAsignadosDesdeNomina() {
+        return numerosAsignadosDesdeNomina;
+    }
+
+    /** Olvida los números asignados al cargar otra plantilla o cancelar la pendiente. */
+    public void olvidarNumerosAsignadosDesdeNomina() {
+        numerosAsignadosDesdeNomina.clear();
+        numeroPlantillaEnAlta = null;
+    }
+
     public void create() {
         persist(PersistAction.CREATE, ResourceBundle.getBundle("/Bundle").getString("RnGcTrabajadoresTblCreated"));
+        FacesMessage.Severity peor = FacesContext.getCurrentInstance().getMaximumSeverity();
+        boolean guardado = !JsfUtil.isValidationFailed() && (peor == null || peor.compareTo(FacesMessage.SEVERITY_ERROR) < 0);
+        if (guardado && numeroPlantillaEnAlta != null && selected != null) {
+            numerosAsignadosDesdeNomina.put(numeroPlantillaEnAlta, selected.getNoTrabajador());
+            numeroPlantillaEnAlta = null;
+        }
         if (!JsfUtil.isValidationFailed()) {
             items = null;    // Invalidate list of items to trigger re-query.
             getItems();

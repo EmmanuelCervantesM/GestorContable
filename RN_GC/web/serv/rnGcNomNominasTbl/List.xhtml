@@ -165,6 +165,44 @@
                 </h:form>
             </p:dialog>
 
+            <!-- No. empleado de la plantilla que no están en Trabajadores: se dan de alta aquí y se vuelve a cargar el mismo archivo. -->
+            <p:dialog id="TrabajadoresNuevosDlg" widgetVar="TrabajadoresNuevosDialog" modal="true" resizable="false" appendTo="@(body)"
+                      header="Trabajadores que no están dados de alta" width="680">
+                <h:form id="TrabajadoresNuevosForm">
+                    <p style="margin-top: 0">La plantilla trae estos números de empleado y no existen en Trabajadores.
+                        Dalos de alta con «Dar de alta» (el formulario lleva el nombre del Excel y el siguiente No. empleado) y luego «Volver a cargar»;
+                        la nómina se carga con el No. asignado y te dice qué número corregir en tu Excel.</p>
+                    <p:dataTable id="nuevos" value="#{rnGcNomNominasTblController.trabajadoresNuevos}" var="nuevo"
+                                 scrollable="true" scrollHeight="300" emptyMessage="Sin trabajadores nuevos.">
+                        <p:column headerText="No. empleado" style="width: 90px">
+                            <h:outputText value="#{nuevo.numero}"/>
+                        </p:column>
+                        <p:column headerText="Nombre en el Excel">
+                            <h:outputText value="#{empty nuevo.nombreCompleto ? '(sin nombre en la plantilla)' : nuevo.nombreCompleto}"/>
+                        </p:column>
+                        <p:column headerText="Celdas" style="width: 110px">
+                            <h:outputText value="#{nuevo.celdasTexto}"/>
+                        </p:column>
+                        <p:column style="width: 120px">
+                            <h:outputText value="#{empty rnGcNomNominasTblController.numeroAsignado(nuevo.numero) ? 'Dado de alta' : 'Dado de alta con el No. '.concat(rnGcNomNominasTblController.numeroAsignado(nuevo.numero))}"
+                                          rendered="#{rnGcNomNominasTblController.estaDadoDeAlta(nuevo.numero)}"/>
+                            <p:commandButton value="Dar de alta" icon="ui-icon-plus" rendered="#{!rnGcNomNominasTblController.estaDadoDeAlta(nuevo.numero)}"
+                                             actionListener="#{rnGcTrabajadoresTblController.prepararAltaDesdeNomina(nuevo.numero, nuevo.nombre, nuevo.apPaterno, nuevo.apMaterno)}"
+                                             update=":RnGcTrabajadoresTblCreateForm, :growl"/>
+                        </p:column>
+                    </p:dataTable>
+                    <p:commandButton value="Volver a cargar" icon="ui-icon-refresh" actionListener="#{rnGcNomNominasTblController.volverACargarPlantilla()}"
+                                     update=":RnGcNomNominasTblListForm:datalist, :growl" onclick="PF('TrabajadoresNuevosDialog').hide()"/>
+                    <p:commandButton value="Cancelar" icon="ui-icon-close" actionListener="#{rnGcNomNominasTblController.cancelarTrabajadoresNuevos()}"
+                                     update=":growl" oncomplete="PF('TrabajadoresNuevosDialog').hide()"/>
+                </h:form>
+            </p:dialog>
+
+            <!-- Formulario de alta de Trabajadores; al guardar refresca la ventana de trabajadores nuevos. -->
+            <ui:include src="/serv/rnGcTrabajadoresTbl/Create.xhtml">
+                <ui:param name="trasCrearTrabajador" value=":TrabajadoresNuevosForm"/>
+            </ui:include>
+
             <!-- «Buscar»: todos los trabajadores de la cuenta que faltan en la nómina, con filtros y casillas. -->
             <p:dialog id="BuscarTrabajadoresDlg" widgetVar="BuscarTrabajadoresDialog" modal="true" resizable="false" appendTo="@(body)"
                       header="Agregar trabajadores a la nómina" width="900">

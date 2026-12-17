@@ -12,6 +12,10 @@ import java.util.Map;
 import mx.com.rocketnegocios.entities.RnGcNomSolicitudTrabajadorTbl;
 import mx.com.rocketnegocios.entities.RnGcNomSolicitudesTbl;
 import mx.com.rocketnegocios.entities.RnGcTrabajadoresTbl;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.xssf.usermodel.XSSFSheet;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
 /**
  * Reglas de carga de la plantilla de nómina que no dependen de la base de datos: cómo se lee el
