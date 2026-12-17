@@ -18,4 +18,17 @@ public final class ConceptoNomina {
         texto = texto == null ? "" : texto.replace('|', ' ').trim();
         return texto.length() > MAXIMO ? texto.substring(0, MAXIMO) : texto;
     }
+
+    /**
+     * Atributo Clave de Percepcion y OtroPago ({@code [^|]{3,15}} en nomina12.xsd): la clave capturada
+     * sin «|» y de hasta 15 caracteres; si no hay o tiene menos de 3, la clave del catálogo SAT
+     * (las filas agregadas en el diálogo de edición no traen clave).
+     */
+    public static String clave(String capturada, String claveCatalogo) {
+        String texto = capturada == null ? "" : capturada.replace('|', ' ').trim();
+        if (texto.length() < 3) {
+            return claveCatalogo;
+        }
+        return texto.length() > 15 ? texto.substring(0, 15).trim() : texto;
+    }
 }

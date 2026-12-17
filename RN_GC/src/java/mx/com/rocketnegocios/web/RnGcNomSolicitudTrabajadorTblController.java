@@ -2415,7 +2415,8 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                 if ("001".equals(percepcion.getTipoClave())) {
                     clave.setValue("Sueldo");
                 } else {
-                    clave.setValue(stripAccents(percepcion.getTipoClave()));
+                    clave.setValue(mx.com.rocketnegocios.util.ConceptoNomina.clave(percepcion.getTipoClave(),
+                            percepcion.getPercepcionId().getCveTipoPercepcion()));
                 }
 
                 percep.setAttributeNode(clave);
@@ -2504,6 +2505,9 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
 
                     if ("002".equals(otroPagos.getTipoOtroPagoId().getCveTipoOtroPago())) {
                         claveOtroPago.setValue(String.valueOf("Subsidio"));
+                    } else {
+                        claveOtroPago.setValue(mx.com.rocketnegocios.util.ConceptoNomina.clave(otroPagos.getTipoClave(),
+                                otroPagos.getTipoOtroPagoId().getCveTipoOtroPago()));
                     }
 
                     otroPago.setAttributeNode(claveOtroPago);
