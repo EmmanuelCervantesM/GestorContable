@@ -190,7 +190,7 @@
                       widgetVar="RnGcPolizaDetalleDialog"
                       modal="true"
                       appendTo="@(body)"
-                      header="Detalle de póliza"
+                      header="Detalle de póliza" width="900"
                       resizable="false"
                       closable="true">
 
@@ -237,6 +237,45 @@
                             </h:outputText>
 
                         </h:panelGrid>
+                        
+                        <h:panelGroup layout="block" style="max-height:50vh; overflow:auto">
+                        <p:dataTable value="#{rnGcPolizaHeaderTblController.lineasDetalle}"
+                                     var="linea"
+                                     emptyMessage="Esta póliza no tiene asientos."
+                                     style="margin-top:10px"
+                                     rendered="#{not empty rnGcPolizaHeaderTblController.polizaDetalle}">
+
+                            <p:column headerText="Cuenta" style="width:120px">
+                                <h:outputText value="#{linea.catalogoCuentasId.numeroCuentaVisible}"/>
+                            </p:column>
+
+                            <p:column headerText="Descripción">
+                                <h:outputText value="#{linea.catalogoCuentasId.descripcionCuenta}"/>
+                            </p:column>
+
+                            <p:column headerText="Concepto">
+                                <h:outputText value="#{linea.concepto}"/>
+                                <f:facet name="footer">
+                                    <h:outputText value="Totales:"/>
+                                </f:facet>
+                            </p:column>
+
+                            <p:column headerText="Cargo" style="width:120px; text-align:right">
+                                <h:outputText value="#{linea.cargo}"><f:convertNumber pattern="#,##0.00"/></h:outputText>
+                                <f:facet name="footer">
+                                    <h:outputText value="#{rnGcPolizaHeaderTblController.totalCargosDetalle}"><f:convertNumber pattern="#,##0.00"/></h:outputText>
+                                </f:facet>
+                            </p:column>
+
+                            <p:column headerText="Abono" style="width:120px; text-align:right">
+                                <h:outputText value="#{linea.abono}"><f:convertNumber pattern="#,##0.00"/></h:outputText>
+                                <f:facet name="footer">
+                                    <h:outputText value="#{rnGcPolizaHeaderTblController.totalAbonosDetalle}"><f:convertNumber pattern="#,##0.00"/></h:outputText>
+                                </f:facet>
+                            </p:column>
+
+                        </p:dataTable>
+                        </h:panelGroup>
 
                         <h:panelGroup rendered="#{empty rnGcPolizaHeaderTblController.polizaDetalle}">
                             <h:outputText value="No hay detalle seleccionado."/>
@@ -246,11 +285,17 @@
 
                     <p:separator/>
 
+                    <p:commandButton value="Descargar PDF"
+                                     ajax="false"
+                                     icon="fa fa-file-pdf-o"
+                                     actionListener="#{rnGcPolizaHeaderTblController.exportarPolizaPdf()}">
+                        <p:fileDownload value="#{rnGcPolizaHeaderTblController.polizaPdf}"/>
+                    </p:commandButton>
+                    
                     <p:commandButton value="Cerrar"
                                      type="button"
                                      icon="ui-icon-close"
                                      onclick="PF('RnGcPolizaDetalleDialog').hide()"/>
-
                 </h:form>
 
             </p:dialog>
