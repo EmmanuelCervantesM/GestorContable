@@ -307,8 +307,8 @@ public class RnGcTipoPolizaController implements Serializable {
 
                 parametros.put("P_LOGO", logo);
 
-                JasperReport report = JasperCompileManager.compileReport(jrxml);
-
+                JasperReport report = plantilla("estado_resultado", jrxml);
+                
                 JRDataSource ds = new JRBeanCollectionDataSource(data);
 
                 JasperPrint jp = JasperFillManager.fillReport(report, parametros, ds);
@@ -598,9 +598,7 @@ public class RnGcTipoPolizaController implements Serializable {
                 // Limpieza para versiones de Jasper que no soportan textAdjust
                 jrxmlContenido = jrxmlContenido.replaceAll("\\s+textAdjust=\"[^\"]*\"", "");
 
-                JasperReport report = JasperCompileManager.compileReport(
-                        new ByteArrayInputStream(jrxmlContenido.getBytes("UTF-8"))
-                );
+                JasperReport report = plantilla("balance_general", new ByteArrayInputStream(jrxmlContenido.getBytes("UTF-8")));
 
                 JRDataSource ds = new JRBeanCollectionDataSource(data);
 
@@ -959,7 +957,7 @@ public class RnGcTipoPolizaController implements Serializable {
 
                 parametros.put("P_LOGO", logo);
 
-                JasperReport report = JasperCompileManager.compileReport(jrxml);
+                JasperReport report = plantilla("auxiliar_cuentas", jrxml);
 
                 JRDataSource ds = new JRBeanCollectionDataSource(data);
 
@@ -1323,7 +1321,7 @@ public class RnGcTipoPolizaController implements Serializable {
 
                 parametros.put("P_LOGO", logo);
 
-                JasperReport report = JasperCompileManager.compileReport(jrxml);
+                JasperReport report = plantilla("libro_mayor", jrxml);
 
                 JRDataSource ds = new JRBeanCollectionDataSource(data);
 
@@ -1647,7 +1645,7 @@ public class RnGcTipoPolizaController implements Serializable {
 
                 parametros.put("P_LOGO", logo);
 
-                JasperReport report = JasperCompileManager.compileReport(jrxml);
+                JasperReport report = plantilla("libro_diario", jrxml);
 
                 JRDataSource ds = new JRBeanCollectionDataSource(data);
 
@@ -1946,6 +1944,17 @@ public class RnGcTipoPolizaController implements Serializable {
     // =========================================================
     // AJUSTA ESTO A TU PROYECTO (cómo obtienes el usuario logueado)
     // =========================================================
+    // Cada formato se compila una sola vez despues se reutiliza
+    private static final Map<String, JasperReport> PLANTILLAS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static JasperReport plantilla(String nombre, InputStream jrxml) throws net.sf.jasperreports.engine.JRException {
+        JasperReport reporte = PLANTILLAS.get(nombre);
+        if (reporte == null) {
+            reporte = JasperCompileManager.compileReport(jrxml);
+            PLANTILLAS.put(nombre, reporte);
+        }
+        return reporte;
+    }
     private RnGcUsuariosTbl getUsuarioLogueado() {
         Integer uid = (usuarioFirmado != null) ? usuarioFirmado.obtenerIdUsuario() : null;
         RnGcUsuariosTbl user = (uid != null) ? usuarioFacade.obtenerUsuarioPorId(uid) : null;
