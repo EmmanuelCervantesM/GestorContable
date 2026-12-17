@@ -852,13 +852,16 @@ public class cargarArchivosController implements Serializable {
             validarCuentaAcumulativa(catalogoCuenta);
             
             cuentaNueva.setCodigoAgrupadorSatId(catalogoCuenta.getCodigoAgrupadorSatId());
+            // sigue la numeracion de la ultima cuenta con ese codigo agrupador si no hay, empieza en la familia (102-1)
+            String base = catalogoCuenta.getCodigoAgrupadorSatId().getCodigoAgrupador().trim().split("\\.")[0];
             if(listaCatalogoCuentasNuevo != null && !listaCatalogoCuentasNuevo.isEmpty()){
-                listaCatalogoCuentasNuevo = catalogoCuentasFacade.obtenerCuentasCreadoPorCodigoAgrupador(usuarioFirmado.obtenerIdUsuario(), catalogoCuenta.getCodigoAgrupadorSatId());
-                System.out.println("listaCatalogoCuentasNuevo: " + listaCatalogoCuentasNuevo.size() + " | " + listaCatalogoCuentasNuevo);
-                cuentaNueva.setNumeroCuenta(calcularNumeroCuenta(listaCatalogoCuentasNuevo.get(listaCatalogoCuentasNuevo.size()-1).getNumeroCuenta()));
-            }else{
-                cuentaNueva.setNumeroCuenta(calcularNumeroCuenta2(catalogoCuenta.getCodigoAgrupadorSatId().getCodigoAgrupador()));
+                String ultima = listaCatalogoCuentasNuevo.get(listaCatalogoCuentasNuevo.size()-1).getNumeroCuenta();
+                if(RnGcCatalogoCuentasTblController.normalizarNumeroCuenta(ultima) != null){
+                    base = ultima;
+                }
             }
+            List<RnGcCatalogoCuentasTbl> todas = catalogoCuentasFacade.obtenerListaCuentas(rnGcUsuariosTblFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario()));
+            cuentaNueva.setNumeroCuenta(RnGcCatalogoCuentasTblController.siguienteCuenta(base, todas == null ? new ArrayList<>() : todas));
             cuentaNueva.setDescripcionCuenta(persona.getNombre());
             cuentaNueva.setSubCuenta(0);
             if(persona.getTipoPersonaId().getTipoPersona().equals("Cliente")){
@@ -894,7 +897,7 @@ public class cargarArchivosController implements Serializable {
         }else{
             RnGcCatalogoCuentasTbl cuentaAcumulativa = new RnGcCatalogoCuentasTbl();
             cuentaAcumulativa.setCodigoAgrupadorSatId(codigoAgrupador);
-            cuentaAcumulativa.setNumeroCuenta(cuenta.toString());
+            cuentaAcumulativa.setNumeroCuenta(RnGcCatalogoCuentasTblController.normalizarNumeroCuenta(cuenta.toString()));
             cuentaAcumulativa.setDescripcionCuenta("Cuenta " + codigoAgrupador.getNombreCuenta().toUpperCase());
             cuentaAcumulativa.setSubCuenta(0);
             cuentaAcumulativa.setNaturaleza("A");

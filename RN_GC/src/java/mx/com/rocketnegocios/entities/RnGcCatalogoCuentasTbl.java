@@ -161,6 +161,16 @@ public class RnGcCatalogoCuentasTbl implements Serializable {
     public String getNumeroCuenta() {
         return numeroCuenta;
     }
+    
+    //como la ve el usuario "000102-0000001" -> "102-1" En la base se sigue guardando con ceros
+    public String getNumeroCuentaVisible() {
+        return sinCeros(numeroCuenta);
+    }
+
+    //quita los ceros a la izquierda de cada bloque los de la derecha se quedan: 102-10 no es 102-1.
+    public static String sinCeros(String numero) {
+        return numero == null ? null : numero.trim().replaceAll("(^|-)0+(?=\\d)", "$1");
+    }
 
     public void setNumeroCuenta(String numeroCuenta) {
         this.numeroCuenta = numeroCuenta;

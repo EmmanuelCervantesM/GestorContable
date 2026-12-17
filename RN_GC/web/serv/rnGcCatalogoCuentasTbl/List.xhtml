@@ -30,11 +30,11 @@
                                 <p:inputText id="globalFilter" onkeyup="PF('catalogoCuentasTable').filter()" style="width:150px" placeholder="Ingresa el texto"/>
                             </p:outputPanel>
                         </f:facet>
-                        <p:column filterBy="#{item.numeroCuenta}" width="75" headerText="Número de cuenta" footerText="contiene" filterMatchMode="contains" sortBy="#{item.numeroCuenta}">
+                        <p:column filterBy="#{item.numeroCuentaVisible}" width="75" headerText="Número de cuenta" footerText="contiene" filterMatchMode="contains" sortBy="#{item.numeroCuenta}">
                             <f:facet name="header">
                                 <h:outputText value="#{bundle.ListRnGcCatalogoCuentasTblTitle_numeroCuenta}"/>
                             </f:facet>
-                            <h:outputText value="#{item.numeroCuenta}"/>
+                            <h:outputText value="#{item.numeroCuentaVisible}"/>
                         </p:column>
                         <p:column filterBy="#{item.descripcionCuenta}" width="250" headerText="Descripción de cuenta" footerText="contiene" filterMatchMode="contains" sortBy="#{item.descripcionCuenta}">
                             <f:facet name="header">

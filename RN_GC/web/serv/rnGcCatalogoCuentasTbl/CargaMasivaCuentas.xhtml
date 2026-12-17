@@ -81,7 +81,7 @@
                        rows="10" paginator="true" paginatorPosition="bottom"
                        rowsPerPageTemplate="10,25,50"
                        emptyMessage="No hay cuentas válidas.">
-            <p:column headerText="Cuenta" style="width:120px"><h:outputText value="#{c.numeroCuenta}" /></p:column>
+            <p:column headerText="Cuenta" style="width:120px"><h:outputText value="#{c.numeroCuentaVisible}" /></p:column>
             <p:column headerText="Descripción"><h:outputText value="#{c.descripcionCuenta}" /></p:column>
             <p:column headerText="Nivel" style="width:50px; text-align:center"><h:outputText value="#{c.adicional2}" /></p:column>
             <p:column headerText="Cód. agrupador" style="width:100px"><h:outputText value="#{c.codigoAgrupadorSatId.codigoAgrupador}" /></p:column>
@@ -107,7 +107,7 @@
                        rowsPerPageTemplate="10,25,50"
                        emptyMessage="Ninguna fila con errores.">
             <p:column headerText="Fila" style="width:50px; text-align:center"><h:outputText value="#{r.fila}" /></p:column>
-            <p:column headerText="Cuenta" style="width:120px"><h:outputText value="#{r.cuenta.numeroCuenta}" /></p:column>
+            <p:column headerText="Cuenta" style="width:120px"><h:outputText value="#{r.cuenta.numeroCuentaVisible}" /></p:column>
             <p:column headerText="Descripción" style="width:220px"><h:outputText value="#{r.cuenta.descripcionCuenta}" /></p:column>
             <p:column headerText="Errores">
               <ui:repeat value="#{r.errores}" var="e">

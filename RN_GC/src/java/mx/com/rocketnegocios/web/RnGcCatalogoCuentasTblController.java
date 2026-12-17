@@ -576,7 +576,7 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
         }
         long movimientos = ejbFacade.contarMovimientos(selected);
         if (movimientos > 0) {
-            JsfUtil.addErrorMessage("No se puede eliminar la cuenta " + selected.getNumeroCuenta()
+            JsfUtil.addErrorMessage("No se puede eliminar la cuenta " + selected.getNumeroCuentaVisible()
                     + ": tiene " + movimientos + " movimiento(s) en pólizas.");
             return;
         }
@@ -586,7 +586,7 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
         if (todas != null) {
             for (RnGcCatalogoCuentasTbl c : todas) {
                 if (c.getNumeroCuenta() != null && c.getNumeroCuenta().startsWith(prefijo)) {
-                    JsfUtil.addErrorMessage("No se puede eliminar la cuenta " + selected.getNumeroCuenta() + ": tiene subcuentas (por ejemplo " + c.getNumeroCuenta() + "). Elimina primero las subcuentas.");
+                    JsfUtil.addErrorMessage("No se puede eliminar la cuenta " + selected.getNumeroCuentaVisible() + ": tiene subcuentas (por ejemplo " + c.getNumeroCuentaVisible() + "). Elimina primero las subcuentas.");
                     return;
                 }
             }
@@ -737,9 +737,23 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
         List<String> cuentasLista = new ArrayList<>();
         List<RnGcCatalogoCuentasTbl> cuentas = ejbFacade.obtenerCuentasCreadoPor(usuarioId.getId());
         for(RnGcCatalogoCuentasTbl cuenta : cuentas){
-            cuentasLista.add(cuenta.getNumeroCuenta());
+                       cuentasLista.add(cuenta.getNumeroCuentaVisible());
         }
-        return cuentasLista.stream().filter(t -> t.startsWith(consulta)).collect(Collectors.toList());
+        String buscado = RnGcCatalogoCuentasTbl.sinCeros(consulta);
+        return cuentasLista.stream().filter(t -> t != null && t.startsWith(buscado)).collect(Collectors.toList());
+    }
+
+    //Campo Numero de cuenta de crear y editar el usuario ve 102-1 y se guarda 000102-0000001
+    public String getCuentaCapturada() {
+        return selected == null ? null : selected.getNumeroCuentaVisible();
+    }
+
+    public void setCuentaCapturada(String texto) {
+        if (selected == null) {
+            return;
+        }
+        String numero = normalizarNumeroCuenta(texto);
+        selected.setNumeroCuenta(numero != null ? numero : texto);
     }
 
     // Al salir del campo Número de cuenta: completa ceros, calcula el nivel y avisa si ya existe
@@ -759,7 +773,7 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
         usuarioId = usuarioFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario());
         List<RnGcCatalogoCuentasTbl> cuenta = ejbFacade.obtenerListadeNumerosCuentas(numero, usuarioId);
         if (cuenta != null && !cuenta.isEmpty()) {
-            JsfUtil.addErrorMessage("Número de cuenta existente: " + numero);
+            JsfUtil.addErrorMessage("Número de cuenta existente: " + RnGcCatalogoCuentasTbl.sinCeros(numero));
         }
     }
 
@@ -988,7 +1002,7 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
         List<Map<String, ?>> filas = new ArrayList<>();
         for (RnGcCatalogoCuentasTbl c : lista) {
             Map<String, Object> f = new HashMap<>();
-            f.put("cuenta", c.getNumeroCuenta());
+            f.put("cuenta", c.getNumeroCuentaVisible());
             f.put("nivel", calcularNivelCuenta(c.getNumeroCuenta()));
             f.put("descripcion", c.getDescripcionCuenta());
             f.put("codigoAgrupador", c.getCodigoAgrupadorSatId() == null ? null : c.getCodigoAgrupadorSatId().getCodigoAgrupador());
@@ -1114,7 +1128,7 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
         List<String> incompletas = new ArrayList<>();
         for (RnGcCatalogoCuentasTbl c : lista) {
             if (c.getNumeroCuenta() == null || c.getCodigoAgrupadorSatId() == null || c.getCodigoAgrupadorSatId().getCodigoAgrupador() == null || c.getDescripcionCuenta() == null || c.getNaturaleza() == null) {
-                incompletas.add(String.valueOf(c.getNumeroCuenta()));
+                incompletas.add(String.valueOf(c.getNumeroCuentaVisible()));
             }
         }
         if (!incompletas.isEmpty()) {
@@ -1359,7 +1373,7 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
                     ayuda.createTextLengthConstraint(DataValidationConstraint.OperatorType.BETWEEN, "1", "45"),
                     "Cuenta (obligatoria)",
                     "Solo números y guiones. Ej.: 102 (nivel 1), 102-1 (nivel 2), 102-1-1 (nivel 3). "
-                    + "El sistema completa los ceros: 102-1-1 se guarda como 000102-0000001-0000001.");
+                    + "No hace falta escribir ceros a la izquierda.");
             agregarAyuda(hoja, ayuda, COL_NIVEL,
                     ayuda.createIntegerConstraint(DataValidationConstraint.OperatorType.BETWEEN, "1", "5"),
                     "Nivel (se calcula solo)",
@@ -1397,11 +1411,11 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
                 "1. Llena la hoja \"Cuentas\" a partir de la fila 2. No cambies ni muevas los títulos de la fila 1.",
                 "2. Títulos en amarillo = obligatorios. Títulos en gris = opcionales. Título en azul = lo calcula el sistema.",
                 "   Al pararte en una celda aparece un mensaje con un ejemplo de cómo llenarla.",
-                "3. Cuenta: solo números, hasta 5 niveles separados por guion, de 6-7-7-7-7 dígitos. Ej.: 000102-0000002-0000001.",
-                "   Puedes escribirla sin ceros (102-2-1) y el sistema los completa (000102-0000002-0000001).",
+                "3. Cuenta: solo números, hasta 5 niveles separados por guion, de hasta 6-7-7-7-7 dígitos. Ej.: 102-2-1.",
+                "   No hace falta escribir ceros a la izquierda. Los de la derecha sí cuentan: 102-1 y 102-10 son distintas.",
                 "4. Nivel: no lo escribas. Se calcula con los guiones de la cuenta: 102 = 1, 102-1 = 2, 102-1-1 = 3.",
                 "5. Descripción: el nombre de la cuenta. Ej.: Bancos, Bancos nacionales, Banco BBVA cuenta 1234.",
-                "6. El primer bloque es la familia del código agrupador. Ej.: 000102 usa 102 o 102.xx; 000105 usa 105 o 105.xx.",
+                "6. El primer bloque es la familia del código agrupador. Ej.: 102 usa 102 o 102.xx; 105 usa 105 o 105.xx.",
                 "7. Cada subcuenta necesita a su cuenta padre (102-1 necesita 102), ya sea en el archivo o ya registrada en el sistema.",
                 "8. Código agrupador: elige de la lista (hoja CodigosSAT).",
                 "9. Naturaleza: D (deudora) o A (acreedora). Si la dejas vacía se calcula del código agrupador. En 700 y 800 es obligatoria.",
@@ -1419,13 +1433,13 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
                 hojaInst.createRow(i).createCell(0).setCellValue(instrucciones[i]);
             }
             String[][] ejemplo = {
-                COLUMNAS_PLANTILLA,
-                {"000102", "1", "Bancos", "102", "D", "", "", "MXN", "NO", "", ""},
-                {"000102-0000001", "2", "Bancos nacionales", "102.01", "D", "", "", "MXN", "NO", "", ""},
-                {"000102-0000001-0000001", "3", "Banco cuenta 1234", "102.01", "D", "", "", "MXN", "NO", "", "15000.00"},
-                {"000201", "1", "Proveedores", "201", "A", "", "", "MXN", "NO", "", ""},
-                {"000201-0000001", "2", "Proveedores nacionales", "201.01", "A", "", "", "MXN", "NO", "", ""},
-                {"000201-0000001-0000001", "3", "Proveedor Ejemplo SA de CV", "201.01", "A", "", "", "MXN", "SI", "EKU9003173C9", "0"}
+            COLUMNAS_PLANTILLA,
+                {"102", "1", "Bancos", "102", "D", "", "", "MXN", "NO", "", ""},
+                {"102-1", "2", "Bancos nacionales", "102.01", "D", "", "", "MXN", "NO", "", ""},
+                {"102-1-1", "3", "Banco cuenta 1234", "102.01", "D", "", "", "MXN", "NO", "", "15000.00"},
+                {"201", "1", "Proveedores", "201", "A", "", "", "MXN", "NO", "", ""},
+                {"201-1", "2", "Proveedores nacionales", "201.01", "A", "", "", "MXN", "NO", "", ""},
+                {"201-1-1", "3", "Proveedor Ejemplo SA de CV", "201.01", "A", "", "", "MXN", "SI", "EKU9003173C9", "0"}
             };
             int base = instrucciones.length;
             for (int i = 0; i < ejemplo.length; i++) {
@@ -1609,7 +1623,7 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
                         c.setCodigoAgrupadorSatId(agrupadores.computeIfAbsent(idAgr, ejbCodigoAgrupadorSat::find));
                         String familia = agr.split("\\.")[0];
                         if (cuentaOk && !familiaDeCuenta(cuenta).equals(familia)) {
-                            f.error("La cuenta " + cuenta + " es de la familia " + familiaDeCuenta(cuenta) + " y el código agrupador " + agr + " es de la familia " + familia);
+                            f.error("La cuenta " + RnGcCatalogoCuentasTbl.sinCeros(cuenta) + " es de la familia " + familiaDeCuenta(cuenta) + " y el código agrupador " + agr + " es de la familia " + familia);
                     }
                 }
                 }
@@ -1738,7 +1752,7 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
             for (FilaCarga f : filas) {
                 String padre = obtenerCuentaPadre(f.getCuenta().getNumeroCuenta());
                 if (padre != null && !porCuenta.containsKey(padre) && !cuentasSistema.contains(padre)) {
-                    f.error("Falta la cuenta padre " + padre + " (agrégala al archivo o regístrala antes)");
+                    f.error("Falta la cuenta padre " + RnGcCatalogoCuentasTbl.sinCeros(padre) + " (agrégala al archivo o regístrala antes)");
                 }
             }
 
@@ -1752,7 +1766,7 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
                 for (FilaCarga h : hijos) {
                     if (!h.getErrores().isEmpty()){
                             if (h.getCuenta().getSaldoInicial().signum() != 0){
-                                padre.error("Su subcuenta " + h.getCuenta().getNumeroCuenta() + " tiene errores y trae saldo; corrígela para que el saldo cuadre");
+                                padre.error("Su subcuenta " + h.getCuenta().getNumeroCuentaVisible() + " tiene errores y trae saldo; corrígela para que el saldo cuadre");
                             }
                             continue;
                         }
@@ -1773,7 +1787,7 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
                 String numPadre = obtenerCuentaPadre(f.getCuenta().getNumeroCuenta());
                 FilaCarga padre = (numPadre == null) ? null : porCuenta.get(numPadre);
                 if (padre != null && !padre.getErrores().isEmpty()) {
-                    f.error("Su cuenta padre " + padre.getCuenta().getNumeroCuenta() + " tiene errores");
+                    f.error("Su cuenta padre " + padre.getCuenta().getNumeroCuentaVisible() + " tiene errores");
                 }
             }
             for (FilaCarga f : filas) {
@@ -2049,7 +2063,7 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
         List<String> yaRegistradas = new ArrayList<>();
         for (RnGcCatalogoCuentasTbl c : prevalidas) {
             if (existentes.contains(c.getNumeroCuenta())) {
-                yaRegistradas.add(c.getNumeroCuenta());
+                yaRegistradas.add(c.getNumeroCuentaVisible());
             }
         }
         if (!yaRegistradas.isEmpty()) {
@@ -2640,7 +2654,7 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
     // 000000-0000000-0000000-0000000-0000000 
     private static final int[] DIGITOS_POR_NIVEL = {6, 7, 7, 7, 7};
     private static final String MENSAJE_FORMATO_CUENTA =
-            "Usa solo números, hasta 5 niveles de 6-7-7-7-7 dígitos (ej. 000102-0000002-0000001). " + "Puedes escribirla sin ceros (102-2-1) y el sistema los completa.";
+            "Usa solo números, hasta 5 niveles separados por guion, de hasta 6-7-7-7-7 dígitos. Ejemplo: 102-2-1.";
 
 
     // Completa con ceros cada bloque: "102-2-1" -> "000102-0000002-0000001".
@@ -2662,7 +2676,20 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
         }
         return sb.toString();
     }
-
+    //siguiente subcuenta libre con "102-3" busca la que sigue en 102 con "102" busca su primera libre
+    static String siguienteCuenta(String base, List<RnGcCatalogoCuentasTbl> existentes) {
+        String numero = normalizarNumeroCuenta(base);
+        int guion = numero.lastIndexOf('-');
+        String padre = guion == -1 ? numero : numero.substring(0, guion);
+        long mayor = 0;
+        for (RnGcCatalogoCuentasTbl c : existentes) {
+            String n = normalizarNumeroCuenta(c.getNumeroCuenta());
+            if (n != null && n.startsWith(padre + "-")) {
+                mayor = Math.max(mayor, Long.parseLong(n.substring(padre.length() + 1).split("-")[0]));
+            }
+        }
+        return normalizarNumeroCuenta(padre + "-" + (mayor + 1));
+    }
     //Familia SAT del primer bloque: "000102-0000002" -> "102". 
     static String familiaDeCuenta(String cuenta) {
         String primero = cuenta.split("-")[0];
@@ -2694,7 +2721,7 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
         if (mismas != null) {
             for (RnGcCatalogoCuentasTbl m : mismas) {
                 if (esNueva || c.getId() == null || !c.getId().equals(m.getId())) {
-                    return "El número de cuenta " + numero + " ya existe en tu catálogo.";
+                    return "El número de cuenta " + RnGcCatalogoCuentasTbl.sinCeros(numero) + " ya existe en tu catálogo.";
                 }
             }
         }
@@ -2702,7 +2729,7 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
         if (padre != null) {
             List<RnGcCatalogoCuentasTbl> cuentaPadre = ejbFacade.obtenerListadeNumerosCuentas(padre, user);
             if (cuentaPadre == null || cuentaPadre.isEmpty()) {
-                return "Primero da de alta la cuenta padre " + padre + ".";
+                return "Primero da de alta la cuenta padre " + RnGcCatalogoCuentasTbl.sinCeros(padre) + ".";
             }
         }
         return null;
@@ -2711,7 +2738,7 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
     static String mensajeFamiliaIncorrecta(String numero, String codigo) {
         String familia = codigo.split("\\.")[0];
         String ejemplo = codigo.contains(".") ? familia + "-1" : familia;
-        return "Con el código agrupador " + codigo + ", el número de cuenta debe empezar con " + familia + ". Por ejemplo: " + ejemplo + " (se guarda como " + normalizarNumeroCuenta(ejemplo) + ")." + " Escribiste " + numero + ".";
+        return "Con el código agrupador " + codigo + ", el número de cuenta debe empezar con " + familia + ". Por ejemplo: " + ejemplo + ". Escribiste " + RnGcCatalogoCuentasTbl.sinCeros(numero) + ".";
     }
         // ================== LISTA DE CUENTAS EN MEMORIA (CTR17) ==================
     // La tabla ya no consulta la base en cada clic: se lee una vez al abrir la pantalla

@@ -134,7 +134,7 @@
                     <p:column headerText="Número de Cuenta">
                         <p:cellEditor>
                             <f:facet name="output">
-                                <h:outputText value="#{itemPolizaLineas1.catalogoCuentasId.numeroCuenta}" />
+                                <h:outputText value="#{itemPolizaLineas1.catalogoCuentasId.numeroCuentaVisible}" />
                             </f:facet>
                             <f:facet name="input">
                                 <p:selectOneMenu value="#{itemPolizaLineas1.catalogoCuentasId}"
@@ -143,7 +143,7 @@
                                                  filterMatchMode="contains">
                                     <f:selectItems value="#{rnGcCatalogoCuentasTblController.obtenerCuentasPorUsuario()}"
                                                    var="cuentas"
-                                                   itemLabel="#{cuentas.numeroCuenta} - #{cuentas.descripcionCuenta}"
+                                                   itemLabel="#{cuentas.numeroCuentaVisible} - #{cuentas.descripcionCuenta}"
                                                    itemValue="#{cuentas}" />
                                 </p:selectOneMenu>
                             </f:facet>
@@ -270,7 +270,7 @@
                     <f:selectItem itemLabel="Seleccione..." itemValue="#{null}" />
                     <f:selectItems value="#{rnGcCatalogoCuentasTblController.obtenerCuentasPorUsuario()}"
                                    var="cuentas"
-                                   itemLabel="#{cuentas.numeroCuenta} - #{cuentas.descripcionCuenta}"
+                                   itemLabel="#{cuentas.numeroCuentaVisible} - #{cuentas.descripcionCuenta}"
                                    itemValue="#{cuentas}" />
                 </p:selectOneMenu>
 

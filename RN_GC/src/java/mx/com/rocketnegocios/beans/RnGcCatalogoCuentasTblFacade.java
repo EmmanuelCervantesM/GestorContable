@@ -413,7 +413,7 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
 
         for (Object[] r : result) {
             Integer id = (r[0] == null) ? null : ((Number) r[0]).intValue();
-            String cuenta = r[1] != null ? r[1].toString() : "";
+            String cuenta = r[1] != null ? RnGcCatalogoCuentasTbl.sinCeros(r[1].toString()) : "";
             String desc = r[2] != null ? r[2].toString() : "";
             BigDecimal cargo = toBigDecimal(r[3]);
             BigDecimal abono = toBigDecimal(r[4]);
@@ -725,7 +725,7 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
             if (i < activos.size()) {
                 Object[] activo = activos.get(i);
 
-                row.setCuentaActivo(activo[0] == null ? "" : activo[0].toString());
+                row.setCuentaActivo(activo[0] == null ? "" : RnGcCatalogoCuentasTbl.sinCeros(activo[0].toString()));
                 row.setDescripcionActivo(activo[1] == null ? "" : activo[1].toString());
                 row.setSaldoActivo(toBigDecimal(activo[2]));
             }
@@ -733,7 +733,7 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
             if (i < pasivoCapital.size()) {
                 Object[] pasivo = pasivoCapital.get(i);
 
-                row.setCuentaPasivo(pasivo[0] == null ? "" : pasivo[0].toString());
+                row.setCuentaPasivo(pasivo[0] == null ? "" : RnGcCatalogoCuentasTbl.sinCeros(pasivo[0].toString()));
                 row.setDescripcionPasivo(pasivo[1] == null ? "" : pasivo[1].toString());
                 row.setSaldoPasivo(toBigDecimal(pasivo[2]));
             }
@@ -917,7 +917,7 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
                 row.setNumeroPoliza(r[4] == null ? "" : r[4].toString());
             }
 
-            row.setNumeroCuenta(numeroCuenta.replaceFirst("^0+(?=\\d)", ""));
+            row.setNumeroCuenta(RnGcCatalogoCuentasTbl.sinCeros(numeroCuenta));
             row.setDescripcionCuenta(r[6] == null ? "" : r[6].toString());
             row.setCargo(toBigDecimal(r[7]));
             row.setAbono(toBigDecimal(r[8]));
@@ -1151,7 +1151,9 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
                     2
             ));
         }
-
+        for (LibroMayorRow fila : out) {
+            fila.setNumeroCuenta(RnGcCatalogoCuentasTbl.sinCeros(fila.getNumeroCuenta()));
+        }
         return out;
     }
     
@@ -1271,7 +1273,7 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
                     tipoPoliza,
                     fechaPoliza,
                     numeroPolizaActual,
-                    numeroCuenta,
+                    RnGcCatalogoCuentasTbl.sinCeros(numeroCuenta),
                     descripcionCuenta,
                     cargo,
                     abono,
