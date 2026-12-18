@@ -49,8 +49,12 @@ public class MapObjectOpiniónHeadless extends SatDocsBase {
         return this;
     }
 
-    /** Selecciona la pestaña e.firma; tolera que ya esté visible. */
+    /**
+     * Selecciona la pestaña e.firma; tolera que ya esté visible. Antes precarga sus
+     * scripts: sin eso, la página e.firma de loginda no termina de cargar.
+     */
     public MapObjectOpiniónHeadless seleccionarEFirma() {
+        precargarScriptsEFirma();
         super.seleccionarEFirma(EFIRMA_TAB);
         return this;
     }

@@ -237,6 +237,61 @@ public abstract class SatDocsBase {
     }
 
     /**
+     * Scripts que la página e.firma de {@code loginda.siat.sat.gob.mx} carga de forma
+     * síncrona, relativos a {@code /nidp/x509SAT/js/}. Si el SAT agrega uno, la
+     * precarga sigue sirviendo para los demás.
+     */
+    static final List<String> SCRIPTS_EFIRMA = java.util.Collections.unmodifiableList(java.util.Arrays.asList(
+            "sat/libs.min.js", "sjcl/sjcl.js", "sjcl/sha1.js",
+            "jsrsasign/ext/jsbn.js", "jsrsasign/ext/jsbn2.js", "jsrsasign/ext/rsa.js",
+            "jsrsasign/ext/rsa2.js", "jsrsasign/ext/base64.js", "jsrsasign/crypto-1.1.min.js",
+            "jsrsasign/asn1hex-1.1.min.js", "jsrsasign/rsasign-1.2.min.js", "jsrsasign/x509-1.1.min.js",
+            "cryptoJS/rollups/pbkdf2.js", "cryptoJS/rollups/tripledes.js", "cryptoJS/rollups/aes.js",
+            "cryptoJS/rollups/rc2.js", "asn1/asn1.js", "asn1/base64.js", "asn1/hex.js",
+            "jquery/jquery-1.6.4.min.js"));
+
+    /** Tope por script de la precarga, en milisegundos. */
+    private static final int ESPERA_PRECARGA_MS = 10000;
+
+    /**
+     * Descarga uno por uno los scripts de la página e.firma para dejarlos en la caché
+     * del navegador antes del clic. El balanceador del SAT deja sin respuesta las
+     * últimas peticiones cuando el navegador pide los ~20 scripts a la vez (perfil
+     * nuevo, sin caché), y la página nunca termina de cargar. Con la caché llena, la
+     * página e.firma carga en menos de un segundo. Debe llamarse con la página de
+     * login de ese servidor abierta (las rutas son relativas a su origen). Una falla
+     * aquí solo se registra: el clic posterior sigue y muestra el error real.
+     */
+    protected void precargarScriptsEFirma() {
+        if (!(driver instanceof JavascriptExecutor)) {
+            return;
+        }
+        StringBuilder lista = new StringBuilder();
+        for (String ruta : SCRIPTS_EFIRMA) {
+            lista.append(lista.length() == 0 ? "" : ",").append('\'').append(ruta).append('\'');
+        }
+        String script = "var listo = arguments[arguments.length - 1];"
+                + "var rutas = [" + lista + "]; var ok = 0;"
+                + "function siguiente(i) {"
+                + "  if (i >= rutas.length) { listo(ok + ' de ' + rutas.length); return; }"
+                + "  var corte = new AbortController();"
+                + "  var reloj = setTimeout(function () { corte.abort(); }, " + ESPERA_PRECARGA_MS + ");"
+                + "  fetch('/nidp/x509SAT/js/' + rutas[i], {credentials: 'include', signal: corte.signal})"
+                + "    .then(function (r) { return r.text().then(function () { if (r.ok) { ok++; } }); })"
+                + "    .catch(function () {})"
+                + "    .then(function () { clearTimeout(reloj); siguiente(i + 1); });"
+                + "}"
+                + "siguiente(0);";
+        try {
+            Object resultado = ((JavascriptExecutor) driver).executeAsyncScript(script);
+            LOG_NAVEGADOR.log(Level.FINE, "Precarga de scripts e.firma: {0}", resultado);
+        } catch (WebDriverException ex) {
+            LOG_NAVEGADOR.log(Level.WARNING, "No se pudieron precargar los scripts de e.firma ({0}): {1}",
+                    new Object[]{urlSinParametros(), ex.getClass().getSimpleName()});
+        }
+    }
+
+    /**
      * El SAT oculta los inputs de archivo tras botones "Buscar" cuyo diálogo nativo
      * Selenium no puede manejar; mostrarlos por script y escribir la ruta es el
      * enfoque headless soportado.
