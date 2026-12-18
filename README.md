@@ -101,6 +101,52 @@ Una vez realizados estos pasos, ya puedes ejecutar el proyecto desde NetBeans.
 
 ---
 
+## ⚙️ Opciones de la JVM para pruebas (PAC y correo)
+
+El timbrado y el correo se controlan con *JVM options* de GlassFish. Se agregan o quitan con `asadmin` (o en la consola de administración: **Configurations → server-config → JVM Settings → JVM Options**) y **siempre hay que reiniciar el dominio** para que tomen efecto.
+
+```bash
+ASADMIN=glassfish-5.1.0/glassfish5/bin/asadmin
+$ASADMIN list-jvm-options | grep rn.gc           # ver cómo está configurado
+$ASADMIN create-jvm-options '-Drn.gc.pac.simulado=exito'
+$ASADMIN delete-jvm-options '-Drn.gc.pac.simulado=exito'
+$ASADMIN restart-domain domain1
+```
+
+> En `asadmin` los `:` del valor se escapan con `\:` (por ejemplo `'-Drn.gc.pac.url=http\://127.0.0.1\:9'`), porque `:` separa varias opciones.
+
+| Opción | Para qué sirve | Sin la opción |
+| --- | --- | --- |
+| `-Drn.gc.pac.simulado=<escenario>` | PAC simulado: no sale nada a SeFactura. Escenarios: `exito` (timbre falso con UUID nuevo), `error` (el PAC rechaza), `previo` (ya timbrado), `sinTimbre` (responde sin timbre), `sinRespuesta` (tiempo agotado). | Se timbra con el PAC real. |
+| `-Drn.gc.pac.url=<url>` | URL base del PAC. Producción: `https://www.sefactura.com.mx`. Con el simulado se deja en `http://127.0.0.1:9` para que nada salga por error. | Ambiente de pruebas de SeFactura (`https://pruebas.sefactura.com.mx:8443`). |
+| `-Drn.gc.pac.usuario=<rfc>` y `-Drn.gc.pac.clave=<clave>` | Credenciales del PAC. | Las que están en `ConfigPac`. |
+| `-Drn.gc.pac.soapPropio=true` | Timbra con nuestro cliente SOAP (`ClienteSoapSefactura`) en lugar de `sefacturakit.jar`: escapa también `>` y manda el CFDI sin `<?xml ...?>`. Es una alternativa: el kit funciona (probado el 16/12/2026). | Se usa `sefacturakit.jar`. |
+| `-Drn.gc.pac.logs=<carpeta>` | Guarda el SOAP de cada timbrado en esa carpeta (el del kit lo escribe el propio kit). El log del kit **no** es byte a byte lo que viaja; para eso, el volcado de abajo. | No se guarda. |
+| `-Dcom.sun.xml.ws.transport.http.client.HttpTransportPipe.dump=true` y `-Dcom.sun.xml.ws.transport.http.HttpAdapter.dumpTreshold=1000000` | Escribe en `server.log` el mensaje HTTP exacto que manda y recibe el kit (sirve como evidencia para el PAC). Al reiniciar, `server.log` se rota a `server.log_<fecha>`. | No se vuelca. |
+| `-Drn.gc.correo.redirigir=<correo de prueba>` | Todos los correos van a esa dirección y el destinatario real se escribe en el asunto. **Obligatoria con una copia de la BD**, para no escribirle a clientes reales. | Los correos van a los destinatarios reales. |
+
+### ¿Con qué se timbra: el kit o el SOAP propio?
+
+Todas las pantallas que timbran pasan por `PacSimulado.pedirTimbre`, que decide así:
+
+1. Con `rn.gc.pac.simulado` → **PAC simulado** (no sale nada a la red).
+2. Con `rn.gc.pac.soapPropio=true` → **SOAP propio** (`ClienteSoapSefactura`): POST a `<url>/sefacturapac/TimbradoService`, CFDI escapado completo (`&`, `<`, `>`, `"`), sin declaración `<?xml ...?>` y con tiempo de espera de 60 s.
+3. Sin ninguna de las dos → **`sefacturakit.jar`** (lo normal). Se le manda el CFDI sin la declaración `<?xml ...?>`.
+
+Las dos formas de enviar timbran igual (probado el 16/12/2026 con EKU9003173C9 y CACX7605101P8). El SOAP propio queda como alternativa por si el kit falla o SeFactura pide otro formato de mensaje. Para cambiar de uno a otro:
+
+```bash
+$ASADMIN create-jvm-options '-Drn.gc.pac.soapPropio=true'   # usar el SOAP propio
+$ASADMIN delete-jvm-options '-Drn.gc.pac.soapPropio=true'   # volver al kit
+$ASADMIN restart-domain domain1
+```
+
+**Pruebas locales (lo normal):** `rn.gc.pac.simulado=exito`, `rn.gc.pac.url=http://127.0.0.1:9` y `rn.gc.correo.redirigir` con un correo de prueba.
+
+**Timbrar contra el ambiente de pruebas de SeFactura:** quitar `rn.gc.pac.simulado` y `rn.gc.pac.url`, reiniciar y, al terminar, volver a ponerlas. Cada intento, aunque el PAC lo rechace, cuenta en el saldo de SeFactura.
+
+---
+
 ## 🧩 Flujo de trabajo con Git
 
 Este proyecto sigue una estructura de ramas para asegurar un desarrollo ordenado y controlado. Las dos ramas principales son:

@@ -10,7 +10,7 @@ import com.sefactura.pac.client.Sefactura;
  * para probar el timbrado con el RFC de pruebas EWE1709045U0. Para volver a producción, definir
  * la JVM option {@code -Drn.gc.pac.url=https://www.sefactura.com.mx} o cambiar
  * {@link #URL_PRUEBAS} por la de producción en {@link #url()}. Qué URL tenía cada llamada antes
- * del cambio está en {@code listas-nomina-pruebas.md}, sección 3.7.
+ * del cambio está en {@code TODO/despliegue-test-prod.md}, «Cómo volver a producción».
  */
 public final class ConfigPac {
 
@@ -26,6 +26,8 @@ public final class ConfigPac {
     public static final String PROPIEDAD_URL = "rn.gc.pac.url";
     public static final String PROPIEDAD_USUARIO = "rn.gc.pac.usuario";
     public static final String PROPIEDAD_CLAVE = "rn.gc.pac.clave";
+    public static final String PROPIEDAD_SOAP_PROPIO = "rn.gc.pac.soapPropio";
+    public static final String PROPIEDAD_LOGS = "rn.gc.pac.logs";
 
     // Mismo usuario que ya usaban las llamadas de producción; el PAC lo tiene habilitado también en pruebas.
     private static final String USUARIO = "AFC060520V16";
@@ -39,9 +41,39 @@ public final class ConfigPac {
         return propiedad(PROPIEDAD_URL, URL_PRUEBAS);
     }
 
-    /** Cliente del PAC para timbrar, cancelar o consultar. */
+    /**
+     * Cliente del PAC para timbrar, cancelar o consultar. Con {@value #PROPIEDAD_LOGS}, el propio kit
+     * guarda cada SOAP que manda y recibe en {@code <carpeta>/sefacturakit_request.txt} y
+     * {@code <carpeta>/sefacturakitResponse.txt}.
+     */
     public static Sefactura cliente() {
-        return new Sefactura(url(), propiedad(PROPIEDAD_USUARIO, USUARIO), propiedad(PROPIEDAD_CLAVE, CLAVE));
+        Sefactura sf = new Sefactura(url(), usuario(), clave());
+        if (logs() != null) {
+            sf.fijaPathLog(new java.io.File(logs(), "sefacturakit").getPath());
+        }
+        return sf;
+    }
+
+    public static String usuario() {
+        return propiedad(PROPIEDAD_USUARIO, USUARIO);
+    }
+
+    public static String clave() {
+        return propiedad(PROPIEDAD_CLAVE, CLAVE);
+    }
+
+    /**
+     * Con la JVM option {@code -Drn.gc.pac.soapPropio=true} se timbra con {@link ClienteSoapSefactura}
+     * (SOAP propio, CFDI escapado completo) en lugar del kit de SeFactura.
+     */
+    public static boolean soapPropio() {
+        return Boolean.parseBoolean(propiedad(PROPIEDAD_SOAP_PROPIO, "false"));
+    }
+
+    /** Carpeta donde se guardan los SOAP enviados y recibidos, o {@code null} si no se guardan. */
+    public static String logs() {
+        String v = System.getProperty(PROPIEDAD_LOGS);
+        return v == null || v.trim().isEmpty() ? null : v.trim();
     }
 
     private static String propiedad(String nombre, String porDefecto) {

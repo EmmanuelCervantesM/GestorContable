@@ -80,6 +80,8 @@ import javax.xml.transform.Result;
 import javax.xml.transform.Source;
 import mx.com.rocketnegocios.beans.RnGcArchivosTblFacade;
 import mx.com.rocketnegocios.beans.ServicioCorreo;
+import mx.com.rocketnegocios.util.PacSimulado;
+import mx.com.rocketnegocios.util.RespuestaPac;
 import mx.com.rocketnegocios.util.TimbradoUtil;
 import mx.com.rocketnegocios.util.ValidadorXsd;
 import mx.com.rocketnegocios.beans.RnGcCertificadosTblFacade;
@@ -2802,9 +2804,9 @@ public class FacturarController implements Serializable {
             }
             //Sefactura sf = new Sefactura("http://pruebas.sefactura.com.mx:3014", "VICA840114RZ41", "VICA840114RZ41"); //Desarrollo
             //Sefactura sf = new Sefactura("http://www.jonima.com.mx:3014", "VICA840114RZ41", "VICA840114RZ41"); //Desarrollo Emmanuel
-            Sefactura sf = mx.com.rocketnegocios.util.ConfigPac.cliente(); // antes: https://www.sefactura.com.mx //Produccion (ver ConfigPac)
-            System.out.println("resultadoEmma: " + sf.toString());
-            RespuestaTimbrado rt = sf.timbrado(xml);
+            Sefactura sf = PacSimulado.clienteParaTimbrar(); // URL y credenciales: ConfigPac; null con el PAC simulado
+            System.out.println("resultadoEmma: " + sf);
+            RespuestaTimbrado rt = PacSimulado.pedirTimbre(sf, xml);
             System.out.println("xmlTimbrado: " + rt.getXml());
             System.out.println("resultado: " + rt.getResultado());
             if (rt.getResultado() != null && rt.getResultado().length() > 0) {
@@ -2824,7 +2826,8 @@ public class FacturarController implements Serializable {
                 FileOutputStream fos = new FileOutputStream(xmltimbrado);
                 fos.write(xmlTimbrado.getBytes("UTF-8"));
                 fos.close();
-                byte[] codQR = Base64.getDecoder().decode(rt.getCadenaCodigo());
+                // Si el PAC no manda el QR (o es el simulado), se arma con los datos del CFDI.
+                byte[] codQR = RespuestaPac.qr(rt.getCadenaCodigo(), RespuestaPac.leer(xmlTimbrado));
                 System.out.println("ProbandoT2");
                 archivo.setArchivoQR(codQR);
                 byte[] xmlTimbradoB = new byte[(int) xmltimbrado.length()];
@@ -6638,8 +6641,8 @@ public class FacturarController implements Serializable {
             baos.close();
             String xml = new String(bytes, "UTF-8");
             //Sefactura sf = new Sefactura("http://pruebas.sefactura.com.mx:3014", "VICA840114RZ41", "VICA840114RZ41"); //Pruebas
-            Sefactura sf = mx.com.rocketnegocios.util.ConfigPac.cliente(); // antes: https://www.sefactura.com.mx //Produccion (ver ConfigPac)
-            RespuestaTimbrado rt = sf.timbrado(xml);
+            Sefactura sf = PacSimulado.clienteParaTimbrar(); // URL y credenciales: ConfigPac; null con el PAC simulado
+            RespuestaTimbrado rt = PacSimulado.pedirTimbre(sf, xml);
             System.out.println("xmltimbrado: " + rt.getXml());
             System.out.println("resultado: " + rt.getResultado());
             if (rt.getResultado() != null && rt.getResultado().length() > 0) {
@@ -6659,7 +6662,8 @@ public class FacturarController implements Serializable {
                 FileOutputStream fos = new FileOutputStream(xmltimbrado);
                 fos.write(xmlTimbrado.getBytes("UTF-8"));
                 fos.close();
-                byte[] codQR = Base64.getDecoder().decode(rt.getCadenaCodigo());
+                // Si el PAC no manda el QR (o es el simulado), se arma con los datos del CFDI.
+                byte[] codQR = RespuestaPac.qr(rt.getCadenaCodigo(), RespuestaPac.leer(xmlTimbrado));
                 System.out.println("ProbandoT2");
                 archivo.setArchivoQR(codQR);
                 byte[] xmlTimbradoB = new byte[(int) xmltimbrado.length()];

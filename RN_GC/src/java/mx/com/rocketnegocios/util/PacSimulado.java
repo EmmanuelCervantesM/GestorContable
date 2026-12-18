@@ -1,6 +1,7 @@
 package mx.com.rocketnegocios.util;
 
 import com.sefactura.pac.client.RespuestaTimbrado;
+import com.sefactura.pac.client.Sefactura;
 import java.io.ByteArrayInputStream;
 import java.io.StringWriter;
 import java.net.SocketTimeoutException;
@@ -8,6 +9,8 @@ import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.UUID;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.transform.OutputKeys;
@@ -47,6 +50,49 @@ public final class PacSimulado {
 
     public static boolean activo() {
         return escenario() != null;
+    }
+
+    /**
+     * Cliente del PAC para timbrar, o {@code null} con el simulado activo: el constructor de
+     * {@link Sefactura} ya se conecta al WSDL del PAC, y con el simulado no hace falta.
+     */
+    public static Sefactura clienteParaTimbrar() {
+        return activo() || ConfigPac.soapPropio() ? null : ConfigPac.cliente();
+    }
+
+    /**
+     * Manda el XML sellado al PAC, o al PAC simulado si está activa la propiedad {@value #PROPIEDAD}.
+     * Todas las pantallas que timbran pasan por aquí, para que el simulado las cubra a todas.
+     */
+    public static RespuestaTimbrado pedirTimbre(Sefactura sf, String xmlSellado) throws Exception {
+        if (activo()) {
+            Logger.getLogger(PacSimulado.class.getName()).log(Level.WARNING,
+                    "PAC SIMULADO ({0}): el timbre no es real", escenario());
+            return timbrar(xmlSellado);
+        }
+        if (ConfigPac.soapPropio()) {
+            return ClienteSoapSefactura.timbrar(ConfigPac.url(), ConfigPac.usuario(), ConfigPac.clave(), xmlSellado);
+        }
+        return sf.timbrado(sinDeclaracionXml(xmlSellado));
+    }
+
+    /**
+     * Quita la declaración {@code <?xml ...?>} (y un BOM previo) del XML sellado: SeFactura pide que
+     * el CFDI dentro del SOAP empiece directo en {@code <cfdi:Comprobante>}. La declaración no forma
+     * parte de la cadena original, así que el sello no cambia.
+     */
+    public static String sinDeclaracionXml(String xml) {
+        if (xml == null) {
+            return null;
+        }
+        String limpio = xml.startsWith("﻿") ? xml.substring(1) : xml;
+        if (limpio.startsWith("<?xml")) {
+            int fin = limpio.indexOf("?>");
+            if (fin >= 0) {
+                limpio = limpio.substring(fin + 2);
+            }
+        }
+        return limpio.trim();
     }
 
     /** Responde como el kit de SeFactura según el escenario. */

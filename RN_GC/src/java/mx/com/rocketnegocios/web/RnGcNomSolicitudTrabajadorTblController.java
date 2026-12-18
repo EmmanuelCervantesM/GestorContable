@@ -1559,17 +1559,9 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                 selected == null || selected.getTrabajadorId() == null ? null : selected.getTrabajadorId().getSalarioBase());
     }
 
-    /**
-     * Manda el XML sellado al PAC, o al PAC simulado si está activa la propiedad
-     * {@code rn.gc.pac.simulado} (ver {@link mx.com.rocketnegocios.util.PacSimulado}).
-     */
+    /** Manda el XML sellado al PAC o al simulado (ver {@link mx.com.rocketnegocios.util.PacSimulado#pedirTimbre}). */
     private static RespuestaTimbrado pedirTimbre(Sefactura sf, String xmlSellado) throws Exception {
-        if (mx.com.rocketnegocios.util.PacSimulado.activo()) {
-            Logger.getLogger(RnGcNomSolicitudTrabajadorTblController.class.getName()).log(Level.WARNING,
-                    "PAC SIMULADO ({0}): el timbre no es real", mx.com.rocketnegocios.util.PacSimulado.escenario());
-            return mx.com.rocketnegocios.util.PacSimulado.timbrar(xmlSellado);
-        }
-        return sf.timbrado(xmlSellado);
+        return mx.com.rocketnegocios.util.PacSimulado.pedirTimbre(sf, xmlSellado);
     }
 
     /** Sube en uno el folio de la serie del CFDI actual, si tiene serie y folio. */
@@ -2697,9 +2689,9 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                 return false;
             }
 
-            Sefactura sf = mx.com.rocketnegocios.util.ConfigPac.cliente(); // URL y credenciales: ConfigPac
+            Sefactura sf = mx.com.rocketnegocios.util.PacSimulado.clienteParaTimbrar(); // URL y credenciales: ConfigPac; null con el PAC simulado
             System.out.println("PARTE 222");
-            System.out.println("resultadoEmma: " + sf.toString());
+            System.out.println("resultadoEmma: " + sf);
             // R5: si el PAC no responde, se reenvía una vez el mismo XML sellado (F1: si ya lo había
             // timbrado, regresa el mismo timbre y no lo cobra). Si sigue sin responder, se guarda
             // ese XML para reenviarlo igual en el siguiente intento, sin volver a sellar.
