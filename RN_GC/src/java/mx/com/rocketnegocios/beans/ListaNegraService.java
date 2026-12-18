@@ -466,21 +466,24 @@ public class ListaNegraService {
                 ? Collections.singletonList(idUsuario) : Arrays.asList(idUsuario, despacho);
     }
 
-    /** RFC de la otra parte del CFDI; null si el usuario no es ni emisor ni receptor. */
-    private static String contraparte(Object[] f, Map<Integer, String> rfcUsuario) {
+    /**
+     * RFC de la otra parte del CFDI; null si el usuario no es ni emisor ni receptor, o si la otra
+     * parte es un RFC genérico (público en general o extranjero).
+     */
+    static String contraparte(Object[] f, Map<Integer, String> rfcUsuario) {
         String propio = rfcUsuario.get(((Number) f[1]).intValue());
         String emisor = ListaNegraCsv.limpiarRfc((String) f[5]);
         String receptor = ListaNegraCsv.limpiarRfc((String) f[7]);
         if (propio == null || propio.isEmpty()) {
             return null;
         }
+        String otra = null;
         if (propio.equals(emisor)) {
-            return receptor.isEmpty() ? null : receptor;
+            otra = receptor;
+        } else if (propio.equals(receptor)) {
+            otra = emisor;
         }
-        if (propio.equals(receptor)) {
-            return emisor.isEmpty() ? null : emisor;
-        }
-        return null;
+        return otra == null || otra.isEmpty() || ListaNegraCsv.esRfcGenerico(otra) ? null : otra;
     }
 
     private static String claveCfdi(Integer idUsuario, Integer idCfdi, String tipoLista, String estado) {
@@ -1007,11 +1010,14 @@ public class ListaNegraService {
 
     // ------------------------------------------------------------ consultas
 
-    /** Registros activos de todas las listas para un RFC, con semáforo y ligas al DOF. */
+    /**
+     * Registros activos de todas las listas para un RFC, con semáforo y ligas al DOF. Un RFC
+     * genérico (público en general o extranjero) no trae nada.
+     */
     public List<CoincidenciaListaNegra> coincidencias(String rfc) {
         List<CoincidenciaListaNegra> salida = new ArrayList<>();
         String limpio = ListaNegraCsv.limpiarRfc(rfc);
-        if (limpio.isEmpty()) {
+        if (limpio.isEmpty() || ListaNegraCsv.esRfcGenerico(limpio)) {
             return salida;
         }
         for (RnGcListaNegraTbl ln : em.createNamedQuery("RnGcListaNegraTbl.findByRfc", RnGcListaNegraTbl.class)
@@ -1031,7 +1037,7 @@ public class ListaNegraService {
         Map<String, List<RnGcPersonasTbl>> porRfc = new LinkedHashMap<>();
         for (RnGcPersonasTbl p : personas) {
             String rfc = ListaNegraCsv.limpiarRfc(p.getRfc());
-            if (!rfc.isEmpty()) {
+            if (!rfc.isEmpty() && !ListaNegraCsv.esRfcGenerico(rfc)) {
                 porRfc.computeIfAbsent(rfc, k -> new ArrayList<>()).add(p);
             }
         }

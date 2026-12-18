@@ -61,8 +61,8 @@ public class RnGcListaNegraTblFacade extends AbstractFacade<RnGcListaNegraTbl> {
     public List<RnGcListaNegraTbl> obtenerXRfc(String rfc){
         List<RnGcListaNegraTbl> listaNegra = new ArrayList<>();
         String limpio = ListaNegraCsv.limpiarRfc(rfc);
-        if (limpio.isEmpty()) {
-            return listaNegra; // CTR-12: un RFC vacío no debe traer a los publicados sin RFC
+        if (limpio.isEmpty() || ListaNegraCsv.esRfcGenerico(limpio)) {
+            return listaNegra; // CTR-12: ni un RFC vacío ni uno genérico deben traer registros
         }
         try{
             listaNegra = em.createNamedQuery("RnGcListaNegraTbl.findByRfc", RnGcListaNegraTbl.class)

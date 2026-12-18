@@ -31,6 +31,18 @@ public final class ListaNegraCsv {
     /** Máscara que usa el SAT cuando no publica el RFC (solo X, de 11 a 13 caracteres). */
     public static final Pattern RFC_NO_PUBLICADO = Pattern.compile("X{11,13}");
 
+    /**
+     * RFC genéricos de público en general y de residentes en el extranjero. No son un
+     * contribuyente, pero el listado de créditos firmes los trae: si se buscaran, cualquier
+     * factura a esos RFC saldría como «en lista negra».
+     */
+    private static final java.util.Set<String> RFC_GENERICOS = new java.util.HashSet<>(Arrays.asList("XAXX010101000", "XEXX010101000"));
+
+    /** True si es el RFC genérico de público en general o de extranjeros. */
+    public static boolean esRfcGenerico(String rfc) {
+        return RFC_GENERICOS.contains(limpiarRfc(rfc));
+    }
+
     /** Título del CSV: "Información actualizada al 31 de octubre de 2026; ...". */
     static final Pattern ACTUALIZADA_AL = Pattern.compile("actualizada al (\\d{1,2}) de ([a-z]+) de (\\d{4})", Pattern.CASE_INSENSITIVE);
 
@@ -157,7 +169,7 @@ public final class ListaNegraCsv {
                 continue;
             }
             String rfc = limpiarRfc(reg.get(tipo.getColumnaRfc()));
-            if (RFC_NO_PUBLICADO.matcher(rfc).matches()) {
+            if (RFC_NO_PUBLICADO.matcher(rfc).matches() || esRfcGenerico(rfc)) {
                 r.sinRfc.add(mapear(tipo, "", reg));
                 continue;
             }
