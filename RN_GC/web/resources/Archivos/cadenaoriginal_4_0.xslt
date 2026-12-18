@@ -2886,7 +2886,7 @@
     <xsl:call-template name="Requerido">
       <xsl:with-param name="valor" select="./@ImpSaldoAnt" />
     </xsl:call-template>
-    <xsl:call-template name="Opcional">
+    <xsl:call-template name="Requerido">
       <xsl:with-param name="valor" select="./@ImpPagado" />
     </xsl:call-template>
     <xsl:call-template name="Requerido">
@@ -2972,10 +2972,10 @@
     <xsl:call-template name="Requerido">
       <xsl:with-param name="valor" select="./@TipoFactorP" />
     </xsl:call-template>
-    <xsl:call-template name="Requerido">
+    <xsl:call-template name="Opcional">
       <xsl:with-param name="valor" select="./@TasaOCuotaP" />
     </xsl:call-template>
-    <xsl:call-template name="Requerido">
+    <xsl:call-template name="Opcional">
       <xsl:with-param name="valor" select="./@ImporteP" />
     </xsl:call-template>
   </xsl:template>
