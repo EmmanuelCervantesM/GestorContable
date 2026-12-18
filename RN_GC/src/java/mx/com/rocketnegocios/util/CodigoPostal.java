@@ -27,6 +27,18 @@ public final class CodigoPostal {
         return formatear(codigoPostal) + " - " + descripcion;
     }
 
+    /**
+     * Opción del código postal de la cuenta, que es su domicilio fiscal: «36257 - Sucursal (domicilio
+     * fiscal)», o «64000 - Domicilio fiscal» si la cuenta no tiene tipo. Así se distingue de las
+     * direcciones de sucursal de la misma lista aunque la cuenta también esté marcada como «Sucursal».
+     */
+    public static String opcionDomicilioFiscal(int codigoPostal, String tipo) {
+        if (tipo == null || tipo.trim().isEmpty()) {
+            return opcion(codigoPostal, "Domicilio fiscal");
+        }
+        return opcion(codigoPostal, tipo.trim() + " (domicilio fiscal)");
+    }
+
     /** {@code true} si cabe en 5 dígitos y está en el rango del catálogo (01000 a 99999). */
     public static boolean esValido(int codigoPostal) {
         return codigoPostal >= MINIMO && codigoPostal <= MAXIMO;

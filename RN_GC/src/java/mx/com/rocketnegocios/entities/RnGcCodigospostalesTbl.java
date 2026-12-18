@@ -39,7 +39,7 @@ import javax.xml.bind.annotation.XmlRootElement;
     , @NamedQuery(name = "RnGcCodigospostalesTbl.findByUltimaFechaActualizacion", query = "SELECT r FROM RnGcCodigospostalesTbl r WHERE r.ultimaFechaActualizacion = :ultimaFechaActualizacion")
     , @NamedQuery(name = "RnGcCodigospostalesTbl.findById", query = "SELECT r FROM RnGcCodigospostalesTbl r WHERE r.id = :id")
     , @NamedQuery(name = "RnGcCodigospostalesTbl.findByCCodigoPostal", query = "SELECT r FROM RnGcCodigospostalesTbl r WHERE r.cCodigoPostal = :cCodigoPostal")
-    , @NamedQuery(name = "RnGcCodigospostalesTbl.findByCEstado", query = "SELECT r FROM RnGcCodigospostalesTbl r WHERE r.cEstado = :cEstado")
+    , @NamedQuery(name = "RnGcCodigospostalesTbl.findByCEstado", query = "SELECT r FROM RnGcCodigospostalesTbl r WHERE r.cEstado = :cEstado AND r.cCodigoPostal <> '0'")
     , @NamedQuery(name = "RnGcCodigospostalesTbl.findByCMunicipio", query = "SELECT r FROM RnGcCodigospostalesTbl r WHERE r.cMunicipio = :cMunicipio")
     , @NamedQuery(name = "RnGcCodigospostalesTbl.findByCLocalidad", query = "SELECT r FROM RnGcCodigospostalesTbl r WHERE r.cLocalidad = :cLocalidad")})
 public class RnGcCodigospostalesTbl implements Serializable {
