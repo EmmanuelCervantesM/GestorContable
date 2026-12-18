@@ -2592,13 +2592,104 @@ public class FacturarController implements Serializable {
         return sinResolucionListaNegra;
     }
 
+    private static final String CERTIFICADO_NO_CSD = "El certificado seleccionado no es un CSD válido para timbrar";
+
+    private static boolean esCsd(RnGcCfdisTbl cfdi) {
+        RnGcCertificadosTbl cert = cfdi.getCertificados_Id();
+        return cert != null && "CSD".equals(cert.getTipo());
+    }
+
     private boolean validarCertificadoParaTimbrado() {
-        RnGcCertificadosTbl cert = cfdisId.getCertificados_Id();
-        if (cert == null || !"CSD".equals(cert.getTipo())) {
-            JsfUtil.addErrorMessage("El certificado seleccionado no es un CSD válido para timbrar");
+        if (!esCsd(cfdisId)) {
+            JsfUtil.addErrorMessage(CERTIFICADO_NO_CSD);
             return false;
         }
         return true;
+    }
+
+    /**
+     * Datos de un CFDI armado en otra pantalla (nómina individual o conceptos) para timbrarlo con los
+     * constructores CFDI 4.0 de esta. Los que no se llenan van vacíos.
+     */
+    public static class DatosCfdi {
+        public RnGcCfdisTbl cfdi;
+        public List<RnGcCfdisLineasTbl> lineas;
+        public RnGcPersonasTbl receptor;
+        public List<RnGcImpuestosCfdisTbl> impuestosLocales;
+        /** Documentos que paga un CFDI de pago (tipo P). */
+        public List<RnGcCfdisTbl> pagados;
+        public List<RnGcCfdisTbl> relacionados;
+        public RnGcFirmasTbl firmas;
+        /** Recibe el XML, el QR y el PDF timbrados. */
+        public RnGcArchivosTbl archivo;
+        public RnGcCfdisTbl complementoPago;
+        public Double monto;
+    }
+
+    /**
+     * Arma, sella y timbra en CFDI 4.0 un comprobante de otra pantalla con los mismos constructores que
+     * esta (ingreso, egreso o pago), y por el mismo PAC (o el simulado). Lo que el usuario tenga
+     * capturado aquí se guarda antes y se regresa después, aunque falle. El resultado queda en
+     * {@code datos.cfdi} (UUID, XML, respuesta del PAC) y en {@code datos.archivo} (XML, QR y PDF).
+     */
+    public boolean timbrarDesdeOtraPantalla(DatosCfdi datos) throws Exception {
+        if (!esCsd(datos.cfdi)) {
+            datos.cfdi.setRespuestaTimbrado(CERTIFICADO_NO_CSD);
+            return false;
+        }
+        RnGcCfdisTbl cfdisIdAntes = cfdisId;
+        List<RnGcCfdisLineasTbl> cfdisLineasAntes = cfdisLineas;
+        List<RnGcCfdisLineasTbl> itemsFacturaAntes = itemsFactura;
+        RnGcPersonasTbl personasAntes = personas;
+        List<RnGcImpuestosCfdisTbl> listaImpuestosCfdisAntes = listaImpuestosCfdis;
+        List<RnGcCfdisTbl> listaCfdisAntes = listaCfdis;
+        List<RnGcCfdisTbl> listaCfdisRelacionadosAntes = listaCfdisRelacionados;
+        RnGcFirmasTbl firmasAntes = firmas;
+        RnGcArchivosTbl archivoAntes = archivo;
+        RnGcCfdisTbl complementoPagoAntes = complementoPago;
+        Double montoAntes = monto;
+        String complementoSeleccionadoAntes = complementoSeleccionado;
+        String tipoCartaPorteAntes = tipoCartaPorte;
+        boolean confirmacionAntes = confirmacion;
+        boolean pdfPendienteAntes = pdfPendiente;
+        StreamedContent downLoadFile2Antes = downLoadFile2;
+        StreamedContent downLoadFile3Antes = downLoadFile3;
+        try {
+            cfdisId = datos.cfdi;
+            cfdisLineas = datos.lineas == null ? new ArrayList<>() : datos.lineas;
+            itemsFactura = cfdisLineas;
+            personas = datos.receptor;
+            listaImpuestosCfdis = datos.impuestosLocales == null ? new ArrayList<>() : datos.impuestosLocales;
+            listaCfdis = datos.pagados == null ? new ArrayList<>() : datos.pagados;
+            listaCfdisRelacionados = datos.relacionados == null ? new ArrayList<>() : datos.relacionados;
+            firmas = datos.firmas == null ? new RnGcFirmasTbl() : datos.firmas;
+            archivo = datos.archivo;
+            complementoPago = datos.complementoPago;
+            monto = datos.monto == null ? 0.0 : datos.monto;
+            // Sin Carta Porte ni complementos de esta pantalla que hayan quedado seleccionados.
+            complementoSeleccionado = null;
+            tipoCartaPorte = null;
+            confirmacion = false;
+            return crearXML();
+        } finally {
+            cfdisId = cfdisIdAntes;
+            cfdisLineas = cfdisLineasAntes;
+            itemsFactura = itemsFacturaAntes;
+            personas = personasAntes;
+            listaImpuestosCfdis = listaImpuestosCfdisAntes;
+            listaCfdis = listaCfdisAntes;
+            listaCfdisRelacionados = listaCfdisRelacionadosAntes;
+            firmas = firmasAntes;
+            archivo = archivoAntes;
+            complementoPago = complementoPagoAntes;
+            monto = montoAntes;
+            complementoSeleccionado = complementoSeleccionadoAntes;
+            tipoCartaPorte = tipoCartaPorteAntes;
+            confirmacion = confirmacionAntes;
+            pdfPendiente = pdfPendienteAntes;
+            downLoadFile2 = downLoadFile2Antes;
+            downLoadFile3 = downLoadFile3Antes;
+        }
     }
 
     // CTR-08.6: reglas que se pueden revisar sin el PAC; solo Ingreso y Egreso.
