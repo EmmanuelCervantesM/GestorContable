@@ -10,6 +10,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import org.openqa.selenium.By;
+import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.UnhandledAlertException;
 import org.openqa.selenium.WebDriverException;
@@ -172,8 +173,20 @@ public class MapObjectConstanciaHeadless extends SatDocsBase {
         passwordInput.sendKeys(password);
 
         WebElement submit = wait.until(ExpectedConditions.elementToBeClickable(SUBMIT_BUTTON));
-        submit.click();
+        enviarFormulario(submit);
         return this;
+    }
+
+    /**
+     * Envía el formulario con un clic por script. El botón vive en el iframe de
+     * login, y tras el envío el SAT navega la página principal y destruye ese
+     * iframe. Un clic de Selenium espera la navegación del iframe ya destruido y
+     * ChromeDriver se cuelga 60 s («Timed out receiving message from renderer»),
+     * aunque el login sí entró. El clic por script vuelve de inmediato;
+     * {@link #generarYDescargar()} ya espera la app que sigue al login.
+     */
+    void enviarFormulario(WebElement submit) {
+        ((JavascriptExecutor) driver).executeScript("arguments[0].click();", submit);
     }
 
     /**
