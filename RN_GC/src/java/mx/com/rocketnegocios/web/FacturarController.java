@@ -5169,7 +5169,7 @@ public class FacturarController implements Serializable {
             rootElement.appendChild(emisor);
             //Atributos Emisor
             Attr rfcE = doc.createAttribute("Rfc");
-            rfcE.setValue(stripAccents(cfdisId.getRfcEmisor()));
+            rfcE.setValue(cfdisId.getRfcEmisor());
             emisor.setAttributeNode(rfcE);
             Attr nombreE = doc.createAttribute("Nombre");
             nombreE.setValue(cfdisId.getNombreEmisor());
@@ -5233,7 +5233,7 @@ public class FacturarController implements Serializable {
                     concepto.setAttributeNode(unidad);
                 }
                 Attr descripcion = doc.createAttribute("Descripcion");
-                descripcion.setValue(stripAccents(cfdisLineas.get(i).getDescripcion()));
+                descripcion.setValue(cfdisLineas.get(i).getDescripcion());
                 concepto.setAttributeNode(descripcion);
                 Attr valorUnit = doc.createAttribute("ValorUnitario");
                 valorUnit.setValue(new DecimalFormat("0.00").format(cfdisLineas.get(i).getValorUnit()));

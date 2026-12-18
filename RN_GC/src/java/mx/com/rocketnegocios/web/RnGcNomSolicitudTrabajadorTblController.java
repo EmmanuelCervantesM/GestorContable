@@ -2104,10 +2104,10 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             rootElement.appendChild(emisor);
             //Atributos Emisor
             Attr rfcE = doc.createAttribute("Rfc");
-            rfcE.setValue(stripAccents(cfdisId.getRfcEmisor()));
+            rfcE.setValue(cfdisId.getRfcEmisor());
             emisor.setAttributeNode(rfcE);
             Attr nombreE = doc.createAttribute("Nombre");
-            nombreE.setValue(stripAccents(cfdisId.getNombreEmisor()));
+            nombreE.setValue(cfdisId.getNombreEmisor());
             emisor.setAttributeNode(nombreE);
             Attr regimen = doc.createAttribute("RegimenFiscal");
             regimen.setValue(cfdisId.getClaveRegimenFiscal());
@@ -2135,7 +2135,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             receptor.setAttributeNode(rfcReceptor);
             System.out.println("tipoContrato es null");
             Attr nombreR = doc.createAttribute("Nombre");
-            nombreR.setValue(stripAccents(solicitudTrabajador.getTrabajadorId().getNombreCompleto()));
+            nombreR.setValue(solicitudTrabajador.getTrabajadorId().getNombreCompleto());
             receptor.setAttributeNode(nombreR);
             Attr uso = doc.createAttribute("UsoCFDI");
             //uso.setValue(cfdisId.getUsoCfdi());
@@ -2408,7 +2408,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                 Element percep = doc.createElement("nomina12:Percepcion");
                 percepciones.appendChild(percep);
                 Attr tipoPercepcion = doc.createAttribute("TipoPercepcion");
-                tipoPercepcion.setValue(stripAccents(percepcion.getPercepcionId().getCveTipoPercepcion()));
+                tipoPercepcion.setValue(percepcion.getPercepcionId().getCveTipoPercepcion());
                 percep.setAttributeNode(tipoPercepcion);
                 Attr clave = doc.createAttribute("Clave");
 
@@ -2453,11 +2453,11 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                     Element deduc = doc.createElement("nomina12:Deduccion");
                     deducciones.appendChild(deduc);
                     Attr tipoDeduccion = doc.createAttribute("TipoDeduccion");
-                    tipoDeduccion.setValue(stripAccents(deduccion.getDeduccionId().getCveTipoDeduccion()));
+                    tipoDeduccion.setValue(deduccion.getDeduccionId().getCveTipoDeduccion());
                     deduc.setAttributeNode(tipoDeduccion);
                     Attr concep = doc.createAttribute("Concepto");
-                    concep.setValue(stripAccents(mx.com.rocketnegocios.util.ConceptoNomina.concepto(deduccion.getTipoConcepto(),
-                            deduccion.getDeduccionId() == null ? null : deduccion.getDeduccionId().getDescripcion())));
+                    concep.setValue(mx.com.rocketnegocios.util.ConceptoNomina.concepto(deduccion.getTipoConcepto(),
+                            deduccion.getDeduccionId() == null ? null : deduccion.getDeduccionId().getDescripcion()));
                     deduc.setAttributeNode(concep);
                     Attr importeDeduc = doc.createAttribute("Importe");
                     importeDeduc.setValue(String.valueOf(deduccion.getTotalGravado().doubleValue()));
@@ -2493,8 +2493,8 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                     otroPago.setAttributeNode(tipoOtroPago);
                     System.out.print("Paso 2");
                     Attr conceptoOtroPago = doc.createAttribute("Concepto");
-                    conceptoOtroPago.setValue(stripAccents(mx.com.rocketnegocios.util.ConceptoNomina.concepto(otroPagos.getTipoConcepto(),
-                            otroPagos.getTipoOtroPagoId() == null ? null : otroPagos.getTipoOtroPagoId().getDescripcion())));
+                    conceptoOtroPago.setValue(mx.com.rocketnegocios.util.ConceptoNomina.concepto(otroPagos.getTipoConcepto(),
+                            otroPagos.getTipoOtroPagoId() == null ? null : otroPagos.getTipoOtroPagoId().getDescripcion()));
                     otroPago.setAttributeNode(conceptoOtroPago);
                     System.out.print("Paso 3");
                     Attr importeOtroPago = doc.createAttribute("Importe");
