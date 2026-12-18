@@ -4,15 +4,21 @@ import java.net.SocketTimeoutException;
 import java.nio.file.Path;
 import java.util.Date;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.Semaphore;
+import java.util.function.Consumer;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import javax.annotation.Resource;
 import javax.ejb.Asynchronous;
 import javax.ejb.EJB;
 import javax.ejb.Stateless;
 import javax.ejb.TransactionAttribute;
 import javax.ejb.TransactionAttributeType;
+import javax.enterprise.concurrent.ManagedExecutorService;
 import mx.com.rocketnegocios.entities.RnGcCertificadosTbl;
 import mx.com.rocketnegocios.entities.RnGcDocumentosSatJobTbl;
 import mx.com.rocketnegocios.entities.RnGcUsuariosTbl;
@@ -23,7 +29,7 @@ import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.UnhandledAlertException;
 
 /**
- * Ejecuta en segundo plano los trabajos de un lote (uno tras otro) con el
+ * Ejecuta en segundo plano los trabajos de un lote, al mismo tiempo, con el
  * mismo flujo Selenium que antes corria dentro de la peticion JSF. Como cada
  * corrida abre un Chrome headless de 2-4 minutos, se limita a
  * {@link #MAX_SESIONES_CHROME} sesiones simultaneas en todo el servidor.
@@ -66,6 +72,9 @@ public class EjecutorLotesDocumentosSat {
     @EJB
     private NotificadorCorreoDocumentosSat notificadorCorreo;
 
+    @Resource(lookup = "java:comp/DefaultManagedExecutorService")
+    private ManagedExecutorService hilos;
+
     @Asynchronous
     public void ejecutarLote(String lote, Integer usuarioId) {
         try {
@@ -73,16 +82,58 @@ public class EjecutorLotesDocumentosSat {
             if (ids.isEmpty()) {
                 return;
             }
-            for (Integer jobId : ids) {
-                ejecutarTrabajo(jobId, usuarioId);
-            }
+            // Constancia y Opinión entran por servidores de login distintos del SAT y
+            // cada una abre su propio Chrome: juntas tardan lo que la más lenta.
+            ejecutarEnParalelo(ids, hilos, jobId -> ejecutarTrabajo(jobId, usuarioId));
             try {
                 notificadorCorreo.notificarLoteTerminado(usuarioId, jobsFacade.obtenerDeLote(lote));
             } catch (RuntimeException ex) {
                 LOG.log(Level.WARNING, "Documentos SAT: fallo el aviso por correo del lote " + lote, ex);
             }
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            LOG.log(Level.WARNING, "Documentos SAT: lote " + lote + " interrumpido", ex);
         } catch (RuntimeException ex) {
             LOG.log(Level.SEVERE, "Documentos SAT: fallo la ejecucion del lote " + lote, ex);
+        }
+    }
+
+    /**
+     * Corre {@code trabajo} para cada id al mismo tiempo y vuelve cuando terminan
+     * todos. El tope de Chrome simultáneos lo sigue poniendo
+     * {@link #MAX_SESIONES_CHROME} dentro de cada trabajo. Un solo id corre en el
+     * hilo actual; si el servidor no da un hilo, ese trabajo corre en el actual. La
+     * falla de un trabajo solo se registra: no detiene a los demás.
+     */
+    static void ejecutarEnParalelo(List<Integer> ids, Executor hilos, Consumer<Integer> trabajo)
+            throws InterruptedException {
+        if (ids.size() == 1) {
+            ejecutarSeguro(ids.get(0), trabajo);
+            return;
+        }
+        CountDownLatch pendientes = new CountDownLatch(ids.size());
+        for (Integer id : ids) {
+            Runnable tarea = () -> {
+                try {
+                    ejecutarSeguro(id, trabajo);
+                } finally {
+                    pendientes.countDown();
+                }
+            };
+            try {
+                hilos.execute(tarea);
+            } catch (RejectedExecutionException sinHilo) {
+                tarea.run();
+            }
+        }
+        pendientes.await();
+    }
+
+    private static void ejecutarSeguro(Integer id, Consumer<Integer> trabajo) {
+        try {
+            trabajo.accept(id);
+        } catch (RuntimeException ex) {
+            LOG.log(Level.SEVERE, "Documentos SAT: fallo el trabajo " + id, ex);
         }
     }
 

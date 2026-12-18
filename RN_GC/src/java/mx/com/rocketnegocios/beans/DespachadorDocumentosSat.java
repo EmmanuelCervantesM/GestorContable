@@ -51,8 +51,12 @@ public class DespachadorDocumentosSat {
 
     private static final Logger LOG = Logger.getLogger(DespachadorDocumentosSat.class.getName());
 
-    /** Ventana para agrupar solicitudes del mismo usuario en un solo lote. */
-    public static final long VENTANA_AGRUPACION_MS = 10_000L;
+    /**
+     * Ventana para agrupar solicitudes del mismo usuario en un solo lote. Corta
+     * porque el lote no arranca hasta que se cierra; basta para pedir los dos
+     * documentos seguidos.
+     */
+    public static final long VENTANA_AGRUPACION_MS = 3_000L;
 
     static final String MENSAJE_INTERRUMPIDO = "Interrumpido por reinicio del servidor. Solicita el documento de nuevo.";
 
