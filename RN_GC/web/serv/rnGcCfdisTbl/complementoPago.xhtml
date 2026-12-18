@@ -29,6 +29,13 @@
                 //]]>
             </script>
             <h:form id="tabEmisorReceptor">
+                <!-- Errores del timbrado (rechazo del PAC con su código y motivo, XSD): quedan aquí hasta
+                     cerrarlos; el growl de la plantilla se quita solo a los 10 s. -->
+                <p:messages id="mensajesTimbrado" globalOnly="true" severity="error,warn" closable="true"/>
+                <p:confirmDialog global="true" appendTo="@(body)">
+                    <p:commandButton value="Timbrar" type="button" styleClass="ui-confirmdialog-yes" icon="ui-icon-check"/>
+                    <p:commandButton value="Revisar de nuevo" type="button" styleClass="ui-confirmdialog-no" icon="ui-icon-close"/>
+                </p:confirmDialog>
                 <p:panel id="complementoPanel" header="CFDI (Complemento Pago)" style="margin: auto" >
                     <h:panelGrid  columns="6" cellpadding="10" style="align-items: center">
                         <p:commandButton value="Buscar Factura" icon="fa fa-external-link-square" />
@@ -37,12 +44,18 @@
                         <p:commandButton value="Vista Previa Factura" ajax="false" icon="ui-icon-arrowthickstop-1-s" actionListener="#{facturarContoller.vistaPreviaComplemento()}">
                             <p:fileDownload value="#{facturarContoller.downLoadFile}"/>
                         </p:commandButton>
-                        <p:commandButton value="Facturar" ajax="false" update="tabEmisorReceptor" disabled="#{facturarContoller.validarCliente()}"
-                                         actionListener="#{facturarContoller.createFactura()}" onclick="PrimeFaces.monitorDownload(start, stop);">
-                            <p:fileDownload value="#{facturarContoller.downLoadFile2}"/>
+                        <!-- El PAC cobra también los intentos que rechaza: primero se pide revisar y, si se acepta,
+                             se dispara el botón oculto que timbra y baja el archivo. -->
+                        <p:commandButton value="Facturar" process="@this" disabled="#{facturarContoller.validarCliente()}"
+                                         oncomplete="if (args &amp;&amp; !args.validationFailed) { document.getElementById('tabEmisorReceptor:facturarTimbrar').click(); }">
+                            <p:confirm header="Confirmar timbrado" message="#{facturarContoller.confirmarAntesDeTimbrar}" icon="ui-icon-alert"/>
                         </p:commandButton>
                         <p:commandButton value="Cancelar / Limpiar Campos" actionListener="#{facturarContoller.limpiarCampos()}" ajax="false" update="tabEmisorReceptor"/>
                     </h:panelGrid>
+                    <p:commandButton id="facturarTimbrar" value="Facturar" ajax="false" style="display:none" update="tabEmisorReceptor" disabled="#{facturarContoller.validarCliente()}"
+                                     actionListener="#{facturarContoller.createFactura()}" onclick="PrimeFaces.monitorDownload(start, stop);">
+                        <p:fileDownload value="#{facturarContoller.downLoadFile2}"/>
+                    </p:commandButton>
                     <p:accordionPanel id="accPanelComplemento" activeIndex="0,1,2,3" multiple="true">
                         <p:tab title="Datos del Receptor" >
                             <h:panelGrid columns="4" cellpadding="10">

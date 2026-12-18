@@ -2557,6 +2557,11 @@ public class FacturarController implements Serializable {
         }
     }
 
+    /** Texto de la confirmación que se muestra al pulsar «Facturar», antes de mandar al PAC. */
+    public String getConfirmarAntesDeTimbrar() {
+        return TimbradoUtil.CONFIRMAR_ANTES_DE_TIMBRAR;
+    }
+
     /**
      * Botón Facturar: primero revisa el RFC de la cuenta (bloquea) y el del receptor (pide
      * confirmar si está como Presunto o Definitivo). También pide confirmar si alguno de los dos ya

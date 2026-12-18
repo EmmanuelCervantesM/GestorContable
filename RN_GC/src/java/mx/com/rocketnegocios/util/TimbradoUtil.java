@@ -5,7 +5,7 @@ import mx.com.rocketnegocios.entities.RnGcTimbresTbl;
 
 /**
  * Reglas comunes para saber si el PAC ya timbró un CFDI (R1 y R6 de
- * {@code listas-nomina-pruebas.md}, 3.4).
+ * {@code TODO/riesgos-timbrado-cancelacion.md}).
  */
 public final class TimbradoUtil {
 
@@ -26,7 +26,8 @@ public final class TimbradoUtil {
 
     /**
      * R15: descuenta un timbre (un restante menos, un usado más) solo si el PAC timbró. Si el XML
-     * no pasó el XSD, las reglas de nómina o el PAC lo rechazó, no se gastó ningún timbre.
+     * no pasó el XSD, las reglas de nómina o el PAC lo rechazó, no se descuenta de los timbres del
+     * sistema. Ojo: el PAC sí cobra de su saldo los intentos que rechaza.
      *
      * @return {@code true} si se descontó; el llamador guarda el registro solo en ese caso.
      */
@@ -37,5 +38,23 @@ public final class TimbradoUtil {
         timbres.setTimbresRestantes(timbres.getTimbresRestantes() - 1);
         timbres.setTimbresUsados(timbres.getTimbresUsados() + 1);
         return true;
+    }
+
+    /**
+     * Confirmación que se muestra antes de mandar al PAC: el PAC cobra también los intentos que
+     * rechaza (por ejemplo, CFDI40147 por un código postal del receptor que no coincide con el SAT),
+     * y esos datos solo los puede validar el PAC al timbrar.
+     */
+    public static final String CONFIRMAR_ANTES_DE_TIMBRAR
+            = "El PAC cobra el timbre aunque rechace el comprobante. Revise dos veces los datos antes de timbrar: "
+            + "RFC, nombre, código postal y régimen fiscal del receptor, conceptos e importes. ¿Desea timbrar?";
+
+    /**
+     * Aviso de un recibo que el PAC rechazó, con el motivo tal cual lo regresa (código y descripción
+     * del SAT) para saber qué corregir. El contador del sistema no baja.
+     */
+    public static String avisoRechazoPac(String resultado) {
+        return "el PAC rechazó el recibo (" + resultado + "). No se descontó de los timbres del sistema; "
+                + "corrija lo que indica el PAC y vuelva a timbrar.";
     }
 }
