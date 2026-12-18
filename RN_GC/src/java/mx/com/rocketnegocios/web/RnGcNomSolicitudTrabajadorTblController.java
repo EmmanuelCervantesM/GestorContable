@@ -3403,10 +3403,11 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
         adjuntos.add(new ServicioCorreo.Adjunto("qr.png", "image/png", archivo.getArchivoQR()));
         try {
             servicioCorreo.enviarConAdjuntos(Collections.singletonList(correo), nombreEmisor, nombreNomina, texto, adjuntos);
-            FacesContext.getCurrentInstance().addMessage(null, new FacesMessage("Archivos enviados al correo " + correo));
+            JsfUtil.addSuccessMessage("Archivos enviados al correo " + correo);
         } catch (MessagingException | RuntimeException ex) {
             Logger.getLogger(RnGcNomSolicitudTrabajadorTblController.class.getName()).log(Level.WARNING, "No se pudo enviar el recibo de nómina", ex);
-            FacesContext.getCurrentInstance().addMessage(null, new FacesMessage("Error al enviar correo"));
+            // El recibo ya quedó timbrado; solo falló el correo.
+            JsfUtil.addWarningMessage("No se pudo enviar el recibo al correo " + correo + ".");
         }
     }
 
