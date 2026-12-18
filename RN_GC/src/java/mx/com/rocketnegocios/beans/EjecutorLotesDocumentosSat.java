@@ -5,6 +5,7 @@ import java.nio.file.Path;
 import java.util.Date;
 import java.util.List;
 import java.util.concurrent.Semaphore;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import javax.ejb.Asynchronous;
@@ -17,6 +18,7 @@ import mx.com.rocketnegocios.entities.RnGcDocumentosSatJobTbl;
 import mx.com.rocketnegocios.entities.RnGcUsuariosTbl;
 import mx.com.rocketnegocios.util.SatDocsAuto.AlmacenDocumentosSat;
 import mx.com.rocketnegocios.util.SatDocsAuto.GeneradorDocumentosSat;
+import mx.com.rocketnegocios.util.SatDocsAuto.ReintentosDocumentosSat;
 import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.UnhandledAlertException;
 
@@ -91,13 +93,13 @@ public class EjecutorLotesDocumentosSat {
         }
         String tipo = job.getTipo();
         String nombre = job.getNombreDocumento();
-        boolean adquirido = false;
+        AtomicBoolean adquirido = new AtomicBoolean(false);
         boolean terminado = false;
         String mensajeError = MENSAJE_ERROR_GENERICO;
         Path destino = null;
         try {
             SESIONES_CHROME.acquire();
-            adquirido = true;
+            adquirido.set(true);
             if (!jobsFacade.marcarEnProceso(jobId)) {
                 // Ya no estaba PENDIENTE (p.ej. marcado como interrumpido).
                 terminado = true;
@@ -110,8 +112,19 @@ public class EjecutorLotesDocumentosSat {
                 return;
             }
             destino = AlmacenDocumentosSat.rutaPara(usuarioId, tipo, jobId);
-            GeneradorDocumentosSat.generar(tipo, fiel.getCertificadoSelloDigital(), fiel.getLlavePrivada(),
-                    fiel.getContraseniaLlavePrivada(), destino);
+            Path ruta = destino;
+            // Mientras espera el siguiente intento suelta su sesión de Chrome para no frenar a otros.
+            ReintentosDocumentosSat.ejecutar(
+                    () -> GeneradorDocumentosSat.generar(tipo, fiel.getCertificadoSelloDigital(), fiel.getLlavePrivada(),
+                            fiel.getContraseniaLlavePrivada(), ruta),
+                    ms -> {
+                        SESIONES_CHROME.release();
+                        adquirido.set(false);
+                        Thread.sleep(ms);
+                        SESIONES_CHROME.acquire();
+                        adquirido.set(true);
+                    },
+                    nombre + " (trabajo " + jobId + ")");
             Date expira = new Date(System.currentTimeMillis() + AlmacenDocumentosSat.ttlMinutos() * 60_000L);
             jobsFacade.marcarListo(jobId, destino.toString(), expira);
             terminado = true;
@@ -123,7 +136,7 @@ public class EjecutorLotesDocumentosSat {
                     + ", usuario " + usuarioId + ")", ex);
             mensajeError = mensajeParaUsuario(ex);
         } finally {
-            if (adquirido) {
+            if (adquirido.get()) {
                 SESIONES_CHROME.release();
             }
             if (!terminado) {

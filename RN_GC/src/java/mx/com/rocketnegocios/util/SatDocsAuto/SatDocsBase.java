@@ -29,6 +29,7 @@ import org.openqa.selenium.By;
 import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.WebDriverException;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.chrome.ChromeDriver;
 import org.openqa.selenium.chrome.ChromeOptions;
@@ -201,7 +202,38 @@ public abstract class SatDocsBase {
         }
         // Fuera del try: si la pagina e.firma no termina de cargar, el TimeoutException
         // de carga debe propagarse y no confundirse con "pestaña ausente".
-        tab.click();
+        // El "tab" envía un formulario y recarga la página completa en el servidor de
+        // login del SAT; el clic espera esa carga. Si se agota pero el formulario ya
+        // está, se sigue; si no, se falla con la URL para saber dónde se quedó.
+        try {
+            tab.click();
+        } catch (TimeoutException cargaAgotada) {
+            if (formularioEFirmaPresente()) {
+                return;
+            }
+            throw new TimeoutException("La página de e.firma del SAT no cargó en "
+                    + PAGE_LOAD_TIMEOUT_SECONDS + " s (url: " + urlSinParametros() + ")", cargaAgotada);
+        }
+    }
+
+    /** true si el input del *.cer ya está en la página; un navegador que no responde cuenta como ausente. */
+    private boolean formularioEFirmaPresente() {
+        try {
+            return !driver.findElements(CER_INPUT).isEmpty();
+        } catch (WebDriverException sinRespuesta) {
+            return false;
+        }
+    }
+
+    /** URL actual sin la consulta (la del login trae tokens de un solo uso que no van al log). */
+    protected String urlSinParametros() {
+        try {
+            String url = driver.getCurrentUrl();
+            int consulta = url == null ? -1 : url.indexOf('?');
+            return consulta < 0 ? url : url.substring(0, consulta);
+        } catch (RuntimeException ex) {
+            return "desconocida";
+        }
     }
 
     /**
