@@ -114,6 +114,12 @@ public final class PacSimulado {
                 rt.setResultado("CFDI previamente timbrado (SIMULADO)");
                 return rt;
             default:
+                // Rechazos que SeFactura ya dio en pruebas: el simulado responde igual en vez de timbrar
+                String rechazo = ReglasPacSimulado.rechazo(xmlSellado);
+                if (rechazo != null) {
+                    rt.setResultado(rechazo);
+                    return rt;
+                }
                 rt.setXml(conTimbre(xmlSellado));
                 rt.setResultado("");
                 return rt;
