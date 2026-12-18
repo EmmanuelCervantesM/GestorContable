@@ -26,7 +26,7 @@ import javax.xml.bind.annotation.XmlRootElement;
  * {@link #fechaExpira}; despues se borra y el trabajo pasa a EXPIRADO.
  *
  * Los trabajos solicitados por el mismo usuario dentro de la ventana de
- * agrupacion comparten {@link #lote} y se notifican con un solo aviso.
+ * agrupacion comparten {@link #lote}; cada trabajo avisa en cuanto termina.
  */
 @Entity
 @Table(name = "rn_gc_documentos_sat_job_tbl")

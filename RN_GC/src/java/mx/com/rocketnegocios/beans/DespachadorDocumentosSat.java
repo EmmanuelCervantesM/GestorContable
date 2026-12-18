@@ -36,7 +36,8 @@ import mx.com.rocketnegocios.util.SatDocsAuto.AlmacenDocumentosSat;
  * <li>Si no, se crea un lote nuevo que arranca a los
  * {@link #VENTANA_AGRUPACION_MS} ms en {@link EjecutorLotesDocumentosSat}.</li>
  * </ul>
- * Asi, pedir ambos documentos casi al mismo tiempo produce un solo aviso.
+ * Asi, pedir ambos documentos casi al mismo tiempo los genera juntos; cada
+ * uno avisa en cuanto termina (AvisosDocumentosSatController).
  *
  * Tambien limpia al arrancar los trabajos que quedaron colgados por un
  * reinicio y cada 5 minutos borra los PDF expirados.

@@ -3,11 +3,9 @@ package mx.com.rocketnegocios.web;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import javax.ejb.EJB;
@@ -109,22 +107,7 @@ public class AvisosDocumentosSatController {
         }
         List<RnGcDocumentosSatJobTbl> avisos = jobsFacade.obtenerAvisosDeUsuario(usuarioId);
         List<RnGcDocumentosSatJobTbl> enCurso = jobsFacade.obtenerActivosDeUsuario(usuarioId);
-        Set<String> lotesEnCurso = new HashSet<>();
-        for (RnGcDocumentosSatJobTbl job : enCurso) {
-            lotesEnCurso.add(job.getLote());
-        }
-        Map<String, List<RnGcDocumentosSatJobTbl>> porLote = new LinkedHashMap<>();
-        for (RnGcDocumentosSatJobTbl job : avisos) {
-            if (lotesEnCurso.contains(job.getLote())) {
-                continue; // El aviso sale cuando termine todo el lote.
-            }
-            List<RnGcDocumentosSatJobTbl> lista = porLote.get(job.getLote());
-            if (lista == null) {
-                lista = new ArrayList<>();
-                porLote.put(job.getLote(), lista);
-            }
-            lista.add(job);
-        }
+        Map<String, List<RnGcDocumentosSatJobTbl>> porLote = agruparAvisos(avisos);
         List<Integer> vistos = new ArrayList<>();
         for (List<RnGcDocumentosSatJobTbl> lote : porLote.values()) {
             FacesContext.getCurrentInstance().addMessage(null, construirMensaje(lote));
@@ -136,6 +119,24 @@ public class AvisosDocumentosSatController {
         boolean descargaPendiente = revisarDescargaMasiva(usuarioId, rc);
         rc.addCallbackParam("docsSatFinalizado", !porLote.isEmpty());
         rc.addCallbackParam("docsSatActivo", !enCurso.isEmpty() || avisos.size() > vistos.size() || descargaPendiente);
+    }
+
+    /**
+     * Agrupa por lote los trabajos terminados cuyo aviso falta mostrar. Cada
+     * documento avisa en cuanto termina, aunque el otro de su lote siga
+     * generándose; los que terminan en la misma revisión salen en un solo aviso.
+     */
+    static Map<String, List<RnGcDocumentosSatJobTbl>> agruparAvisos(List<RnGcDocumentosSatJobTbl> avisos) {
+        Map<String, List<RnGcDocumentosSatJobTbl>> porLote = new LinkedHashMap<>();
+        for (RnGcDocumentosSatJobTbl job : avisos) {
+            List<RnGcDocumentosSatJobTbl> lista = porLote.get(job.getLote());
+            if (lista == null) {
+                lista = new ArrayList<>();
+                porLote.put(job.getLote(), lista);
+            }
+            lista.add(job);
+        }
+        return porLote;
     }
 
     /**
