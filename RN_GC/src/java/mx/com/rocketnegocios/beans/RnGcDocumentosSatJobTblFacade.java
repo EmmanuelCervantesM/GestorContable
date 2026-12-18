@@ -195,4 +195,32 @@ public class RnGcDocumentosSatJobTblFacade extends AbstractFacade<RnGcDocumentos
         em.getEntityManagerFactory().getCache().evict(RnGcDocumentosSatJobTbl.class);
         return actualizados;
     }
+
+    /** Marca los trabajos cuyo PDF ya salió por correo. */
+    public int marcarCorreoEnviado(List<Integer> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return 0;
+        }
+        int actualizados = em.createNamedQuery("RnGcDocumentosSatJobTbl.marcarCorreoEnviado")
+                .setParameter("ids", ids)
+                .executeUpdate();
+        em.getEntityManagerFactory().getCache().evict(RnGcDocumentosSatJobTbl.class);
+        return actualizados;
+    }
+
+    /**
+     * Cambia cuándo se borra el PDF de trabajos LISTO (el envío programado los
+     * guarda mientras espera a los demás documentos).
+     */
+    public int cambiarExpiracion(List<Integer> ids, Date expira) {
+        if (ids == null || ids.isEmpty()) {
+            return 0;
+        }
+        int actualizados = em.createNamedQuery("RnGcDocumentosSatJobTbl.cambiarExpiracion")
+                .setParameter("ids", ids)
+                .setParameter("expira", expira)
+                .executeUpdate();
+        em.getEntityManagerFactory().getCache().evict(RnGcDocumentosSatJobTbl.class);
+        return actualizados;
+    }
 }

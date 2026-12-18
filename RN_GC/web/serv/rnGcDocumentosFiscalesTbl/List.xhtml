@@ -165,6 +165,86 @@
                     </p:panel>
 
                 </div>
+
+                <!-- ENVIO PROGRAMADO POR CORREO -->
+                <div class="ui-g-12 ui-md-6 ui-lg-4">
+
+                    <p:panel style="
+                                 border-radius:12px;
+                                 padding:20px;
+                                 box-shadow:0 4px 12px rgba(0,0,0,.10);
+                                 min-height:260px;
+                                 ">
+
+                        <div style="font-size:60px; margin-bottom:15px; text-align:center;">
+                            📧
+                        </div>
+
+                        <h2 style="margin-top:0; text-align:center;">
+                            Envío programado
+                        </h2>
+
+                        <h:panelGroup id="envioProgramado" layout="block">
+                            <p style="color:#666; line-height:1.6; text-align:center; margin-top:0;">
+                                Recibe cada mes tu constancia y tu opinión en
+                                <strong><h:outputText value="#{envioProgramadoDocumentosSatController.email}"
+                                        rendered="#{envioProgramadoDocumentosSatController.tieneCorreo}" /></strong>
+                                <h:outputText value="tu correo (agrégalo en tus datos de usuario)"
+                                    rendered="#{not envioProgramadoDocumentosSatController.tieneCorreo}" />.
+                            </p>
+
+                            <div style="display:flex; align-items:center; gap:10px; margin-bottom:15px;">
+                                <p:inputSwitch id="swEnvioActivo" value="#{envioProgramadoDocumentosSatController.activo}"
+                                    onLabel="Sí" offLabel="No">
+                                    <p:ajax listener="#{envioProgramadoDocumentosSatController.guardar()}"
+                                        process=":formDocumentos:envioProgramado"
+                                        update=":formDocumentos:envioProgramado :formDocumentos:msgs" />
+                                </p:inputSwitch>
+                                <p:outputLabel for="swEnvioActivo" value="Enviar a mi correo" />
+                            </div>
+
+                            <div style="display:flex; gap:10px; margin-bottom:12px; flex-wrap:wrap;">
+                                <div>
+                                    <p:outputLabel for="selEnvioDia" value="Día de cada mes" style="display:block;" />
+                                    <p:selectOneMenu id="selEnvioDia" value="#{envioProgramadoDocumentosSatController.dia}">
+                                        <f:selectItems value="#{envioProgramadoDocumentosSatController.dias}" />
+                                    </p:selectOneMenu>
+                                </div>
+                                <div>
+                                    <p:outputLabel for="selEnvioHora" value="Hora" style="display:block;" />
+                                    <p:selectOneMenu id="selEnvioHora" value="#{envioProgramadoDocumentosSatController.hora}">
+                                        <f:selectItems value="#{envioProgramadoDocumentosSatController.horas}" />
+                                    </p:selectOneMenu>
+                                </div>
+                            </div>
+
+                            <div style="margin-bottom:12px;">
+                                <p:selectBooleanCheckbox id="chkEnvioConstancia"
+                                    value="#{envioProgramadoDocumentosSatController.constancia}"
+                                    itemLabel="Constancia de situación fiscal" />
+                                <br />
+                                <p:selectBooleanCheckbox id="chkEnvioOpinion"
+                                    value="#{envioProgramadoDocumentosSatController.opinion}"
+                                    itemLabel="Opinión de cumplimiento" />
+                            </div>
+
+                            <p:commandButton id="btnGuardarEnvio" value="Guardar" icon="fa fa-save"
+                                action="#{envioProgramadoDocumentosSatController.guardar()}"
+                                process=":formDocumentos:envioProgramado"
+                                update=":formDocumentos:envioProgramado :formDocumentos:msgs"
+                                styleClass="ui-button-info" />
+
+                            <div style="color:#666; font-size:12px; margin-top:10px;">
+                                <h:outputText value="#{envioProgramadoDocumentosSatController.siguienteEnvioTexto}" />
+                            </div>
+                            <div style="color:#666; font-size:12px; margin-top:4px;">
+                                <h:outputText value="#{envioProgramadoDocumentosSatController.ultimoResultado}" />
+                            </div>
+                        </h:panelGroup>
+
+                    </p:panel>
+
+                </div>
                 <!-- Remover FEC Y CONTRASEÑA  -->
                 <ui:remove>
                     /*

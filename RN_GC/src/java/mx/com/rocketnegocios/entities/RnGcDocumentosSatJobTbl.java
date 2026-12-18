@@ -43,7 +43,9 @@ import javax.xml.bind.annotation.XmlRootElement;
     , @NamedQuery(name = "RnGcDocumentosSatJobTbl.findByLote", query = "SELECT r FROM RnGcDocumentosSatJobTbl r WHERE r.lote = :lote ORDER BY r.id")
     , @NamedQuery(name = "RnGcDocumentosSatJobTbl.findListosExpirados", query = "SELECT r FROM RnGcDocumentosSatJobTbl r WHERE r.estado = 'LISTO' AND r.fechaExpira < :ahora ORDER BY r.id")
     , @NamedQuery(name = "RnGcDocumentosSatJobTbl.marcarInterrumpidos", query = "UPDATE RnGcDocumentosSatJobTbl r SET r.estado = 'ERROR', r.mensaje = :mensaje, r.fechaFin = :ahora, r.ultimaFechaActualizacion = :ahora WHERE r.estado IN ('PENDIENTE', 'EN_PROCESO')")
-    , @NamedQuery(name = "RnGcDocumentosSatJobTbl.marcarAvisosVistos", query = "UPDATE RnGcDocumentosSatJobTbl r SET r.avisoVisto = true WHERE r.id IN :ids")})
+    , @NamedQuery(name = "RnGcDocumentosSatJobTbl.marcarAvisosVistos", query = "UPDATE RnGcDocumentosSatJobTbl r SET r.avisoVisto = true WHERE r.id IN :ids")
+    , @NamedQuery(name = "RnGcDocumentosSatJobTbl.cambiarExpiracion", query = "UPDATE RnGcDocumentosSatJobTbl r SET r.fechaExpira = :expira WHERE r.id IN :ids AND r.estado = 'LISTO'")
+    , @NamedQuery(name = "RnGcDocumentosSatJobTbl.marcarCorreoEnviado", query = "UPDATE RnGcDocumentosSatJobTbl r SET r.correoEnviado = true WHERE r.id IN :ids")})
 public class RnGcDocumentosSatJobTbl implements Serializable {
 
     private static final long serialVersionUID = 1L;
@@ -107,7 +109,7 @@ public class RnGcDocumentosSatJobTbl implements Serializable {
     @Basic(optional = false)
     @Column(name = "avisoVisto")
     private boolean avisoVisto;
-    /** Reservado para el aviso por correo (pendiente, ver NotificadorCorreoDocumentosSat). */
+    /** El PDF salió por correo (envío programado, ver EnvioProgramadoDocumentosSat). */
     @Basic(optional = false)
     @Column(name = "correoEnviado")
     private boolean correoEnviado;
