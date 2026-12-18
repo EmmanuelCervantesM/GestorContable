@@ -67,6 +67,21 @@ public class RnGcUsuariosTblFacade extends AbstractFacade<RnGcUsuariosTbl> {
         }
         return usuarioId;
     }
+    //compara la contraseña con la del usuario igual que el login no la guarda ni la escribe en el log
+    public boolean contraseniaCorrecta(int usuarioId, String contrasenia) {
+        if (contrasenia == null || contrasenia.isEmpty()) {
+            return false;
+        }
+        try {
+            String cifrada = new mx.com.rocketnegocios.util.TrippleDes().encrypt(contrasenia);
+            List<String> guardada = em.createQuery("SELECT u.contrasenia FROM RnGcUsuariosTbl u WHERE u.id = :id", String.class)
+                    .setParameter("id", usuarioId)
+                    .getResultList();
+            return cifrada != null && !guardada.isEmpty() && cifrada.equals(guardada.get(0));
+        } catch (Exception e) {
+            throw new IllegalStateException("No se pudo revisar la contraseña.", e);
+        }
+    }
 
     public RnGcUsuariosTbl obtenerUsuarioPorId(int Id) {
         RnGcUsuariosTbl usuarioId = new RnGcUsuariosTbl();

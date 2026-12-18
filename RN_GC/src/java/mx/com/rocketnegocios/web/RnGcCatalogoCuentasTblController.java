@@ -123,6 +123,7 @@ import org.apache.poi.ss.usermodel.FillPatternType;
 import org.apache.poi.ss.usermodel.Font;
 import org.apache.poi.ss.usermodel.IndexedColors;
 import org.apache.poi.ss.util.CellRangeAddressList;
+import org.apache.poi.ss.usermodel.HorizontalAlignment;
 
 @Named("rnGcCatalogoCuentasTblController")
 @SessionScoped
@@ -575,7 +576,7 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
         }
         long movimientos = ejbFacade.contarMovimientos(selected);
         if (movimientos > 0) {
-            JsfUtil.addErrorMessage("No se puede eliminar la cuenta " + selected.getNumeroCuenta()
+            JsfUtil.addErrorMessage("No se puede eliminar la cuenta " + selected.getNumeroCuentaVisible()
                     + ": tiene " + movimientos + " movimiento(s) en pólizas.");
             return;
         }
@@ -585,7 +586,7 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
         if (todas != null) {
             for (RnGcCatalogoCuentasTbl c : todas) {
                 if (c.getNumeroCuenta() != null && c.getNumeroCuenta().startsWith(prefijo)) {
-                    JsfUtil.addErrorMessage("No se puede eliminar la cuenta " + selected.getNumeroCuenta() + ": tiene subcuentas (por ejemplo " + c.getNumeroCuenta() + "). Elimina primero las subcuentas.");
+                    JsfUtil.addErrorMessage("No se puede eliminar la cuenta " + selected.getNumeroCuentaVisible() + ": tiene subcuentas (por ejemplo " + c.getNumeroCuentaVisible() + "). Elimina primero las subcuentas.");
                     return;
                 }
             }
@@ -607,7 +608,6 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
     }
 
     private void persist(PersistAction persistAction, String successMessage) {
-        JsfUtil.addSuccessMessage(successMessage);
         cuentasUsuario = null; // se vuelve a leer la lista
         if (selected != null) {
             setEmbeddableKeys();
@@ -737,9 +737,23 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
         List<String> cuentasLista = new ArrayList<>();
         List<RnGcCatalogoCuentasTbl> cuentas = ejbFacade.obtenerCuentasCreadoPor(usuarioId.getId());
         for(RnGcCatalogoCuentasTbl cuenta : cuentas){
-            cuentasLista.add(cuenta.getNumeroCuenta());
+                       cuentasLista.add(cuenta.getNumeroCuentaVisible());
         }
-        return cuentasLista.stream().filter(t -> t.startsWith(consulta)).collect(Collectors.toList());
+        String buscado = RnGcCatalogoCuentasTbl.sinCeros(consulta);
+        return cuentasLista.stream().filter(t -> t != null && t.startsWith(buscado)).collect(Collectors.toList());
+    }
+
+    //Campo Numero de cuenta de crear y editar el usuario ve 102-1 y se guarda 000102-0000001
+    public String getCuentaCapturada() {
+        return selected == null ? null : selected.getNumeroCuentaVisible();
+    }
+
+    public void setCuentaCapturada(String texto) {
+        if (selected == null) {
+            return;
+        }
+        String numero = normalizarNumeroCuenta(texto);
+        selected.setNumeroCuenta(numero != null ? numero : texto);
     }
 
     // Al salir del campo Número de cuenta: completa ceros, calcula el nivel y avisa si ya existe
@@ -759,7 +773,7 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
         usuarioId = usuarioFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario());
         List<RnGcCatalogoCuentasTbl> cuenta = ejbFacade.obtenerListadeNumerosCuentas(numero, usuarioId);
         if (cuenta != null && !cuenta.isEmpty()) {
-            JsfUtil.addErrorMessage("Número de cuenta existente: " + numero);
+            JsfUtil.addErrorMessage("Número de cuenta existente: " + RnGcCatalogoCuentasTbl.sinCeros(numero));
         }
     }
 
@@ -903,8 +917,168 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
         return selected;
     }
 
-    public void exportarExcel(ActionEvent actionEvent) throws JRException, IOException, NamingException, SQLException {
-        
+        // ---------------------- EXPORTAR CATÁLOGO EN PDF Y EXCEL (CTR17) ----------------------
+    // Los dos usan el reporte /resources/Reports/catalogo_cuentas.jrxml con todas las cuentas
+    // del usuario ordenadas por número de cuenta, así el PDF y el Excel muestran lo mismo.
+    @EJB
+    private mx.com.rocketnegocios.beans.RnGcImagenesTblFacade imagenesFacade;
+
+    private StreamedContent downLoadFilePdf;
+    private StreamedContent downLoadFileExcel;
+
+    public StreamedContent getDownLoadFilePdf() {
+        return downLoadFilePdf;
+    }
+
+    public StreamedContent getDownLoadFileExcel() {
+        return downLoadFileExcel;
+    }
+
+    private static final String[] NOMBRES_TIPO = {"", "Activo", "Pasivo", "Capital", "Ingresos", "Costos", "Gastos", "Resultado integral de financiamiento", "Cuentas de orden"};
+    private static final String[] NOMBRES_SUBTIPO = {"", "Corto plazo", "Largo plazo", "Resultados"};
+
+    public void exportarPdf() {
+        downLoadFilePdf = null;
+        JasperPrint jp = llenarReporteCatalogo(false);
+        if (jp == null) {
+            return;
+        }
+        try {
+            byte[] pdf = JasperExportManager.exportReportToPdf(jp);
+            downLoadFilePdf = new DefaultStreamedContent(new ByteArrayInputStream(pdf), "application/pdf", nombreArchivoCatalogo("pdf"));
+        } catch (Exception ex) {
+            Logger.getLogger(getClass().getName()).log(Level.SEVERE, "Error al generar el PDF del catálogo", ex);
+            JsfUtil.addErrorMessage("No se pudo generar el PDF del catálogo.");
+        }
+    }
+
+    public void exportarExcel() {
+        downLoadFileExcel = null;
+        JasperPrint jp = llenarReporteCatalogo(true);
+        if (jp == null) {
+            return;
+        }
+        try {
+            ByteArrayOutputStream salida = new ByteArrayOutputStream();
+            JRXlsxExporter exporter = new JRXlsxExporter();
+            exporter.setExporterInput(new SimpleExporterInput(jp));
+            exporter.setExporterOutput(new SimpleOutputStreamExporterOutput(salida));
+            SimpleXlsxReportConfiguration config = new SimpleXlsxReportConfiguration();
+            config.setOnePagePerSheet(false);            // todo en una sola hoja
+            config.setDetectCellType(true);              // nivel y saldo como números reales
+            config.setRemoveEmptySpaceBetweenRows(true);
+            config.setRemoveEmptySpaceBetweenColumns(true);
+            config.setWhitePageBackground(false);
+            config.setCollapseRowSpan(true);
+            config.setSheetNames(new String[]{"Catálogo de cuentas"});
+            exporter.setConfiguration(config);
+            exporter.exportReport();
+            downLoadFileExcel = new DefaultStreamedContent(new ByteArrayInputStream(salida.toByteArray()),
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", nombreArchivoCatalogo("xlsx"));
+        } catch (Exception ex) {
+            Logger.getLogger(getClass().getName()).log(Level.SEVERE, "Error al generar el Excel del catálogo", ex);
+            JsfUtil.addErrorMessage("No se pudo generar el Excel del catálogo.");
+        }
+    }
+
+    /** Arma y llena el reporte. Para Excel va en una sola página (sin cortes ni pie de página). Si algo falta, avisa y devuelve null. */
+    private JasperPrint llenarReporteCatalogo(boolean paraExcel) {
+        List<RnGcCatalogoCuentasTbl> cuentas = obtenerCuentasPorUsuario(); // también llena usuarioId
+        if (usuarioId == null) {
+            JsfUtil.addErrorMessage("No se pudo identificar al usuario. Vuelve a iniciar sesión.");
+            return null;
+        }
+        if (cuentas == null || cuentas.isEmpty()) {
+            JsfUtil.addErrorMessage("No hay cuentas para exportar.");
+            return null;
+        }
+        List<RnGcCatalogoCuentasTbl> lista = ordenarPorCuenta(cuentas);
+
+        Map<Integer, String> monedas = new HashMap<>();
+        for (RnGcMonedasTbl m : monedaFacade.findAll()) {
+            monedas.put(m.getId(), m.getCMoneda());
+        }
+
+        List<Map<String, ?>> filas = new ArrayList<>();
+        for (RnGcCatalogoCuentasTbl c : lista) {
+            Map<String, Object> f = new HashMap<>();
+            f.put("cuenta", c.getNumeroCuentaVisible());
+            f.put("nivel", calcularNivelCuenta(c.getNumeroCuenta()));
+            f.put("descripcion", c.getDescripcionCuenta());
+            f.put("codigoAgrupador", c.getCodigoAgrupadorSatId() == null ? null : c.getCodigoAgrupadorSatId().getCodigoAgrupador());
+            f.put("naturaleza", "D".equals(c.getNaturaleza()) ? "Deudora" : "A".equals(c.getNaturaleza()) ? "Acreedora" : c.getNaturaleza());
+            f.put("tipo", nombreDeCatalogo(NOMBRES_TIPO, c.getTipo()));
+            f.put("subtipo", nombreDeCatalogo(NOMBRES_SUBTIPO, c.getSubtipo()));
+            f.put("moneda", c.getMoneda() == null ? null : monedas.get(c.getMoneda()));
+            f.put("diot", "true".equalsIgnoreCase(c.getAdicional1()) ? "Sí" : "No");
+            f.put("rfc", c.getRfc());
+            f.put("saldoInicial", c.getSaldoInicial());
+            filas.add(f);
+        }
+
+        String rfc = rfcUsuarioCatalogo();
+        Map<String, Object> parametros = new HashMap<>();
+        parametros.put("P_EMPRESA", usuarioId.getNombreCompleto());
+        parametros.put("P_RFC", rfc);
+        parametros.put("P_FECHA_HORA", new Date());
+        parametros.put("P_LOGO", logoDelUsuario(rfc));
+        parametros.put("P_EXCEL", paraExcel);
+        if (paraExcel) {
+            parametros.put(net.sf.jasperreports.engine.JRParameter.IS_IGNORE_PAGINATION, Boolean.TRUE);
+        }
+
+        try (InputStream jrxml = FacesContext.getCurrentInstance().getExternalContext()
+                .getResourceAsStream("/resources/Reports/catalogo_cuentas.jrxml")) {
+            if (jrxml == null) {
+                JsfUtil.addErrorMessage("No se encontró el reporte catalogo_cuentas.jrxml.");
+                return null;
+            }
+            net.sf.jasperreports.engine.JasperReport reporte = net.sf.jasperreports.engine.JasperCompileManager.compileReport(jrxml);
+            return JasperFillManager.fillReport(reporte, parametros,
+                    new net.sf.jasperreports.engine.data.JRMapCollectionDataSource(filas));
+        } catch (Exception ex) {
+            Logger.getLogger(getClass().getName()).log(Level.SEVERE, "Error al llenar el reporte del catálogo", ex);
+            JsfUtil.addErrorMessage("No se pudo generar el reporte del catálogo.");
+            return null;
+        }
+    }
+
+    private String rfcUsuarioCatalogo() {
+        return (usuarioId == null || usuarioId.getRfc() == null) ? "" : usuarioId.getRfc().trim().toUpperCase();
+    }
+
+    /** CatalogoCuentas_RFC_20261208_1430.pdf / .xlsx */
+    private String nombreArchivoCatalogo(String extension) {
+        return "CatalogoCuentas_" + rfcUsuarioCatalogo() + "_" + new java.text.SimpleDateFormat("yyyyMMdd_HHmm").format(new Date()) + "." + extension;
+    }
+
+    /** Convierte el código guardado ("1", "2"...) en su nombre; si no lo reconoce, deja el valor tal cual. */
+    private String nombreDeCatalogo(String[] nombres, String codigo) {
+        if (codigo == null || codigo.trim().isEmpty()) {
+            return null;
+        }
+        try {
+            int i = Integer.parseInt(codigo.trim());
+            if (i > 0 && i < nombres.length) {
+                return nombres[i];
+            }
+        } catch (NumberFormatException e) {
+            // no es número: se muestra como viene
+        }
+        return codigo;
+    }
+
+    /** Logo del RFC del usuario; si no tiene, el del ADMINISTRADOR; si tampoco existe, el PDF sale sin logo. */
+    private InputStream logoDelUsuario(String rfc) {
+        try {
+            mx.com.rocketnegocios.entities.RnGcImagenesTbl img = rfc.isEmpty() ? null : imagenesFacade.obtenerImagenPorRFC(rfc);
+            if (img == null || img.getFoto() == null) {
+                img = imagenesFacade.obtenerImagenPorRFC("ADMINISTRADOR");
+            }
+            return (img == null || img.getFoto() == null) ? null : new ByteArrayInputStream(img.getFoto());
+        } catch (Exception e) {
+            return null;
+        }
     }
     
     
@@ -954,7 +1128,7 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
         List<String> incompletas = new ArrayList<>();
         for (RnGcCatalogoCuentasTbl c : lista) {
             if (c.getNumeroCuenta() == null || c.getCodigoAgrupadorSatId() == null || c.getCodigoAgrupadorSatId().getCodigoAgrupador() == null || c.getDescripcionCuenta() == null || c.getNaturaleza() == null) {
-                incompletas.add(String.valueOf(c.getNumeroCuenta()));
+                incompletas.add(String.valueOf(c.getNumeroCuentaVisible()));
             }
         }
         if (!incompletas.isEmpty()) {
@@ -1078,17 +1252,22 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
             System.out.print(ex.getMessage());
         }
     }*/
-
-
     // ----------------------PLANTILLA PARA LA CARGA MASIVA CTR17 ------------------------------
     // Se genera al momento con los códigos SAT y monedas de la base
     // así siempre coincide con lo que valida la carga
     private static final String[] COLUMNAS_PLANTILLA = {
-        "Cuenta", "Descripción", "Código agrupador", "Naturaleza", "Tipo", "Subtipo",
+        "Cuenta", "Nivel", "Descripción", "Código agrupador", "Naturaleza", "Tipo", "Subtipo",
         "Moneda", "DIOT", "RFC", "Saldo inicial"
     };
-    private static final int COLUMNAS_OBLIGATORIAS = 3; // Cuenta, Descripción, Código agrupador
+    // Posición de cada columna en la hoja Cuentas
+    private static final int COL_CUENTA = 0, COL_NIVEL = 1, COL_DESCRIPCION = 2, COL_AGRUPADOR = 3,
+            COL_NATURALEZA = 4, COL_TIPO = 5, COL_SUBTIPO = 6, COL_MONEDA = 7, COL_DIOT = 8,
+            COL_RFC = 9, COL_SALDO = 10;
     private static final int FILAS_PLANTILLA = 3000;
+
+    private static boolean esObligatoria(int columna) {
+        return columna == COL_CUENTA || columna == COL_DESCRIPCION || columna == COL_AGRUPADOR;
+    }
 
     public void decargarPlantilla1() {
         downLoadFileP = null;
@@ -1108,6 +1287,17 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
             estiloOpcional.setFillForegroundColor(IndexedColors.GREY_25_PERCENT.getIndex());
             estiloOpcional.setFillPattern(FillPatternType.SOLID_FOREGROUND);
 
+            // Título azul = lo calcula el sistema (no se llena)
+            CellStyle estiloCalculadoTitulo = libro.createCellStyle();
+            estiloCalculadoTitulo.setFont(negritas);
+            estiloCalculadoTitulo.setFillForegroundColor(IndexedColors.PALE_BLUE.getIndex());
+            estiloCalculadoTitulo.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+
+            CellStyle estiloCalculado = libro.createCellStyle();
+            estiloCalculado.setFillForegroundColor(IndexedColors.PALE_BLUE.getIndex());
+            estiloCalculado.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+            estiloCalculado.setAlignment(HorizontalAlignment.CENTER);
+
             CellStyle estiloTexto = libro.createCellStyle();
             estiloTexto.setDataFormat(formato.getFormat("@"));
 
@@ -1120,16 +1310,27 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
             for (int i = 0; i < COLUMNAS_PLANTILLA.length; i++) {
                 Cell celda = encabezado.createCell(i);
                 celda.setCellValue(COLUMNAS_PLANTILLA[i]);
-                celda.setCellStyle(i < COLUMNAS_OBLIGATORIAS ? estiloObligatorio : estiloOpcional);
-                hoja.setDefaultColumnStyle(i, i == 9 ? estiloImporte : estiloTexto);
-                hoja.setColumnWidth(i, (i <= 1 ? 45 : 18) * 256);
+                celda.setCellStyle(i == COL_NIVEL ? estiloCalculadoTitulo
+                        : esObligatoria(i) ? estiloObligatorio : estiloOpcional);
+                hoja.setDefaultColumnStyle(i, i == COL_SALDO ? estiloImporte : estiloTexto);
+                int ancho = (i == COL_CUENTA || i == COL_DESCRIPCION) ? 45 : (i == COL_NIVEL ? 8 : 18);
+                hoja.setColumnWidth(i, ancho * 256);
             }
             for (int fila = 1; fila <= FILAS_PLANTILLA; fila++) {
                 Row row = hoja.createRow(fila);
                 for (int columna = 0; columna < COLUMNAS_PLANTILLA.length; columna++) {
-                    row.createCell(columna).setCellStyle(columna == 9 ? estiloImporte : estiloTexto);
+                    Cell c = row.createCell(columna);
+                    if (columna == COL_NIVEL) {
+                        // Nivel = número de bloques de la cuenta (102 = 1, 102-1 = 2, 102-1-1 = 3)
+                        int n = fila + 1;
+                        c.setCellFormula("IF(TRIM(A" + n + ")=\"\",\"\",LEN(TRIM(A" + n + "))-LEN(SUBSTITUTE(TRIM(A" + n + "),\"-\",\"\"))+1)");
+                        c.setCellStyle(estiloCalculado);
+                    } else {
+                        c.setCellStyle(columna == COL_SALDO ? estiloImporte : estiloTexto);
+                    }
                 }
             }
+            libro.setForceFormulaRecalculation(true);
             hoja.createFreezePane(0, 1);
 
             // ---- Hoja CodigosSAT ----
@@ -1166,20 +1367,41 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
             }
             hojaMon.setColumnWidth(1, 40 * 256);
 
-            // ---- Listas desplegables en la hoja Cuentas ----
+            // ---- Ayudas (mensaje con ejemplo al pararse en la celda) y listas desplegables ----
             DataValidationHelper ayuda = hoja.getDataValidationHelper();
-            agregarLista(hoja, ayuda, 2, ayuda.createFormulaListConstraint("CodigosSAT!$A$2:$A$" + (codigos.size() + 1)),
-                    "Código agrupador", "Elige un código de la hoja CodigosSAT.");
-            agregarLista(hoja, ayuda, 3, ayuda.createExplicitListConstraint(new String[]{"D", "A"}),
+            agregarAyuda(hoja, ayuda, COL_CUENTA,
+                    ayuda.createTextLengthConstraint(DataValidationConstraint.OperatorType.BETWEEN, "1", "45"),
+                    "Cuenta (obligatoria)",
+                    "Solo números y guiones. Ej.: 102 (nivel 1), 102-1 (nivel 2), 102-1-1 (nivel 3). "
+                    + "No hace falta escribir ceros a la izquierda.");
+            agregarAyuda(hoja, ayuda, COL_NIVEL,
+                    ayuda.createIntegerConstraint(DataValidationConstraint.OperatorType.BETWEEN, "1", "5"),
+                    "Nivel (se calcula solo)",
+                    "No lo escribas: sale de los guiones de la cuenta. 102 = 1, 102-1 = 2, 102-1-1 = 3. Máximo 5 niveles.");
+            agregarAyuda(hoja, ayuda, COL_DESCRIPCION,
+                    ayuda.createTextLengthConstraint(DataValidationConstraint.OperatorType.BETWEEN, "1", "255"),
+                    "Descripción (obligatoria)",
+                    "Nombre de la cuenta. Ej.: Bancos (102), Bancos nacionales (102-1), Banco BBVA cuenta 1234 (102-1-1). Máximo 255 caracteres.");
+            agregarLista(hoja, ayuda, COL_AGRUPADOR, ayuda.createFormulaListConstraint("CodigosSAT!$A$2:$A$" + (codigos.size() + 1)),
+                    "Código agrupador", "Elige un código de la hoja CodigosSAT. Debe ser de la misma familia que la cuenta. Ej.: cuenta 102-1 usa 102.01.");
+            agregarLista(hoja, ayuda, COL_NATURALEZA, ayuda.createExplicitListConstraint(new String[]{"D", "A"}),
                     "Naturaleza", "D = Deudora, A = Acreedora. Vacío = se calcula del código agrupador.");
-            agregarLista(hoja, ayuda, 4, ayuda.createExplicitListConstraint(new String[]{"1", "2", "3", "4", "5", "6", "7", "8"}),
+            agregarLista(hoja, ayuda, COL_TIPO, ayuda.createExplicitListConstraint(new String[]{"1", "2", "3", "4", "5", "6", "7", "8"}),
                     "Tipo", "Del 1 al 8 (ver hoja Instrucciones). Vacío = se calcula del código agrupador.");
-            agregarLista(hoja, ayuda, 5, ayuda.createExplicitListConstraint(new String[]{"1", "2", "3"}),
+            agregarLista(hoja, ayuda, COL_SUBTIPO, ayuda.createExplicitListConstraint(new String[]{"1", "2", "3"}),
                     "Subtipo", "1 corto plazo, 2 largo plazo, 3 resultados. Vacío = se calcula.");
-            agregarLista(hoja, ayuda, 6, ayuda.createFormulaListConstraint("Monedas!$A$2:$A$" + (monedas.size() + 1)),
+            agregarLista(hoja, ayuda, COL_MONEDA, ayuda.createFormulaListConstraint("Monedas!$A$2:$A$" + (monedas.size() + 1)),
                     "Moneda", "Clave de la hoja Monedas. Vacío = MXN.");
-            agregarLista(hoja, ayuda, 7, ayuda.createExplicitListConstraint(new String[]{"SI", "NO"}),
+            agregarLista(hoja, ayuda, COL_DIOT, ayuda.createExplicitListConstraint(new String[]{"SI", "NO"}),
                     "DIOT", "SI si la cuenta va en la DIOT (entonces el RFC es obligatorio).");
+            agregarAyuda(hoja, ayuda, COL_RFC,
+                    ayuda.createTextLengthConstraint(DataValidationConstraint.OperatorType.BETWEEN, "12", "13"),
+                    "RFC",
+                    "Obligatorio solo si DIOT = SI. 12 caracteres (persona moral) o 13 (persona física). Ej.: EKU9003173C9.");
+            agregarAyuda(hoja, ayuda, COL_SALDO,
+                    ayuda.createDecimalConstraint(DataValidationConstraint.OperatorType.BETWEEN, "-999999999999", "999999999999"),
+                    "Saldo inicial (opcional)",
+                    "Solo números. Ej.: 15000.50. En una cuenta padre déjalo vacío: se suma de sus subcuentas.");
 
             // ---- Hoja Instrucciones ----
             XSSFSheet hojaInst = libro.createSheet("Instrucciones");
@@ -1187,20 +1409,23 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
                 "INSTRUCCIONES PARA LA CARGA MASIVA DEL CATÁLOGO DE CUENTAS",
                 "",
                 "1. Llena la hoja \"Cuentas\" a partir de la fila 2. No cambies ni muevas los títulos de la fila 1.",
-                "2. Títulos en amarillo = obligatorios. Títulos en gris = opcionales.",
-                "3. Cuenta: solo números, hasta 5 niveles separados por guion, de 6-7-7-7-7 dígitos. Ej.: 000102-0000002-0000001. El nivel se calcula solo.",
-                "   Puedes escribirla sin ceros (102-2-1) y el sistema los completa (000102-0000002-0000001).",
-                "4. El primer bloque es la familia del código agrupador. Ej.: 000102 usa 102 o 102.xx; 000105 usa 105 o 105.xx.",
-                "5. Cada subcuenta necesita a su cuenta padre (102-001 necesita 102), ya sea en el archivo o ya registrada en el sistema.",
-                "6. Código agrupador: elige de la lista (hoja CodigosSAT).",
-                "7. Naturaleza: D (deudora) o A (acreedora). Si la dejas vacía se calcula del código agrupador. En 700 y 800 es obligatoria.",
-                "8. Tipo: 1 Activo, 2 Pasivo, 3 Capital, 4 Ingresos, 5 Costos, 6 Gastos, 7 Resultado integral de financiamiento, 8 Cuentas de orden. Opcional.",
-                "9. Subtipo: 1 Corto plazo, 2 Largo plazo, 3 Resultados. Opcional.",
-                "10. Moneda: clave de la hoja Monedas. Si la dejas vacía se usa MXN.",
-                "11. DIOT: SI o NO. Si pones SI, el RFC es obligatorio y no se puede repetir en otra cuenta DIOT.",
-                "12. RFC: 12 caracteres (persona moral) o 13 (persona física).",
-                "13. Saldo inicial: opcional. Si una cuenta padre va vacía o en 0, se suma de sus subcuentas. Si trae saldo, debe ser igual a esa suma.",
-                "14. Al subir el archivo primero se revisa todo. No se guarda nada hasta que confirmes, y las filas con error no se guardan.",
+                "2. Títulos en amarillo = obligatorios. Títulos en gris = opcionales. Título en azul = lo calcula el sistema.",
+                "   Al pararte en una celda aparece un mensaje con un ejemplo de cómo llenarla.",
+                "3. Cuenta: solo números, hasta 5 niveles separados por guion, de hasta 6-7-7-7-7 dígitos. Ej.: 102-2-1.",
+                "   No hace falta escribir ceros a la izquierda. Los de la derecha sí cuentan: 102-1 y 102-10 son distintas.",
+                "4. Nivel: no lo escribas. Se calcula con los guiones de la cuenta: 102 = 1, 102-1 = 2, 102-1-1 = 3.",
+                "5. Descripción: el nombre de la cuenta. Ej.: Bancos, Bancos nacionales, Banco BBVA cuenta 1234.",
+                "6. El primer bloque es la familia del código agrupador. Ej.: 102 usa 102 o 102.xx; 105 usa 105 o 105.xx.",
+                "7. Cada subcuenta necesita a su cuenta padre (102-1 necesita 102), ya sea en el archivo o ya registrada en el sistema.",
+                "8. Código agrupador: elige de la lista (hoja CodigosSAT).",
+                "9. Naturaleza: D (deudora) o A (acreedora). Si la dejas vacía se calcula del código agrupador. En 700 y 800 es obligatoria.",
+                "10. Tipo: 1 Activo, 2 Pasivo, 3 Capital, 4 Ingresos, 5 Costos, 6 Gastos, 7 Resultado integral de financiamiento, 8 Cuentas de orden. Opcional.",
+                "11. Subtipo: 1 Corto plazo, 2 Largo plazo, 3 Resultados. Opcional.",
+                "12. Moneda: clave de la hoja Monedas. Si la dejas vacía se usa MXN.",
+                "13. DIOT: SI o NO. Si pones SI, el RFC es obligatorio y no se puede repetir en otra cuenta DIOT.",
+                "14. RFC: 12 caracteres (persona moral) o 13 (persona física).",
+                "15. Saldo inicial: opcional. Si una cuenta padre va vacía o en 0, se suma de sus subcuentas. Si trae saldo, debe ser igual a esa suma.",
+                "16. Al subir el archivo primero se revisa todo. No se guarda nada hasta que confirmes, y las filas con error no se guardan.",
                 "",
                 "EJEMPLO"
             };
@@ -1208,13 +1433,13 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
                 hojaInst.createRow(i).createCell(0).setCellValue(instrucciones[i]);
             }
             String[][] ejemplo = {
-                {"Cuenta", "Descripción", "Código agrupador", "Naturaleza", "Tipo", "Subtipo", "Moneda", "DIOT", "RFC", "Saldo inicial"},
-                {"000102", "Bancos", "102", "D", "", "", "MXN", "NO", "", ""},
-                {"000102-0000001", "Bancos nacionales", "102.01", "D", "", "", "MXN", "NO", "", ""},
-                {"000102-0000001-0000001", "Banco cuenta 1234", "102.01", "D", "", "", "MXN", "NO", "", "15000.00"},
-                {"000201", "Proveedores", "201", "A", "", "", "MXN", "NO", "", ""},
-                {"000201-0000001", "Proveedores nacionales", "201.01", "A", "", "", "MXN", "NO", "", ""},
-                {"000201-0000001-0000001", "Proveedor Ejemplo SA de CV", "201.01", "A", "", "", "MXN", "SI", "EKU9003173C9", "0"}
+            COLUMNAS_PLANTILLA,
+                {"102", "1", "Bancos", "102", "D", "", "", "MXN", "NO", "", ""},
+                {"102-1", "2", "Bancos nacionales", "102.01", "D", "", "", "MXN", "NO", "", ""},
+                {"102-1-1", "3", "Banco cuenta 1234", "102.01", "D", "", "", "MXN", "NO", "", "15000.00"},
+                {"201", "1", "Proveedores", "201", "A", "", "", "MXN", "NO", "", ""},
+                {"201-1", "2", "Proveedores nacionales", "201.01", "A", "", "", "MXN", "NO", "", ""},
+                {"201-1-1", "3", "Proveedor Ejemplo SA de CV", "201.01", "A", "", "", "MXN", "SI", "EKU9003173C9", "0"}
             };
             int base = instrucciones.length;
             for (int i = 0; i < ejemplo.length; i++) {
@@ -1223,12 +1448,13 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
                     Cell celda = fila.createCell(j);
                     celda.setCellValue(ejemplo[i][j]);
                     if (i == 0) {
-                        celda.setCellStyle(j < COLUMNAS_OBLIGATORIAS ? estiloObligatorio : estiloOpcional);
+                        celda.setCellStyle(j == COL_NIVEL ? estiloCalculadoTitulo
+                                : esObligatoria(j) ? estiloObligatorio : estiloOpcional);
                     }
                 }
             }
-            hojaInst.setColumnWidth(0, 18 * 256);
-            hojaInst.setColumnWidth(1, 30 * 256);
+            hojaInst.setColumnWidth(0, 24 * 256);
+            hojaInst.setColumnWidth(2, 30 * 256);
 
             libro.setActiveSheet(0);
             ByteArrayOutputStream salida = new ByteArrayOutputStream();
@@ -1253,6 +1479,20 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
         validacion.createPromptBox(titulo, mensaje);
         hoja.addValidationData(validacion);
     }
+
+    // Igual que agregarLista pero sin flecha: muestra el mensaje con ejemplo y revisa el dato
+    private void agregarAyuda(XSSFSheet hoja, DataValidationHelper ayuda, int columna,
+                              DataValidationConstraint regla, String titulo, String mensaje) {
+        DataValidation validacion = ayuda.createValidation(regla,
+                new CellRangeAddressList(1, FILAS_PLANTILLA, columna, columna));
+        validacion.setEmptyCellAllowed(true);
+        validacion.setShowErrorBox(true);
+        validacion.createErrorBox(titulo, "Valor no válido. " + mensaje);
+        validacion.setShowPromptBox(true);
+        validacion.createPromptBox(titulo, mensaje);
+        hoja.addValidationData(validacion);
+    }
+
 
 
     public void leerxls(FileUploadEvent event) {
@@ -1383,7 +1623,7 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
                         c.setCodigoAgrupadorSatId(agrupadores.computeIfAbsent(idAgr, ejbCodigoAgrupadorSat::find));
                         String familia = agr.split("\\.")[0];
                         if (cuentaOk && !familiaDeCuenta(cuenta).equals(familia)) {
-                            f.error("La cuenta " + cuenta + " es de la familia " + familiaDeCuenta(cuenta) + " y el código agrupador " + agr + " es de la familia " + familia);
+                            f.error("La cuenta " + RnGcCatalogoCuentasTbl.sinCeros(cuenta) + " es de la familia " + familiaDeCuenta(cuenta) + " y el código agrupador " + agr + " es de la familia " + familia);
                     }
                 }
                 }
@@ -1512,7 +1752,7 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
             for (FilaCarga f : filas) {
                 String padre = obtenerCuentaPadre(f.getCuenta().getNumeroCuenta());
                 if (padre != null && !porCuenta.containsKey(padre) && !cuentasSistema.contains(padre)) {
-                    f.error("Falta la cuenta padre " + padre + " (agrégala al archivo o regístrala antes)");
+                    f.error("Falta la cuenta padre " + RnGcCatalogoCuentasTbl.sinCeros(padre) + " (agrégala al archivo o regístrala antes)");
                 }
             }
 
@@ -1526,7 +1766,7 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
                 for (FilaCarga h : hijos) {
                     if (!h.getErrores().isEmpty()){
                             if (h.getCuenta().getSaldoInicial().signum() != 0){
-                                padre.error("Su subcuenta " + h.getCuenta().getNumeroCuenta() + " tiene errores y trae saldo; corrígela para que el saldo cuadre");
+                                padre.error("Su subcuenta " + h.getCuenta().getNumeroCuentaVisible() + " tiene errores y trae saldo; corrígela para que el saldo cuadre");
                             }
                             continue;
                         }
@@ -1547,7 +1787,7 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
                 String numPadre = obtenerCuentaPadre(f.getCuenta().getNumeroCuenta());
                 FilaCarga padre = (numPadre == null) ? null : porCuenta.get(numPadre);
                 if (padre != null && !padre.getErrores().isEmpty()) {
-                    f.error("Su cuenta padre " + padre.getCuenta().getNumeroCuenta() + " tiene errores");
+                    f.error("Su cuenta padre " + padre.getCuenta().getNumeroCuentaVisible() + " tiene errores");
                 }
             }
             for (FilaCarga f : filas) {
@@ -1800,8 +2040,6 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
 
     // Guarda TODAS las cuentas válidas en una sola transacción: o se guardan todas o ninguna
     public void guardarCorrecto() {
-        limpiarCarga();
-        cuentasUsuario = null; // se vuelve a leer la lista
         if (prevalidas == null || prevalidas.isEmpty()) {
             JsfUtil.addErrorMessage("No hay cuentas válidas para guardar.");
             return;
@@ -1825,7 +2063,7 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
         List<String> yaRegistradas = new ArrayList<>();
         for (RnGcCatalogoCuentasTbl c : prevalidas) {
             if (existentes.contains(c.getNumeroCuenta())) {
-                yaRegistradas.add(c.getNumeroCuenta());
+                yaRegistradas.add(c.getNumeroCuentaVisible());
             }
         }
         if (!yaRegistradas.isEmpty()) {
@@ -1841,6 +2079,7 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
             ejbFacade.crearVarias(aGuardar);
             int total = aGuardar.size();
             limpiarCarga();
+            cuentasUsuario = null;
             JsfUtil.addSuccessMessage("Se guardaron " + total + " cuentas.");
             RequestContext.getCurrentInstance().execute("PF('ResultadoCargaDlg').hide();");
         } catch (EJBException ex) {
@@ -2415,7 +2654,7 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
     // 000000-0000000-0000000-0000000-0000000 
     private static final int[] DIGITOS_POR_NIVEL = {6, 7, 7, 7, 7};
     private static final String MENSAJE_FORMATO_CUENTA =
-            "Usa solo números, hasta 5 niveles de 6-7-7-7-7 dígitos (ej. 000102-0000002-0000001). " + "Puedes escribirla sin ceros (102-2-1) y el sistema los completa.";
+            "Usa solo números, hasta 5 niveles separados por guion, de hasta 6-7-7-7-7 dígitos. Ejemplo: 102-2-1.";
 
 
     // Completa con ceros cada bloque: "102-2-1" -> "000102-0000002-0000001".
@@ -2437,7 +2676,20 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
         }
         return sb.toString();
     }
-
+    //siguiente subcuenta libre con "102-3" busca la que sigue en 102 con "102" busca su primera libre
+    static String siguienteCuenta(String base, List<RnGcCatalogoCuentasTbl> existentes) {
+        String numero = normalizarNumeroCuenta(base);
+        int guion = numero.lastIndexOf('-');
+        String padre = guion == -1 ? numero : numero.substring(0, guion);
+        long mayor = 0;
+        for (RnGcCatalogoCuentasTbl c : existentes) {
+            String n = normalizarNumeroCuenta(c.getNumeroCuenta());
+            if (n != null && n.startsWith(padre + "-")) {
+                mayor = Math.max(mayor, Long.parseLong(n.substring(padre.length() + 1).split("-")[0]));
+            }
+        }
+        return normalizarNumeroCuenta(padre + "-" + (mayor + 1));
+    }
     //Familia SAT del primer bloque: "000102-0000002" -> "102". 
     static String familiaDeCuenta(String cuenta) {
         String primero = cuenta.split("-")[0];
@@ -2469,7 +2721,7 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
         if (mismas != null) {
             for (RnGcCatalogoCuentasTbl m : mismas) {
                 if (esNueva || c.getId() == null || !c.getId().equals(m.getId())) {
-                    return "El número de cuenta " + numero + " ya existe en tu catálogo.";
+                    return "El número de cuenta " + RnGcCatalogoCuentasTbl.sinCeros(numero) + " ya existe en tu catálogo.";
                 }
             }
         }
@@ -2477,7 +2729,7 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
         if (padre != null) {
             List<RnGcCatalogoCuentasTbl> cuentaPadre = ejbFacade.obtenerListadeNumerosCuentas(padre, user);
             if (cuentaPadre == null || cuentaPadre.isEmpty()) {
-                return "Primero da de alta la cuenta padre " + padre + ".";
+                return "Primero da de alta la cuenta padre " + RnGcCatalogoCuentasTbl.sinCeros(padre) + ".";
             }
         }
         return null;
@@ -2486,7 +2738,7 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
     static String mensajeFamiliaIncorrecta(String numero, String codigo) {
         String familia = codigo.split("\\.")[0];
         String ejemplo = codigo.contains(".") ? familia + "-1" : familia;
-        return "Con el código agrupador " + codigo + ", el número de cuenta debe empezar con " + familia + ". Por ejemplo: " + ejemplo + " (se guarda como " + normalizarNumeroCuenta(ejemplo) + ")." + " Escribiste " + numero + ".";
+        return "Con el código agrupador " + codigo + ", el número de cuenta debe empezar con " + familia + ". Por ejemplo: " + ejemplo + ". Escribiste " + RnGcCatalogoCuentasTbl.sinCeros(numero) + ".";
     }
         // ================== LISTA DE CUENTAS EN MEMORIA (CTR17) ==================
     // La tabla ya no consulta la base en cada clic: se lee una vez al abrir la pantalla
@@ -2495,9 +2747,21 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
 
     public List<RnGcCatalogoCuentasTbl> getCuentasUsuario() {
         if (cuentasUsuario == null) {
-            cuentasUsuario = obtenerCuentasPorUsuario();
+            cuentasUsuario = ordenarPorCuenta(obtenerCuentasPorUsuario());
         }
         return cuentasUsuario;
+    }
+
+    private List<RnGcCatalogoCuentasTbl> ordenarPorCuenta(List<RnGcCatalogoCuentasTbl> cuentas) {
+        if (cuentas == null) {
+            return new ArrayList<>();
+        }
+        List<RnGcCatalogoCuentasTbl> lista = new ArrayList<>(cuentas);
+        lista.sort(Comparator.comparing((RnGcCatalogoCuentasTbl c) -> {
+            String n = normalizarNumeroCuenta(c.getNumeroCuenta());
+            return n != null ? n : c.getNumeroCuenta();
+        }, Comparator.nullsLast(String::compareTo)));
+        return lista;
     }
 
     /** Al entrar a la pantalla (no en cada clic) vuelve a leer la lista. */

@@ -33,10 +33,10 @@
                                  rowStyleClass="#{item.estatus == 'C' ? 'cancelado' : null}">
 
                         <p:ajax event="rowSelect"
-                                update="createButton editButton"/>
+                                update="createButton editButton cancelarButton"/>
 
                         <p:ajax event="rowUnselect"
-                                update="createButton editButton"/>
+                                update="createButton editButton cancelarButton"/>
 
                         <p:column>
                             <f:facet name="header">
@@ -111,10 +111,17 @@
                                              value="#{bundle.Edit}"
                                              process="@this"
                                              actionListener="#{rnGcPolizaHeaderTblController.prepareEdit}"
-                                             update=":RnGcPolizaHeaderTblEditForm :form4:polizaLineasEdittable2"
-                                             oncomplete="PF('RnGcPolizaHeaderTblEditDialog').show()"
+                                             update=":RnGcPolizaHeaderTblEditForm"
+                                             oncomplete="if (args &amp;&amp; !args.validationFailed) PF('RnGcPolizaHeaderTblEditDialog').show()"
                                              disabled="#{empty rnGcPolizaHeaderTblController.selected}"/>
-
+                            <p:commandButton id="cancelarButton"
+                                             icon="ui-icon-cancel"
+                                             value="Cancelar póliza"
+                                             process="@this"
+                                             actionListener="#{rnGcPolizaHeaderTblController.prepararCancelacion()}"
+                                             update=":RnGcPolizaCancelarForm :growl"
+                                             oncomplete="if (args &amp;&amp; !args.validationFailed) PF('RnGcPolizaCancelarDialog').show()"
+                                             disabled="#{empty rnGcPolizaHeaderTblController.selected.id or rnGcPolizaHeaderTblController.selected.estatus eq 'C'}"/>
                         </f:facet>
 
                     </p:dataTable>
@@ -128,6 +135,54 @@
             <!-- IMPORTANTE: Create.xhtml y Edit.xhtml deben tener su propio h:form interno -->
             <ui:include src="Create.xhtml"/>
             <ui:include src="Edit.xhtml"/>
+            
+            <!-- DIALOGO PARA CANCELAR pide motivo y contraseña -->
+            <p:dialog id="cancelarDialog"
+                      widgetVar="RnGcPolizaCancelarDialog"
+                      modal="true"
+                      appendTo="@(body)"
+                      header="Cancelar póliza"
+                      resizable="false">
+
+                <h:form id="RnGcPolizaCancelarForm">
+
+                    <h:panelGrid columns="2" cellpadding="5"
+                                 rendered="#{not empty rnGcPolizaHeaderTblController.selected.id}">
+
+                        <h:outputText value="Póliza:" />
+                        <h:outputText value="#{rnGcPolizaHeaderTblController.selected.tipoPolizaId.descripcion} #{rnGcPolizaHeaderTblController.selected.numeroPoliza}" style="font-weight:bold" />
+
+                        <h:outputText value="Fecha:" />
+                        <h:outputText value="#{rnGcPolizaHeaderTblController.selected.fecha}">
+                            <f:convertDateTime pattern="dd/MM/yyyy"/>
+                        </h:outputText>
+
+                        <h:outputText value="Concepto:" />
+                        <h:outputText value="#{rnGcPolizaHeaderTblController.selected.concepto}" />
+
+                        <p:outputLabel value="Motivo:" for="motivo" />
+                        <p:inputText id="motivo" maxlength="45" size="45" autocomplete="off"
+                                     value="#{rnGcPolizaHeaderTblController.motivoCancelacion}" />
+
+                        <p:outputLabel value="Tu contraseña:" for="contrasenia" />
+                        <p:password id="contrasenia" autocomplete="new-password"
+                                    value="#{rnGcPolizaHeaderTblController.contraseniaCancelacion}" />
+                    </h:panelGrid>
+
+                    <p>La póliza dejará de sumar en los reportes. No se puede deshacer.</p>
+
+                    <p:commandButton value="Cancelar póliza"
+                                     icon="ui-icon-cancel"
+                                     process="@form"
+                                     actionListener="#{rnGcPolizaHeaderTblController.cancelar()}"
+                                     update=":RnGcPolizaCancelarForm :RnGcPolizaHeaderTblListForm:datalist :growl"
+                                     oncomplete="if (args &amp;&amp; !args.validationFailed) PF('RnGcPolizaCancelarDialog').hide()"/>
+
+                    <p:commandButton value="Regresar"
+                                     type="button"
+                                     onclick="PF('RnGcPolizaCancelarDialog').hide()"/>
+                </h:form>
+            </p:dialog>
 
 
             <!-- DIÁLOGO DE DETALLE -->
@@ -135,7 +190,7 @@
                       widgetVar="RnGcPolizaDetalleDialog"
                       modal="true"
                       appendTo="@(body)"
-                      header="Detalle de póliza"
+                      header="Detalle de póliza" width="900"
                       resizable="false"
                       closable="true">
 
@@ -165,6 +220,62 @@
                             <h:outputText value="#{rnGcPolizaHeaderTblController.polizaDetalle.periodoId.mes} #{rnGcPolizaHeaderTblController.polizaDetalle.periodoId.anio}" />
 
                         </h:panelGrid>
+                        
+                        <h:panelGrid columns="2"
+                                     cellpadding="5"
+                                     rendered="#{rnGcPolizaHeaderTblController.polizaDetalle.estatus eq 'C'}">
+
+                            <h:outputText value="Motivo de cancelación:" />
+                            <h:outputText value="#{empty rnGcPolizaHeaderTblController.polizaDetalle.adicional1 ? 'Sin motivo registrado' : rnGcPolizaHeaderTblController.polizaDetalle.adicional1}" />
+
+                            <h:outputText value="Cancelada por:" />
+                            <h:outputText value="#{rnGcPolizaHeaderTblController.canceladaPor}" />
+
+                            <h:outputText value="Fecha de cancelación:" />
+                            <h:outputText value="#{rnGcPolizaHeaderTblController.polizaDetalle.ultimaFechaActualizacion}">
+                                <f:convertDateTime pattern="dd/MM/yyyy HH:mm" timeZone="America/Mexico_City"/>
+                            </h:outputText>
+
+                        </h:panelGrid>
+                        
+                        <h:panelGroup layout="block" style="max-height:50vh; overflow:auto">
+                        <p:dataTable value="#{rnGcPolizaHeaderTblController.lineasDetalle}"
+                                     var="linea"
+                                     emptyMessage="Esta póliza no tiene asientos."
+                                     style="margin-top:10px"
+                                     rendered="#{not empty rnGcPolizaHeaderTblController.polizaDetalle}">
+
+                            <p:column headerText="Cuenta" style="width:120px">
+                                <h:outputText value="#{linea.catalogoCuentasId.numeroCuentaVisible}"/>
+                            </p:column>
+
+                            <p:column headerText="Descripción">
+                                <h:outputText value="#{linea.catalogoCuentasId.descripcionCuenta}"/>
+                            </p:column>
+
+                            <p:column headerText="Concepto">
+                                <h:outputText value="#{linea.concepto}"/>
+                                <f:facet name="footer">
+                                    <h:outputText value="Totales:"/>
+                                </f:facet>
+                            </p:column>
+
+                            <p:column headerText="Cargo" style="width:120px; text-align:right">
+                                <h:outputText value="#{linea.cargo}"><f:convertNumber pattern="#,##0.00"/></h:outputText>
+                                <f:facet name="footer">
+                                    <h:outputText value="#{rnGcPolizaHeaderTblController.totalCargosDetalle}"><f:convertNumber pattern="#,##0.00"/></h:outputText>
+                                </f:facet>
+                            </p:column>
+
+                            <p:column headerText="Abono" style="width:120px; text-align:right">
+                                <h:outputText value="#{linea.abono}"><f:convertNumber pattern="#,##0.00"/></h:outputText>
+                                <f:facet name="footer">
+                                    <h:outputText value="#{rnGcPolizaHeaderTblController.totalAbonosDetalle}"><f:convertNumber pattern="#,##0.00"/></h:outputText>
+                                </f:facet>
+                            </p:column>
+
+                        </p:dataTable>
+                        </h:panelGroup>
 
                         <h:panelGroup rendered="#{empty rnGcPolizaHeaderTblController.polizaDetalle}">
                             <h:outputText value="No hay detalle seleccionado."/>
@@ -174,11 +285,17 @@
 
                     <p:separator/>
 
+                    <p:commandButton value="Descargar PDF"
+                                     ajax="false"
+                                     icon="fa fa-file-pdf-o"
+                                     actionListener="#{rnGcPolizaHeaderTblController.exportarPolizaPdf()}">
+                        <p:fileDownload value="#{rnGcPolizaHeaderTblController.polizaPdf}"/>
+                    </p:commandButton>
+                    
                     <p:commandButton value="Cerrar"
                                      type="button"
                                      icon="ui-icon-close"
                                      onclick="PF('RnGcPolizaDetalleDialog').hide()"/>
-
                 </h:form>
 
             </p:dialog>

@@ -69,16 +69,10 @@
                                       value="#{rnGcPolizaHeaderTblController.periodoActivoDescripcion}"
                                       style="font-weight:bold; opacity:0.7" />
 
-                        <p:outputLabel value="Estatus: " for="estatus" />
-                        <p:selectOneMenu id="estatus"
-                                         value="#{rnGcPolizaHeaderTblController.selected.estatus}">
-                            <f:selectItem itemLabel="Seleccione..." />
-                            <f:selectItem itemLabel="Vigente" itemValue="V" />
-                            <f:selectItem itemLabel="Cancelado" itemValue="C" />
-                            <p:ajax event="change" update="estatus" />
-                        </p:selectOneMenu>
-
+                        <h:outputText value="Estatus: " />
+                        <h:outputText value="Vigente" style="font-weight:bold; opacity:0.7" />
                         <p:outputLabel value="Moneda:" for="moneda" />
+                        
                         <p:selectOneMenu id="moneda"
                                          value="#{rnGcPolizaHeaderTblController.selected.tipoMoneda}">
                             <f:selectItems value="#{rnGcMonedasTblController.itemsAvailableSelectOne}"
@@ -140,7 +134,7 @@
                     <p:column headerText="Número de Cuenta">
                         <p:cellEditor>
                             <f:facet name="output">
-                                <h:outputText value="#{itemPolizaLineas1.catalogoCuentasId.numeroCuenta}" />
+                                <h:outputText value="#{itemPolizaLineas1.catalogoCuentasId.numeroCuentaVisible}" />
                             </f:facet>
                             <f:facet name="input">
                                 <p:selectOneMenu value="#{itemPolizaLineas1.catalogoCuentasId}"
@@ -149,7 +143,7 @@
                                                  filterMatchMode="contains">
                                     <f:selectItems value="#{rnGcCatalogoCuentasTblController.obtenerCuentasPorUsuario()}"
                                                    var="cuentas"
-                                                   itemLabel="#{cuentas.numeroCuenta} - #{cuentas.descripcionCuenta}"
+                                                   itemLabel="#{cuentas.numeroCuentaVisible} - #{cuentas.descripcionCuenta}"
                                                    itemValue="#{cuentas}" />
                                 </p:selectOneMenu>
                             </f:facet>
@@ -264,6 +258,7 @@
               appendTo="@(body)">
 
         <h:form id="formNuevoAsiento">
+            <p:messages id="msgsAsiento" closable="true" />
             <p:panelGrid columns="2" style="width:100%">
 
                 <p:outputLabel value="Número de Cuenta:" for="cuentaNueva" />
@@ -275,7 +270,7 @@
                     <f:selectItem itemLabel="Seleccione..." itemValue="#{null}" />
                     <f:selectItems value="#{rnGcCatalogoCuentasTblController.obtenerCuentasPorUsuario()}"
                                    var="cuentas"
-                                   itemLabel="#{cuentas.numeroCuenta} - #{cuentas.descripcionCuenta}"
+                                   itemLabel="#{cuentas.numeroCuentaVisible} - #{cuentas.descripcionCuenta}"
                                    itemValue="#{cuentas}" />
                 </p:selectOneMenu>
 
@@ -300,7 +295,7 @@
             <p:commandButton value="Aceptar"
                              process="@form"
                              actionListener="#{rnGcPolizaHeaderTblController.agregarNuevaLinea}"
-                             update=":RnGcPolizaHeaderTblCreateForm:polizaLineasEdittable1 :RnGcPolizaHeaderTblCreateForm:msgs1"
+                             update=":RnGcPolizaHeaderTblCreateForm:polizaLineasEdittable1 :RnGcPolizaHeaderTblCreateForm:msgs1 :RnGcPolizaHeaderTblEditForm:polizaLineasEdittable2 :formNuevoAsiento:msgsAsiento"
                              oncomplete="if (!args.validationFailed) PF('dlgNuevoAsiento').hide();" />
 
             <p:commandButton value="Cancelar"

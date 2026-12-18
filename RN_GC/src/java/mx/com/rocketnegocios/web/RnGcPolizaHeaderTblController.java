@@ -112,15 +112,115 @@ public class RnGcPolizaHeaderTblController implements Serializable {
         this.tipoPolizaIdSeleccionado = tipoPolizaIdSeleccionado;
     }
 
+        // ===== Detalle y PDF de la póliza =====
+    @EJB
+    private mx.com.rocketnegocios.beans.RnGcImagenesTblFacade imagenesFacade;
+
+    private List<RnGcPolizaLineasTbl> lineasDetalle = new ArrayList<>();
+    private transient org.primefaces.model.StreamedContent polizaPdf;
+
+    // El formato se compila una sola vez; después se reutiliza
+    private static volatile net.sf.jasperreports.engine.JasperReport formatoPoliza;
+
     public void prepararDetalle(RnGcPolizaHeaderTbl item) {
         this.polizaDetalle = item;
         this.selected = item;
+        this.lineasDetalle = item == null ? new ArrayList<>() : polizaLineasFacade.findByPolizaHeader(item);
+    }
 
-        System.out.println("=== prepararDetalle() ===");
-        if (item != null) {
-            System.out.println("ID: " + item.getId());
-            System.out.println("NumeroPoliza: " + item.getNumeroPoliza());
+    public List<RnGcPolizaLineasTbl> getLineasDetalle() {
+        return lineasDetalle;
+    }
+
+    public BigDecimal getTotalCargosDetalle() {
+        return sumarDetalle(true);
+    }
+
+    public BigDecimal getTotalAbonosDetalle() {
+        return sumarDetalle(false);
+    }
+
+    private BigDecimal sumarDetalle(boolean cargos) {
+        BigDecimal total = BigDecimal.ZERO;
+        for (RnGcPolizaLineasTbl l : lineasDetalle) {
+            total = total.add(importe(cargos ? l.getCargo() : l.getAbono()));
         }
+        return total;
+    }
+
+    private static BigDecimal importe(Double valor) {
+        return BigDecimal.valueOf(valor == null ? 0 : valor).setScale(2, java.math.RoundingMode.HALF_UP);
+    }
+
+    public org.primefaces.model.StreamedContent getPolizaPdf() {
+        return polizaPdf;
+    }
+
+    public void exportarPolizaPdf() {
+        polizaPdf = null;
+        if (polizaDetalle == null) {
+            JsfUtil.addErrorMessage("Selecciona una póliza.");
+            return;
+        }
+        RnGcPolizaHeaderTbl p = polizaDetalle;
+
+        List<Map<String, ?>> filas = new ArrayList<>();
+        for (RnGcPolizaLineasTbl l : lineasDetalle) {
+            RnGcCatalogoCuentasTbl c = l.getCatalogoCuentasId();
+            Map<String, Object> f = new HashMap<>();
+            f.put("cuenta", c == null ? "" : c.getNumeroCuentaVisible());
+            f.put("descripcion", c == null ? "" : c.getDescripcionCuenta());
+            f.put("concepto", l.getConcepto());
+            f.put("cargo", importe(l.getCargo()));
+            f.put("abono", importe(l.getAbono()));
+            filas.add(f);
+        }
+
+        RnGcUsuariosTbl empresa = usuariosFacade.obtenerUsuarioPorId(p.getCreadoPor());
+        String rfc = empresa == null || empresa.getRfc() == null ? "" : empresa.getRfc().trim().toUpperCase();
+        String tipo = p.getTipoPolizaId() == null ? "" : p.getTipoPolizaId().getDescripcion();
+        boolean cancelada = "C".equals(p.getEstatus());
+
+        Map<String, Object> parametros = new HashMap<>();
+        parametros.put("P_EMPRESA", empresa == null ? "" : empresa.getNombreCompleto());
+        parametros.put("P_RFC", rfc);
+        parametros.put("P_LOGO", logoPoliza(rfc));
+        parametros.put("P_FECHA_HORA", new Date());
+        parametros.put("P_TIPO", tipo);
+        parametros.put("P_NUMERO", String.valueOf(p.getNumeroPoliza()));
+        parametros.put("P_FECHA", p.getFecha());
+        parametros.put("P_PERIODO", p.getPeriodoId() == null ? "" : p.getPeriodoId().getMes() + "/" + p.getPeriodoId().getAnio());
+        parametros.put("P_CONCEPTO", p.getConcepto());
+        parametros.put("P_MONEDA", p.getTipoMoneda() == null ? "" : p.getTipoMoneda().getCMoneda()
+                + (p.getTipoCambio() == null || p.getTipoCambio() == 1 ? "" : "  (tipo de cambio " + p.getTipoCambio() + ")"));
+        parametros.put("P_CANCELADA", !cancelada ? null : "CANCELADA. Motivo: "
+                + (p.getAdicional1() == null || p.getAdicional1().trim().isEmpty() ? "sin motivo registrado" : p.getAdicional1()));
+
+        try (java.io.InputStream jrxml = FacesContext.getCurrentInstance().getExternalContext()
+                .getResourceAsStream("/resources/Reports/poliza_detalle.jrxml")) {
+            if (formatoPoliza == null) {
+                formatoPoliza = net.sf.jasperreports.engine.JasperCompileManager.compileReport(jrxml);
+            }
+            JasperPrint impresion = JasperFillManager.fillReport(formatoPoliza, parametros,
+                    filas.isEmpty() ? new net.sf.jasperreports.engine.JREmptyDataSource(0)
+                            : new net.sf.jasperreports.engine.data.JRMapCollectionDataSource(filas));
+            String nombre = ("Poliza_" + tipo + "_" + p.getNumeroPoliza() + "_" + new SimpleDateFormat("yyyyMMdd").format(p.getFecha()))
+                    .replaceAll("[^\\p{Alnum}_-]", "");
+            polizaPdf = new org.primefaces.model.DefaultStreamedContent(
+                    new java.io.ByteArrayInputStream(JasperExportManager.exportReportToPdf(impresion)), "application/pdf", nombre + ".pdf");
+        } catch (Exception ex) {
+            Logger.getLogger(getClass().getName()).log(Level.SEVERE, "Error al generar el PDF de la póliza", ex);
+            JsfUtil.addErrorMessage("No se pudo generar el PDF de la póliza.");
+        }
+    }
+
+    //logo del RFC si no tiene el del ADMINISTRADOR si tampoco hay el PDF sale sin logo
+    private java.io.InputStream logoPoliza(String rfc) {
+        mx.com.rocketnegocios.entities.RnGcImagenesTbl img = rfc.isEmpty() ? null : imagenesFacade.obtenerImagenPorRFC(rfc);
+        if (img == null || img.getFoto() == null) {
+            img = imagenesFacade.obtenerImagenPorRFC("ADMINISTRADOR");
+        }
+        return img == null || img.getFoto() == null ? null : new java.io.ByteArrayInputStream(img.getFoto());
     }
 
     public RnGcPolizaHeaderTbl getPolizaDetalle() {
@@ -388,15 +488,6 @@ public class RnGcPolizaHeaderTblController implements Serializable {
     // CRUD HEADER
     // ===================================
 
-    public void create() {
-        if (actualizarNumeroPoliza()) {
-            persist(PersistAction.CREATE,
-                    ResourceBundle.getBundle("/Bundle").getString("RnGcPolizaHeaderTblCreated"));
-            if (!JsfUtil.isValidationFailed()) {
-                items = null;
-            }
-        }
-    }
 
     public void update() {
         persist(PersistAction.UPDATE,
@@ -517,46 +608,185 @@ public class RnGcPolizaHeaderTblController implements Serializable {
                 ResourceBundle.getBundle("/Bundle").getString("RnGcPolizaLineasTblDeleted"));
     }
 
+    /** Abre la póliza para editar. Trabaja con una copia: si se cierra sin guardar, no cambia nada. */
     public void prepareEdit() {
-        if (selected != null) {
-            itemsPolizaLineas = polizaLineasFacade.obtenerPolizaLineas(selected);
-            calcularSuma();
+        RnGcPolizaHeaderTbl poliza = (selected == null || selected.getId() == null) ? null : ejbFacade.find(selected.getId());
+        String motivo = motivoNoEditable(poliza);
+        if (motivo != null) {
+            JsfUtil.addErrorMessage(motivo);
+            FacesContext.getCurrentInstance().validationFailed();
+            return;
         }
+        selected = poliza;
+        tipoPolizaIdSeleccionado = poliza.getTipoPolizaId() == null ? null : poliza.getTipoPolizaId().getId();
+        itemsPolizaLineas = new ArrayList<>(polizaLineasFacade.findByPolizaHeader(poliza));
+        nuevaLinea = new RnGcPolizaLineasTbl();
+        calcularSuma();
+    }
+
+    /** Devuelve por qué no se puede editar la póliza, o null si sí se puede. */
+    private String motivoNoEditable(RnGcPolizaHeaderTbl poliza) {
+        if (poliza == null) {
+            return "Selecciona una póliza de la lista.";
+        }
+        if ("C".equals(poliza.getEstatus())) {
+            return "La póliza " + poliza.getNumeroPoliza() + " ya está cancelada.";
+        }
+        if (poliza.getPeriodoId() == null) {
+            // Pólizas viejas sin periodo: se les asigna el activo
+            RnGcUsuariosTbl user = usuariosFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario());
+            RnGcPeriodosTbl activo = (user == null) ? null : periodosFacade.findActivo(user);
+            if (activo == null) {
+                return "Se debe activar un periodo para modificar la póliza.";
+            }
+            poliza.setPeriodoId(activo);
+            return null;
+        }
+        RnGcPeriodosTbl periodo = periodosFacade.find(poliza.getPeriodoId().getId());
+        if (periodo == null || !"A".equals(periodo.getEstatus())) {
+            return "El periodo " + poliza.getPeriodoId().getMes() + "/" + poliza.getPeriodoId().getAnio()
+                    + " de la póliza " + poliza.getNumeroPoliza() + " está cerrado. Reábrelo para modificarla.";
+        }
+        return null;
     }
 
     // ===================================
     // CREAR / EDITAR POLIZA COMPLETA
     // ===================================
 
+       /** Guarda los cambios de la póliza. Conserva su número y guarda todo junto o nada. */
     public void editar() {
-        System.out.println("selected: " + selected + " receptor: " + selected.getReceptor());
         try {
-            if (actualizarNumeroPoliza()) {
-                setEmbeddableKeys();
-                getFacade().edit(selected);
-                if (itemsPolizaLineas != null && !itemsPolizaLineas.isEmpty()) {
-                    for (RnGcPolizaLineasTbl linea : itemsPolizaLineas) {
-                        linea.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
-                        linea.setUltimaFechaActualizacion(new Date());
-                        polizaLineasFacade.edit(linea);
-                    }
-                }
-                obtenerpolizasPorUsuario();
+            // Se revisa contra la base: pudo cancelarse o cerrarse el periodo mientras se editaba
+            RnGcPolizaHeaderTbl actual = (selected == null || selected.getId() == null) ? null : ejbFacade.find(selected.getId());
+            String error = motivoNoEditable(actual);
+            if (error == null) {
+                error = validarEncabezado(actual.getPeriodoId());
             }
+            if (error != null) {
+                JsfUtil.addErrorMessage(error);
+                FacesContext.getCurrentInstance().validationFailed();
+                return;
+            }
+            if (!validarPolizaCuadrada()) {
+                return;
+            }
+            RnGcTipoPoliza tipo = tipoPolizaFacade.find(tipoPolizaIdSeleccionado);
+            selected.setTipoPolizaId(tipo);
+            selected.setTipoPoliza(tipo.getTipoPoliza());
+            selected.setPeriodoId(actual.getPeriodoId());
+
+            int numero = ejbFacade.actualizarConLineas(selected, itemsPolizaLineas, usuarioFirmado.obtenerIdUsuario());
+
+            JsfUtil.addSuccessMessage("Póliza " + numero + " actualizada.");
+            obtenerpolizasPorUsuario();
             itemsPolizaLineas = new ArrayList<>();
-            selected = new RnGcPolizaHeaderTbl();
+            selected = null;
         } catch (Exception e) {
-            System.out.print("ErrorEditarPoliza: " + e.getLocalizedMessage());
+            Logger.getLogger(getClass().getName()).log(Level.SEVERE, "Error al editar la póliza", e);
+            Throwable causa = e;
+            while (causa.getCause() != null && !(causa instanceof IllegalStateException)) {
+                causa = causa.getCause();
+            }
+            JsfUtil.addErrorMessage(causa instanceof IllegalStateException
+                    ? causa.getMessage()
+                    : "No se pudo guardar la póliza. No se aplicó ningún cambio.");
+            FacesContext.getCurrentInstance().validationFailed();
         }
+    }
+    //cancela la poliza seleccionada en la lista solo si esta vigente y su periodo esta abierto
+        public void cancelar() {
+        try {
+            RnGcPolizaHeaderTbl actual = (selected == null || selected.getId() == null) ? null : ejbFacade.find(selected.getId());
+            String error = motivoNoEditable(actual);
+            String motivo = motivoCancelacion == null ? "" : motivoCancelacion.trim();
+            int usuario = usuarioFirmado.obtenerIdUsuario();
+            if (error == null && motivo.isEmpty()) {
+                error = "Escribe el motivo de la cancelación.";
+            }
+            if (error == null && motivo.length() > 45) {
+                error = "El motivo no puede pasar de 45 caracteres.";
+            }
+            if (error == null && !usuariosFacade.contraseniaCorrecta(usuario, contraseniaCancelacion)) {
+                error = "La contraseña no es correcta. No se canceló la póliza.";
+            }
+            if (error != null) {
+                JsfUtil.addErrorMessage(error);
+                FacesContext.getCurrentInstance().validationFailed();
+                return;
+            }
+            int numero = ejbFacade.cancelar(actual.getId(), usuario, motivo);
+            JsfUtil.addSuccessMessage("Póliza " + numero + " cancelada. Ya no suma en los reportes.");
+            obtenerpolizasPorUsuario();
+            selected = null;
+        } catch (Exception e) {
+            Logger.getLogger(getClass().getName()).log(Level.SEVERE, "Error al cancelar la póliza", e);
+            Throwable causa = e;
+            while (causa.getCause() != null && !(causa instanceof IllegalStateException)) {
+                causa = causa.getCause();
+            }
+            JsfUtil.addErrorMessage(causa instanceof IllegalStateException
+                    ? causa.getMessage()
+                    : "No se pudo cancelar la póliza.");
+            FacesContext.getCurrentInstance().validationFailed();
+        } finally {
+            contraseniaCancelacion = null;
+        }
+    }
+
+    private String motivoCancelacion;
+    private String contraseniaCancelacion;
+
+    public String getMotivoCancelacion() { return motivoCancelacion; }
+    public void setMotivoCancelacion(String motivoCancelacion) { this.motivoCancelacion = motivoCancelacion; }
+    public String getContraseniaCancelacion() { return contraseniaCancelacion; }
+    public void setContraseniaCancelacion(String contraseniaCancelacion) { this.contraseniaCancelacion = contraseniaCancelacion; }
+
+    //revisa que la poliza se pueda cancelar antes de abrir la ventana que pide motivo y contraseña
+    public void prepararCancelacion() {
+        motivoCancelacion = null;
+        contraseniaCancelacion = null;
+        RnGcPolizaHeaderTbl actual = (selected == null || selected.getId() == null) ? null : ejbFacade.find(selected.getId());
+        String error = motivoNoEditable(actual);
+        if (error != null) {
+            JsfUtil.addErrorMessage(error);
+            FacesContext.getCurrentInstance().validationFailed();
+            return;
+        }
+        selected = actual;
+    }
+
+    //nombre de quien cancelo la poliza que se ve en detalle una cancelada ya no se modifica asi que es el ultimo usuario
+    public String getCanceladaPor() {
+        if (polizaDetalle == null || !"C".equals(polizaDetalle.getEstatus())) {
+            return "";
+        }
+        RnGcUsuariosTbl u = usuariosFacade.obtenerUsuarioPorId(polizaDetalle.getUltimaActualizacionPor());
+        return u == null || u.getNombreCompleto() == null ? "" : u.getNombreCompleto();
+    }
+
+    private String validarEncabezado(RnGcPeriodosTbl periodo) {
+        if (tipoPolizaIdSeleccionado == null) {
+            return "Selecciona el tipo de póliza.";
+        }
+        if (selected.getTipoMoneda() == null) {
+            return "Selecciona la moneda.";
+        }
+        if (selected.getTipoCambio() == null || selected.getTipoCambio() <= 0) {
+            return "El tipo de cambio debe ser mayor a cero.";
+        }
+        if (!"V".equals(selected.getEstatus()) && !"C".equals(selected.getEstatus())) {
+            return "Selecciona el estatus de la póliza.";
+        }
+        if (!fechaDentroDePeriodo(selected.getFecha(), periodo)) {
+            return "La fecha de la póliza debe estar dentro de su periodo (" + periodo.getMes() + "/" + periodo.getAnio() + ").";
+        }
+        return null;
     }
 
     public void crear() {
         try {
             if (!validarPolizaCuadrada()) {
-                return;
-            }
-            if (!actualizarNumeroPoliza()) {
-                FacesContext.getCurrentInstance().validationFailed();
                 return;
             }
             Date ahora = new Date();
@@ -727,53 +957,6 @@ public class RnGcPolizaHeaderTblController implements Serializable {
             selected.setNumeroPoliza(tipopoliza.getNumeroSecuencia() + 1);
         } else if ("".equals(selected.getTipoPolizaId())) {
             selected.setNumeroPoliza(0);
-        }
-    }
-
-    public boolean actualizarNumeroPoliza() {
-        try {
-            Integer idUsuario = usuarioFirmado.obtenerIdUsuario();
-
-            System.out.println("=== actualizarNumeroPoliza() INICIO ===");
-            System.out.println("Usuario logueado: " + idUsuario);
-
-            int consecutivo = ejbFacade.obtenerConsecutivoPorUsuario(idUsuario);
-
-            System.out.println("Consecutivo calculado: " + consecutivo);
-
-            selected.setNumeroPoliza(consecutivo);
-
-            System.out.println("selected.numeroPoliza asignado: " + selected.getNumeroPoliza());
-            System.out.println("=== actualizarNumeroPoliza() FIN OK ===");
-
-            return true;
-
-        } catch (Exception e) {
-            System.out.println("Error en actualizarNumeroPoliza(): " + e.getMessage());
-            e.printStackTrace();
-            JsfUtil.addErrorMessage("No se pudo calcular el consecutivo de la póliza");
-            return false;
-        }
-    }
-    
-    public Integer obtenerNumeroConsecutivoPoliza() {
-        try {
-            Integer idUsuario = usuarioFirmado.obtenerIdUsuario();
-
-            System.out.println("=== obtenerNumeroConsecutivoPoliza() INICIO ===");
-            System.out.println("Usuario logueado: " + idUsuario);
-
-            int consecutivo = ejbFacade.obtenerConsecutivoPorUsuario(idUsuario);
-
-            System.out.println("Consecutivo obtenido desde facade: " + consecutivo);
-            System.out.println("=== obtenerNumeroConsecutivoPoliza() FIN OK ===");
-
-            return consecutivo;
-
-        } catch (Exception e) {
-            System.out.println("Error en obtenerNumeroConsecutivoPoliza(): " + e.getMessage());
-            e.printStackTrace();
-            return null;
         }
     }
 
@@ -980,13 +1163,9 @@ public class RnGcPolizaHeaderTblController implements Serializable {
             selected.setFechaCreacion(new Date());
             selected.setCreadoPor(usuarioFirmado.obtenerIdUsuario());
 
-            Integer numConsecutivo = obtenerNumeroConsecutivoPoliza();
-            selected.setNumeroPoliza(numConsecutivo);
-
             System.out.println("tipoPolizaIdSeleccionado: " + tipoPolizaIdSeleccionado);
             System.out.println("tipoPoliza seleccionado: " + tipoPoliza.getTipoPoliza());
             System.out.println("selected.getTipoPolizaId(): " + selected.getTipoPolizaId());
-            System.out.println("Numero consecutivo: " + numConsecutivo);
             
             crear();
 

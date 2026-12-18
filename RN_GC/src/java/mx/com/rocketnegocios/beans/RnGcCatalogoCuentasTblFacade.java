@@ -239,7 +239,7 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
                 "        ON ph.id = pl.polizaHeaderId " +
                 "    WHERE ph.fecha >= ? " +
                 "      AND ph.fecha < ? " +
-                "      AND ph.creadoPor = ? " +
+                "      AND ph.creadoPor = ? AND COALESCE(ph.estatus, 'V') <> 'C' " +
                 "      AND pl.creadoPor = ? " +
                 "    GROUP BY pl.catalogoCuentasId " +
                 "), " +
@@ -247,7 +247,7 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
                 "cuentas AS ( " +
                 "    SELECT " +
                 "        ct.id, " +
-                "        TRIM(ct.numeroCuenta) AS numeroCuenta, " +
+                "        TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) AS numeroCuenta, " +
                 "        ct.descripcionCuenta, " +
                 "        COALESCE(mp.totalCargo, 0) AS totalCargo, " +
                 "        COALESCE(mp.totalAbono, 0) AS totalAbono, " +
@@ -257,10 +257,10 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
                 "        ON mp.cuentaId = ct.id " +
                 "    WHERE ct.creadoPor = ? " +
                 "      AND ( " +
-                "             TRIM(ct.numeroCuenta) LIKE '4%' " +
-                "          OR TRIM(ct.numeroCuenta) LIKE '5%' " +
-                "          OR TRIM(ct.numeroCuenta) LIKE '6%' " +
-                "          OR TRIM(ct.numeroCuenta) LIKE '7%' " +
+                "             TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '4%' " +
+                "          OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '5%' " +
+                "          OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '6%' " +
+                "          OR TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) LIKE '7%' " +
                 "      ) " +
                 "), " +
 
@@ -413,7 +413,7 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
 
         for (Object[] r : result) {
             Integer id = (r[0] == null) ? null : ((Number) r[0]).intValue();
-            String cuenta = r[1] != null ? r[1].toString() : "";
+            String cuenta = r[1] != null ? RnGcCatalogoCuentasTbl.sinCeros(r[1].toString()) : "";
             String desc = r[2] != null ? r[2].toString() : "";
             BigDecimal cargo = toBigDecimal(r[3]);
             BigDecimal abono = toBigDecimal(r[4]);
@@ -444,304 +444,190 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
         cal.add(Calendar.DAY_OF_MONTH, 1);
         Date fechaHastaMasUno = cal.getTime();
 
-        String sql =
-            "WITH movimientos AS ( " +
-            "    SELECT " +
-            "        ct.id, " +
-            "        TRIM(ct.numeroCuenta) AS numeroCuenta, " +
-            "        ct.descripcionCuenta, " +
-            "        COALESCE(SUM(CASE WHEN ph.id IS NOT NULL THEN COALESCE(pl.cargo, 0) ELSE 0 END), 0) AS totalCargo, " +
-            "        COALESCE(SUM(CASE WHEN ph.id IS NOT NULL THEN COALESCE(pl.abono, 0) ELSE 0 END), 0) AS totalAbono " +
-            "    FROM rn_gc_db_test.rn_gc_catalogo_cuentas_tbl ct " +
-            "    LEFT JOIN rn_gc_db_test.rn_gc_poliza_lineas_tbl pl " +
-            "        ON pl.catalogoCuentasId = ct.id " +
-            "    LEFT JOIN rn_gc_db_test.rn_gc_poliza_header_tbl ph " +
-            "        ON ph.id = pl.polizaHeaderId " +
-            "       AND ph.fecha >= ? " +
-            "       AND ph.fecha < ? " +
-            "       AND ph.creadoPor = ? " +
-            "    WHERE ct.creadoPor = ? " +
-            "      AND ( " +
+        // El ejercicio es el año de la fecha final
+        cal.setTime(fechaHasta);
+        int anio = cal.get(Calendar.YEAR);
+        cal.clear();
+        cal.set(anio, Calendar.JANUARY, 1);
+        Date inicioEjercicio = cal.getTime();
 
-            "             TRIM(ct.numeroCuenta) = '101' OR TRIM(ct.numeroCuenta) LIKE '101-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '102' OR TRIM(ct.numeroCuenta) LIKE '102-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '105' OR TRIM(ct.numeroCuenta) LIKE '105-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '106' OR TRIM(ct.numeroCuenta) LIKE '106-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '107' OR TRIM(ct.numeroCuenta) LIKE '107-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '109' OR TRIM(ct.numeroCuenta) LIKE '109-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '113' OR TRIM(ct.numeroCuenta) LIKE '113-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '115' OR TRIM(ct.numeroCuenta) LIKE '115-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '120' OR TRIM(ct.numeroCuenta) LIKE '120-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '121' OR TRIM(ct.numeroCuenta) LIKE '121-%' " +
-
-            "          OR TRIM(ct.numeroCuenta) = '151' OR TRIM(ct.numeroCuenta) LIKE '151-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '152' OR TRIM(ct.numeroCuenta) LIKE '152-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '153' OR TRIM(ct.numeroCuenta) LIKE '153-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '154' OR TRIM(ct.numeroCuenta) LIKE '154-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '155' OR TRIM(ct.numeroCuenta) LIKE '155-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '156' OR TRIM(ct.numeroCuenta) LIKE '156-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '160' OR TRIM(ct.numeroCuenta) LIKE '160-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '171' OR TRIM(ct.numeroCuenta) LIKE '171-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '176' OR TRIM(ct.numeroCuenta) LIKE '176-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '180' OR TRIM(ct.numeroCuenta) LIKE '180-%' " +
-
-            "          OR TRIM(ct.numeroCuenta) = '201' OR TRIM(ct.numeroCuenta) LIKE '201-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '202' OR TRIM(ct.numeroCuenta) LIKE '202-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '203' OR TRIM(ct.numeroCuenta) LIKE '203-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '205' OR TRIM(ct.numeroCuenta) LIKE '205-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '206' OR TRIM(ct.numeroCuenta) LIKE '206-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '207' OR TRIM(ct.numeroCuenta) LIKE '207-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '213' OR TRIM(ct.numeroCuenta) LIKE '213-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '216' OR TRIM(ct.numeroCuenta) LIKE '216-%' " +
-
-            "          OR TRIM(ct.numeroCuenta) = '251' OR TRIM(ct.numeroCuenta) LIKE '251-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '252' OR TRIM(ct.numeroCuenta) LIKE '252-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '253' OR TRIM(ct.numeroCuenta) LIKE '253-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '255' OR TRIM(ct.numeroCuenta) LIKE '255-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '256' OR TRIM(ct.numeroCuenta) LIKE '256-%' " +
-
-            "          OR TRIM(ct.numeroCuenta) = '301' OR TRIM(ct.numeroCuenta) LIKE '301-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '302' OR TRIM(ct.numeroCuenta) LIKE '302-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '303' OR TRIM(ct.numeroCuenta) LIKE '303-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '304' OR TRIM(ct.numeroCuenta) LIKE '304-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '305' OR TRIM(ct.numeroCuenta) LIKE '305-%' " +
-            "          OR TRIM(ct.numeroCuenta) = '306' OR TRIM(ct.numeroCuenta) LIKE '306-%' " +
-
-            "      ) " +
-            "    GROUP BY ct.id, TRIM(ct.numeroCuenta), ct.descripcionCuenta " +
-            "), " +
-
-            "movimientos_calc AS ( " +
-            "    SELECT " +
-            "        id, " +
-            "        numeroCuenta, " +
-            "        descripcionCuenta, " +
-            "        totalCargo, " +
-            "        totalAbono, " +
-            "        CASE " +
-            "            WHEN numeroCuenta LIKE '1%' THEN COALESCE(totalCargo - totalAbono, 0) " +
-            "            WHEN numeroCuenta LIKE '2%' THEN COALESCE(totalAbono - totalCargo, 0) " +
-            "            WHEN numeroCuenta LIKE '3%' THEN COALESCE(totalAbono - totalCargo, 0) " +
-            "            ELSE 0 " +
-            "        END AS saldoBalance " +
-            "    FROM movimientos " +
-            "), " +
-
-            "filas_base AS ( " +
-
-            "    SELECT '100' AS numeroCuenta, 'ACTIVO' AS descripcionCuenta, " +
-            "           COALESCE(SUM(saldoBalance), 0) AS saldoBalance, " +
-            "           'A000' AS orden, 0 AS ordenFila " +
-            "    FROM movimientos_calc " +
-            "    WHERE numeroCuenta LIKE '1%' " +
-
-            "    UNION ALL " +
-
-            "    SELECT '100.01' AS numeroCuenta, 'ACTIVO CORTO PLAZO' AS descripcionCuenta, " +
-            "           COALESCE(SUM(saldoBalance), 0) AS saldoBalance, " +
-            "           'A001' AS orden, 0 AS ordenFila " +
-            "    FROM movimientos_calc " +
-            "    WHERE numeroCuenta = '101' OR numeroCuenta LIKE '101-%' " +
-            "       OR numeroCuenta = '102' OR numeroCuenta LIKE '102-%' " +
-            "       OR numeroCuenta = '105' OR numeroCuenta LIKE '105-%' " +
-            "       OR numeroCuenta = '106' OR numeroCuenta LIKE '106-%' " +
-            "       OR numeroCuenta = '107' OR numeroCuenta LIKE '107-%' " +
-            "       OR numeroCuenta = '109' OR numeroCuenta LIKE '109-%' " +
-            "       OR numeroCuenta = '113' OR numeroCuenta LIKE '113-%' " +
-            "       OR numeroCuenta = '115' OR numeroCuenta LIKE '115-%' " +
-            "       OR numeroCuenta = '120' OR numeroCuenta LIKE '120-%' " +
-            "       OR numeroCuenta = '121' OR numeroCuenta LIKE '121-%' " +
-
-            "    UNION ALL " +
-
-            "    SELECT numeroCuenta, CONCAT('   ', descripcionCuenta), saldoBalance, numeroCuenta AS orden, 1 AS ordenFila " +
-            "    FROM movimientos_calc " +
-            "    WHERE numeroCuenta = '101' OR numeroCuenta LIKE '101-%' " +
-            "       OR numeroCuenta = '102' OR numeroCuenta LIKE '102-%' " +
-            "       OR numeroCuenta = '105' OR numeroCuenta LIKE '105-%' " +
-            "       OR numeroCuenta = '106' OR numeroCuenta LIKE '106-%' " +
-            "       OR numeroCuenta = '107' OR numeroCuenta LIKE '107-%' " +
-            "       OR numeroCuenta = '109' OR numeroCuenta LIKE '109-%' " +
-            "       OR numeroCuenta = '113' OR numeroCuenta LIKE '113-%' " +
-            "       OR numeroCuenta = '115' OR numeroCuenta LIKE '115-%' " +
-            "       OR numeroCuenta = '120' OR numeroCuenta LIKE '120-%' " +
-            "       OR numeroCuenta = '121' OR numeroCuenta LIKE '121-%' " +
-
-            "    UNION ALL " +
-
-            "    SELECT '100.02' AS numeroCuenta, 'ACTIVO LARGO PLAZO' AS descripcionCuenta, " +
-            "           COALESCE(SUM(saldoBalance), 0) AS saldoBalance, " +
-            "           'A500' AS orden, 0 AS ordenFila " +
-            "    FROM movimientos_calc " +
-            "    WHERE numeroCuenta = '151' OR numeroCuenta LIKE '151-%' " +
-            "       OR numeroCuenta = '152' OR numeroCuenta LIKE '152-%' " +
-            "       OR numeroCuenta = '153' OR numeroCuenta LIKE '153-%' " +
-            "       OR numeroCuenta = '154' OR numeroCuenta LIKE '154-%' " +
-            "       OR numeroCuenta = '155' OR numeroCuenta LIKE '155-%' " +
-            "       OR numeroCuenta = '156' OR numeroCuenta LIKE '156-%' " +
-            "       OR numeroCuenta = '160' OR numeroCuenta LIKE '160-%' " +
-            "       OR numeroCuenta = '171' OR numeroCuenta LIKE '171-%' " +
-            "       OR numeroCuenta = '176' OR numeroCuenta LIKE '176-%' " +
-            "       OR numeroCuenta = '180' OR numeroCuenta LIKE '180-%' " +
-
-            "    UNION ALL " +
-
-            "    SELECT numeroCuenta, CONCAT('   ', descripcionCuenta), saldoBalance, numeroCuenta AS orden, 1 AS ordenFila " +
-            "    FROM movimientos_calc " +
-            "    WHERE numeroCuenta = '151' OR numeroCuenta LIKE '151-%' " +
-            "       OR numeroCuenta = '152' OR numeroCuenta LIKE '152-%' " +
-            "       OR numeroCuenta = '153' OR numeroCuenta LIKE '153-%' " +
-            "       OR numeroCuenta = '154' OR numeroCuenta LIKE '154-%' " +
-            "       OR numeroCuenta = '155' OR numeroCuenta LIKE '155-%' " +
-            "       OR numeroCuenta = '156' OR numeroCuenta LIKE '156-%' " +
-            "       OR numeroCuenta = '160' OR numeroCuenta LIKE '160-%' " +
-            "       OR numeroCuenta = '171' OR numeroCuenta LIKE '171-%' " +
-            "       OR numeroCuenta = '176' OR numeroCuenta LIKE '176-%' " +
-            "       OR numeroCuenta = '180' OR numeroCuenta LIKE '180-%' " +
-
-            "    UNION ALL " +
-
-            "    SELECT '200' AS numeroCuenta, 'PASIVO' AS descripcionCuenta, " +
-            "           COALESCE(SUM(saldoBalance), 0) AS saldoBalance, " +
-            "           'B000' AS orden, 0 AS ordenFila " +
-            "    FROM movimientos_calc " +
-            "    WHERE numeroCuenta LIKE '2%' " +
-
-            "    UNION ALL " +
-
-            "    SELECT '200.01', 'PASIVO CORTO PLAZO', COALESCE(SUM(saldoBalance), 0), 'B001', 0 " +
-            "    FROM movimientos_calc " +
-            "    WHERE numeroCuenta = '201' OR numeroCuenta LIKE '201-%' " +
-            "       OR numeroCuenta = '202' OR numeroCuenta LIKE '202-%' " +
-            "       OR numeroCuenta = '203' OR numeroCuenta LIKE '203-%' " +
-            "       OR numeroCuenta = '205' OR numeroCuenta LIKE '205-%' " +
-            "       OR numeroCuenta = '206' OR numeroCuenta LIKE '206-%' " +
-            "       OR numeroCuenta = '207' OR numeroCuenta LIKE '207-%' " +
-            "       OR numeroCuenta = '213' OR numeroCuenta LIKE '213-%' " +
-            "       OR numeroCuenta = '216' OR numeroCuenta LIKE '216-%' " +
-
-            "    UNION ALL " +
-
-            "    SELECT numeroCuenta, CONCAT('   ', descripcionCuenta), saldoBalance, numeroCuenta AS orden, 1 AS ordenFila " +
-            "    FROM movimientos_calc " +
-            "    WHERE numeroCuenta = '201' OR numeroCuenta LIKE '201-%' " +
-            "       OR numeroCuenta = '202' OR numeroCuenta LIKE '202-%' " +
-            "       OR numeroCuenta = '203' OR numeroCuenta LIKE '203-%' " +
-            "       OR numeroCuenta = '205' OR numeroCuenta LIKE '205-%' " +
-            "       OR numeroCuenta = '206' OR numeroCuenta LIKE '206-%' " +
-            "       OR numeroCuenta = '207' OR numeroCuenta LIKE '207-%' " +
-            "       OR numeroCuenta = '213' OR numeroCuenta LIKE '213-%' " +
-            "       OR numeroCuenta = '216' OR numeroCuenta LIKE '216-%' " +
-
-            "    UNION ALL " +
-
-            "    SELECT '200.02', 'PASIVO LARGO PLAZO', COALESCE(SUM(saldoBalance), 0), 'B500', 0 " +
-            "    FROM movimientos_calc " +
-            "    WHERE numeroCuenta = '251' OR numeroCuenta LIKE '251-%' " +
-            "       OR numeroCuenta = '252' OR numeroCuenta LIKE '252-%' " +
-            "       OR numeroCuenta = '253' OR numeroCuenta LIKE '253-%' " +
-            "       OR numeroCuenta = '255' OR numeroCuenta LIKE '255-%' " +
-            "       OR numeroCuenta = '256' OR numeroCuenta LIKE '256-%' " +
-
-            "    UNION ALL " +
-
-            "    SELECT numeroCuenta, CONCAT('   ', descripcionCuenta), saldoBalance, numeroCuenta AS orden, 1 AS ordenFila " +
-            "    FROM movimientos_calc " +
-            "    WHERE numeroCuenta = '251' OR numeroCuenta LIKE '251-%' " +
-            "       OR numeroCuenta = '252' OR numeroCuenta LIKE '252-%' " +
-            "       OR numeroCuenta = '253' OR numeroCuenta LIKE '253-%' " +
-            "       OR numeroCuenta = '255' OR numeroCuenta LIKE '255-%' " +
-            "       OR numeroCuenta = '256' OR numeroCuenta LIKE '256-%' " +
-
-            "    UNION ALL " +
-
-            "    SELECT '300', 'CAPITAL CONTABLE', COALESCE(SUM(saldoBalance), 0), 'C000', 0 " +
-            "    FROM movimientos_calc " +
-            "    WHERE numeroCuenta = '301' OR numeroCuenta LIKE '301-%' " +
-            "       OR numeroCuenta = '302' OR numeroCuenta LIKE '302-%' " +
-            "       OR numeroCuenta = '303' OR numeroCuenta LIKE '303-%' " +
-            "       OR numeroCuenta = '304' OR numeroCuenta LIKE '304-%' " +
-            "       OR numeroCuenta = '305' OR numeroCuenta LIKE '305-%' " +
-            "       OR numeroCuenta = '306' OR numeroCuenta LIKE '306-%' " +
-
-            "    UNION ALL " +
-
-            "    SELECT numeroCuenta, CONCAT('   ', descripcionCuenta), saldoBalance, numeroCuenta AS orden, 1 AS ordenFila " +
-            "    FROM movimientos_calc " +
-            "    WHERE numeroCuenta = '301' OR numeroCuenta LIKE '301-%' " +
-            "       OR numeroCuenta = '302' OR numeroCuenta LIKE '302-%' " +
-            "       OR numeroCuenta = '303' OR numeroCuenta LIKE '303-%' " +
-            "       OR numeroCuenta = '304' OR numeroCuenta LIKE '304-%' " +
-            "       OR numeroCuenta = '305' OR numeroCuenta LIKE '305-%' " +
-            "       OR numeroCuenta = '306' OR numeroCuenta LIKE '306-%' " +
-
-            ") " +
-
-            "SELECT numeroCuenta, descripcionCuenta, saldoBalance " +
-            "FROM filas_base " +
-            "ORDER BY orden, ordenFila, numeroCuenta";
-
-        Query q = em.createNativeQuery(sql);
-
-        int idx = 1;
-        q.setParameter(idx++, fechaDesde, TemporalType.TIMESTAMP);
-        q.setParameter(idx++, fechaHastaMasUno, TemporalType.TIMESTAMP);
-        q.setParameter(idx++, idUsuario);
-        q.setParameter(idx++, idUsuario);
-        q.setParameter(idx++, idUsuario);
-        q.setParameter(idx++, idUsuario);
+        // Saldo final: cuenta todas las pólizas hasta la fecha final, no solo las del rango
+        Query q = em.createNativeQuery(
+            "SELECT ct.id, ct.numeroCuenta, ct.descripcionCuenta, " +
+            "       SUM(CASE WHEN ph.id IS NOT NULL THEN COALESCE(pl.cargo, 0) - COALESCE(pl.abono, 0) ELSE 0 END), " +
+            "       SUM(CASE WHEN ph.fecha < ? THEN COALESCE(pl.cargo, 0) - COALESCE(pl.abono, 0) ELSE 0 END), " +
+            "       COUNT(CASE WHEN ph.fecha < ? THEN 1 END) " +
+            "FROM rn_gc_db_test.rn_gc_catalogo_cuentas_tbl ct " +
+            "LEFT JOIN rn_gc_db_test.rn_gc_poliza_lineas_tbl pl ON pl.catalogoCuentasId = ct.id " +
+            "LEFT JOIN rn_gc_db_test.rn_gc_poliza_header_tbl ph ON ph.id = pl.polizaHeaderId " +
+            "      AND ph.fecha < ? AND ph.creadoPor = ? AND COALESCE(ph.estatus, 'V') <> 'C' " +
+            "WHERE ct.creadoPor = ? " +
+            "GROUP BY ct.id, ct.numeroCuenta, ct.descripcionCuenta");
+        q.setParameter(1, inicioEjercicio, TemporalType.TIMESTAMP);
+        q.setParameter(2, inicioEjercicio, TemporalType.TIMESTAMP);
+        q.setParameter(3, fechaHastaMasUno, TemporalType.TIMESTAMP);
+        q.setParameter(4, idUsuario);
+        q.setParameter(5, idUsuario);
 
         @SuppressWarnings("unchecked")
-        List<Object[]> result = q.getResultList();
+        List<Object[]> cuentas = q.getResultList();
+        cuentas.sort(Comparator.comparing(r -> claveOrden(r[1])));
+
+        Map<Integer, BigDecimal> iniciales = saldosIniciales(idUsuario);
+
+        boolean hayEjerciciosAnteriores = false;
+        for (Object[] r : cuentas) {
+            hayEjerciciosAnteriores |= ((Number) r[5]).intValue() > 0;
+        }
+
+        // Saldo de cada cuenta (cargo - abono) y acumulado de cada cuenta padre con sus subcuentas
+        Map<String, BigDecimal> acumulados = new HashMap<>();
+        BigDecimal[] saldos = new BigDecimal[cuentas.size()];
+        BigDecimal resultado = BigDecimal.ZERO;
+        BigDecimal resultadoAnterior = BigDecimal.ZERO;
+
+        for (int i = 0; i < saldos.length; i++) {
+            Object[] r = cuentas.get(i);
+            BigDecimal inicial = iniciales.getOrDefault(((Number) r[0]).intValue(), BigDecimal.ZERO);
+            saldos[i] = toBigDecimal(r[3]).add(inicial);
+
+            String cuenta = cuentaVisible(r[1]);
+            for (String c = cuenta; c != null; c = cuentaPadre(c)) {
+                acumulados.merge(c, saldos[i], BigDecimal::add);
+            }
+
+            // Ingresos, costos, gastos y resultado financiero (4 a 7). Las de orden (8) no entran al balance.
+            if (cuenta.matches("[4-7].*")) {
+                BigDecimal anterior = toBigDecimal(r[4]).add(hayEjerciciosAnteriores ? inicial : BigDecimal.ZERO);
+                resultadoAnterior = resultadoAnterior.subtract(anterior);
+                resultado = resultado.subtract(saldos[i].subtract(anterior));
+            }
+        }
+        resultado = aCentavos(resultado);
+        resultadoAnterior = aCentavos(resultadoAnterior);
 
         List<Object[]> activos = new ArrayList<>();
+        agregarSeccionBalance(activos, "100", "ACTIVO", "1.*", false, cuentas, saldos, acumulados, BigDecimal.ZERO, false);
+        agregarSeccionBalance(activos, "100.01", "ACTIVO CORTO PLAZO", "1([0-4]\\d|50)(-.*)?", false, cuentas, saldos, acumulados, BigDecimal.ZERO, true);
+        agregarSeccionBalance(activos, "100.02", "ACTIVO LARGO PLAZO", "1(?!([0-4]\\d|50)(-|$)).*", false, cuentas, saldos, acumulados, BigDecimal.ZERO, true);
+
         List<Object[]> pasivoCapital = new ArrayList<>();
+        agregarSeccionBalance(pasivoCapital, "200", "PASIVO", "2.*", true, cuentas, saldos, acumulados, BigDecimal.ZERO, false);
+        agregarSeccionBalance(pasivoCapital, "200.01", "PASIVO CORTO PLAZO", "2([0-4]\\d|50)(-.*)?", true, cuentas, saldos, acumulados, BigDecimal.ZERO, true);
+        agregarSeccionBalance(pasivoCapital, "200.02", "PASIVO LARGO PLAZO", "2(?!([0-4]\\d|50)(-|$)).*", true, cuentas, saldos, acumulados, BigDecimal.ZERO, true);
+        agregarSeccionBalance(pasivoCapital, "300", "CAPITAL CONTABLE", "3.*", true, cuentas, saldos, acumulados, resultado.add(resultadoAnterior), true);
 
-        for (Object[] r : result) {
-            String numeroCuenta = r[0] == null ? "" : r[0].toString();
-            String descripcionCuenta = r[1] == null ? "" : r[1].toString();
-            BigDecimal saldo = toBigDecimal(r[2]);
-
-            Object[] item = new Object[] {
-                numeroCuenta,
-                descripcionCuenta,
-                saldo
-            };
-
-            if (numeroCuenta.startsWith("1")) {
-                activos.add(item);
-            } else if (numeroCuenta.startsWith("2") || numeroCuenta.startsWith("3")) {
-                pasivoCapital.add(item);
-            }
+        if (resultadoAnterior.signum() != 0) {
+            pasivoCapital.add(new Object[]{"300.01", "   RESULTADO DE EJERCICIOS ANTERIORES", resultadoAnterior});
         }
+        pasivoCapital.add(new Object[]{"300.02", resultado.signum() < 0 ? "   PÉRDIDA DEL EJERCICIO" : "   UTILIDAD DEL EJERCICIO", resultado});
 
         List<BalanceGeneralRow> out = new ArrayList<>();
-
-        int max = Math.max(activos.size(), pasivoCapital.size());
-
-        for (int i = 0; i < max; i++) {
+        for (int i = 0; i < Math.max(activos.size(), pasivoCapital.size()); i++) {
             BalanceGeneralRow row = new BalanceGeneralRow();
-
             if (i < activos.size()) {
-                Object[] activo = activos.get(i);
-
-                row.setCuentaActivo(activo[0] == null ? "" : activo[0].toString());
-                row.setDescripcionActivo(activo[1] == null ? "" : activo[1].toString());
-                row.setSaldoActivo(toBigDecimal(activo[2]));
+                row.setCuentaActivo((String) activos.get(i)[0]);
+                row.setDescripcionActivo((String) activos.get(i)[1]);
+                row.setSaldoActivo((BigDecimal) activos.get(i)[2]);
             }
-
             if (i < pasivoCapital.size()) {
-                Object[] pasivo = pasivoCapital.get(i);
-
-                row.setCuentaPasivo(pasivo[0] == null ? "" : pasivo[0].toString());
-                row.setDescripcionPasivo(pasivo[1] == null ? "" : pasivo[1].toString());
-                row.setSaldoPasivo(toBigDecimal(pasivo[2]));
+                row.setCuentaPasivo((String) pasivoCapital.get(i)[0]);
+                row.setDescripcionPasivo((String) pasivoCapital.get(i)[1]);
+                row.setSaldoPasivo((BigDecimal) pasivoCapital.get(i)[2]);
             }
-
             out.add(row);
         }
-
         return out;
+    }
+
+    // Título de la sección con su total y, si se pide, debajo sus cuentas
+    private void agregarSeccionBalance(List<Object[]> filas, String clave, String titulo, String patron, boolean acreedora,
+            List<Object[]> cuentas, BigDecimal[] saldos, Map<String, BigDecimal> acumulados, BigDecimal extra, boolean conCuentas) {
+        BigDecimal total = BigDecimal.ZERO;
+        List<Object[]> detalle = new ArrayList<>();
+        for (int i = 0; i < saldos.length; i++) {
+            String cuenta = cuentaVisible(cuentas.get(i)[1]);
+            if (!cuenta.matches(patron)) {
+                continue;
+            }
+            total = total.add(saldos[i]);
+            // 100, 200 y 300 ya salen como título de sección
+            if (conCuentas && !cuenta.matches("[123]00")) {
+                // Si dos cuentas se ven igual (102-1 y 102-001), cada una muestra solo lo suyo
+                boolean repetida = (i > 0 && cuenta.equals(cuentaVisible(cuentas.get(i - 1)[1])))
+                        || (i + 1 < saldos.length && cuenta.equals(cuentaVisible(cuentas.get(i + 1)[1])));
+                BigDecimal saldo = aCentavos(repetida ? saldos[i] : acumulados.get(cuenta));
+                StringBuilder sangria = new StringBuilder("   ");
+                for (int n = cuenta.split("-").length; n > 1; n--) {
+                    sangria.append("  ");
+                }
+                detalle.add(new Object[]{cuenta, sangria + (cuentas.get(i)[2] == null ? "" : cuentas.get(i)[2].toString()),
+                    acreedora ? saldo.negate() : saldo});
+            }
+        }
+        total = aCentavos(total);
+        filas.add(new Object[]{clave, titulo, (acreedora ? total.negate() : total).add(extra)});
+        filas.addAll(detalle);
+    }
+
+    // Saldo inicial de cada cuenta como cargo - abono. A un padre se le resta lo de sus subcuentas para no sumarlo dos veces.
+    private Map<Integer, BigDecimal> saldosIniciales(Integer idUsuario) {
+        @SuppressWarnings("unchecked")
+        List<Object[]> cuentas = em.createNativeQuery(
+                "SELECT id, numeroCuenta, naturaleza, saldoInicial FROM rn_gc_db_test.rn_gc_catalogo_cuentas_tbl WHERE creadoPor = ?")
+                .setParameter(1, idUsuario).getResultList();
+
+        Set<String> existentes = new HashSet<>();
+        for (Object[] r : cuentas) {
+            existentes.add(cuentaVisible(r[1]));
+        }
+        // Primero las subcuentas, después sus padres
+        cuentas.sort((a, b) -> cuentaVisible(b[1]).split("-").length - cuentaVisible(a[1]).split("-").length);
+
+        Map<String, BigDecimal> deSubcuentas = new HashMap<>();
+        Map<Integer, BigDecimal> out = new HashMap<>();
+        for (Object[] r : cuentas) {
+            String cuenta = cuentaVisible(r[1]);
+            BigDecimal saldo = toBigDecimal(r[3]);
+            BigDecimal hijos = deSubcuentas.containsKey(cuenta) ? deSubcuentas.remove(cuenta) : BigDecimal.ZERO;
+            if (saldo.signum() == 0) {
+                saldo = hijos;
+            }
+            String padre = cuentaPadre(cuenta);
+            while (padre != null && !existentes.contains(padre)) {
+                padre = cuentaPadre(padre);
+            }
+            if (padre != null) {
+                deSubcuentas.merge(padre, saldo, BigDecimal::add);
+            }
+            String naturaleza = r[2] == null ? "" : r[2].toString().trim();
+            boolean deudora = naturaleza.isEmpty() ? esCuentaDeudoraLibroMayor(cuenta) : "D".equalsIgnoreCase(naturaleza);
+            BigDecimal propio = saldo.subtract(hijos);
+            out.put(((Number) r[0]).intValue(), deudora ? propio : propio.negate());
+        }
+        return out;
+    }
+
+    private static String cuentaVisible(Object numero) {
+        return numero == null ? "" : RnGcCatalogoCuentasTbl.sinCeros(numero.toString());
+    }
+
+    private static String cuentaPadre(String cuenta) {
+        int guion = cuenta.lastIndexOf('-');
+        return guion == -1 ? null : cuenta.substring(0, guion);
+    }
+
+    // Para que 102-2 salga antes que 102-10 aunque la cuenta se haya guardado sin ceros
+    private static String claveOrden(Object numero) {
+        StringBuilder clave = new StringBuilder();
+        for (String bloque : cuentaVisible(numero).split("-")) {
+            clave.append(String.format("%7s", bloque)).append('-');
+        }
+        return clave.toString();
+    }
+
+    private static BigDecimal aCentavos(BigDecimal importe) {
+        return importe.setScale(2, java.math.RoundingMode.HALF_UP);
     }
     
     @PermitAll
@@ -780,7 +666,7 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
 
                 "        CASE " +
                 "            WHEN COUNT(DISTINCT CASE WHEN ph.id IS NOT NULL THEN ph.id END) = 1 " +
-                "                THEN CAST(MAX(CASE WHEN ph.id IS NOT NULL THEN ph.id END) AS CHAR) " +
+                "                THEN CAST(MAX(CASE WHEN ph.id IS NOT NULL THEN ph.numeroPoliza END) AS CHAR) " +
                 "            WHEN COUNT(DISTINCT CASE WHEN ph.id IS NOT NULL THEN ph.id END) > 1 " +
                 "                THEN 'VARIAS' " +
                 "            ELSE '' " +
@@ -797,7 +683,7 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
                 "        ON ph.id = pl.polizaHeaderId " +
                 "       AND ph.fecha >= ? " +
                 "       AND ph.fecha < ? " +
-                "       AND ph.creadoPor = ? " +
+                "       AND ph.creadoPor = ? AND COALESCE(ph.estatus, 'V') <> 'C' " +
                 "    LEFT JOIN rn_gc_db_test.rn_gc_tipo_poliza tp " +
                 "        ON tp.id = ph.tipoPolizaId " +
                 "    WHERE ct.creadoPor = ? " +
@@ -917,7 +803,7 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
                 row.setNumeroPoliza(r[4] == null ? "" : r[4].toString());
             }
 
-            row.setNumeroCuenta(numeroCuenta);
+            row.setNumeroCuenta(RnGcCatalogoCuentasTbl.sinCeros(numeroCuenta));
             row.setDescripcionCuenta(r[6] == null ? "" : r[6].toString());
             row.setCargo(toBigDecimal(r[7]));
             row.setAbono(toBigDecimal(r[8]));
@@ -960,7 +846,7 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
                 "cuentas AS ( " +
                 "    SELECT " +
                 "        ct.id, " +
-                "        TRIM(ct.numeroCuenta) AS numeroCuenta, " +
+                "        TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) AS numeroCuenta, " +
                 "        ct.descripcionCuenta " +
                 "    FROM rn_gc_db_test.rn_gc_catalogo_cuentas_tbl ct " +
                 "    WHERE ct.creadoPor = ? " +
@@ -971,7 +857,7 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
                 "              ON phx.id = plx.polizaHeaderId " +
                 "          WHERE plx.catalogoCuentasId = ct.id " +
                 "            AND phx.fecha < ? " +
-                "            AND phx.creadoPor = ? " +
+                "            AND phx.creadoPor = ? AND COALESCE(phx.estatus, 'V') <> 'C' " +
                 "            AND plx.creadoPor = ? " +
                 "      ) " +
                 "), " +
@@ -984,8 +870,8 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
                 "              OR c.numeroCuenta LIKE '5%' " +
                 "              OR c.numeroCuenta LIKE '6%' " +
                 "              OR c.numeroCuenta LIKE '7%' " +
-                "            THEN COALESCE(SUM(COALESCE(pl.cargo, 0) - COALESCE(pl.abono, 0)), 0) " +
-                "            ELSE COALESCE(SUM(COALESCE(pl.abono, 0) - COALESCE(pl.cargo, 0)), 0) " +
+                "            THEN COALESCE(SUM(CASE WHEN ph.id IS NOT NULL THEN COALESCE(pl.cargo, 0) - COALESCE(pl.abono, 0) ELSE 0 END), 0) " +
+                "            ELSE COALESCE(SUM(CASE WHEN ph.id IS NOT NULL THEN COALESCE(pl.abono, 0) - COALESCE(pl.cargo, 0) ELSE 0 END), 0) " +
                 "        END AS saldoInicial " +
                 "    FROM cuentas c " +
                 "    LEFT JOIN rn_gc_db_test.rn_gc_poliza_lineas_tbl pl " +
@@ -993,7 +879,7 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
                 "    LEFT JOIN rn_gc_db_test.rn_gc_poliza_header_tbl ph " +
                 "        ON ph.id = pl.polizaHeaderId " +
                 "       AND ph.fecha < ? " +
-                "       AND ph.creadoPor = ? " +
+                "       AND ph.creadoPor = ? AND COALESCE(ph.estatus, 'V') <> 'C' " +
                 "    WHERE pl.creadoPor = ? " +
                 "       OR pl.creadoPor IS NULL " +
                 "    GROUP BY c.id, c.numeroCuenta " +
@@ -1012,7 +898,7 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
                 "        ON ph.id = pl.polizaHeaderId " +
                 "    WHERE ph.fecha >= ? " +
                 "      AND ph.fecha < ? " +
-                "      AND ph.creadoPor = ? " +
+                "      AND ph.creadoPor = ? AND COALESCE(ph.estatus, 'V') <> 'C' " +
                 "      AND pl.creadoPor = ? " +
                 "    GROUP BY c.id, MONTH(ph.fecha) " +
                 ") " +
@@ -1024,7 +910,8 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
                 "    m.mesNombre, " +
                 "    COALESCE(si.saldoInicial, 0) AS saldoInicial, " +
                 "    COALESCE(mm.cargo, 0) AS cargo, " +
-                "    COALESCE(mm.abono, 0) AS abono " +
+                "    COALESCE(mm.abono, 0) AS abono, " +
+                "    c.id " +
                 "FROM cuentas c " +
                 "CROSS JOIN meses m " +
                 "LEFT JOIN saldo_inicial si " +
@@ -1062,6 +949,7 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
         List<Object[]> result = q.getResultList();
 
         List<LibroMayorRow> out = new ArrayList<>();
+        Map<Integer, BigDecimal> iniciales = saldosIniciales(idUsuario);
 
         String cuentaActual = null;
         String descripcionActual = null;
@@ -1077,7 +965,9 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
             String descripcionCuenta = r[1] == null ? "" : r[1].toString();
             Integer mesNumero = r[2] == null ? 0 : ((Number) r[2]).intValue();
             String mesNombre = r[3] == null ? "" : r[3].toString();
-            BigDecimal saldoInicialRow = toBigDecimal(r[4]);
+            //polizas anteriores al rango + saldo inicial del catalogo
+            BigDecimal inicialCatalogo = iniciales.getOrDefault(((Number) r[7]).intValue(), BigDecimal.ZERO);
+            BigDecimal saldoInicialRow = toBigDecimal(r[4]).add(esCuentaDeudoraLibroMayor(numeroCuenta) ? inicialCatalogo : inicialCatalogo.negate());
             BigDecimal cargo = toBigDecimal(r[5]);
             BigDecimal abono = toBigDecimal(r[6]);
 
@@ -1151,7 +1041,9 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
                     2
             ));
         }
-
+        for (LibroMayorRow fila : out) {
+            fila.setNumeroCuenta(RnGcCatalogoCuentasTbl.sinCeros(fila.getNumeroCuenta()));
+        }
         return out;
     }
     
@@ -1174,10 +1066,11 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
                 "    COALESCE(tp.descripcion, '') AS tipoPoliza, " +
                 "    'Matriz' AS sucursal, " +
                 "    pl.id AS lineaId, " +
-                "    TRIM(ct.numeroCuenta) AS numeroCuenta, " +
+                "    TRIM(LEADING '0' FROM TRIM(ct.numeroCuenta)) AS numeroCuenta, " +
                 "    ct.descripcionCuenta, " +
                 "    COALESCE(pl.cargo, 0) AS cargo, " +
-                "    COALESCE(pl.abono, 0) AS abono " +
+                "    COALESCE(pl.abono, 0) AS abono, " +
+                "    ph.numeroPoliza AS numeroPoliza " +
                 "FROM rn_gc_db_test.rn_gc_poliza_header_tbl ph " +
                 "INNER JOIN rn_gc_db_test.rn_gc_poliza_lineas_tbl pl " +
                 "    ON pl.polizaHeaderId = ph.id " +
@@ -1187,7 +1080,7 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
                 "    ON tp.id = ph.tipoPolizaId " +
                 "WHERE ph.fecha >= ? " +
                 "  AND ph.fecha < ? " +
-                "  AND ph.creadoPor = ? " +
+                "  AND ph.creadoPor = ? AND COALESCE(ph.estatus, 'V') <> 'C' " +
                 "  AND pl.creadoPor = ? " +
                 "  AND ct.creadoPor = ? " +
                 "ORDER BY ph.fecha, ph.id, pl.id";
@@ -1247,7 +1140,7 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
                 polizaActual = polizaId;
                 fechaActual = fechaPoliza;
                 tipoPolizaActual = tipoPoliza;
-                numeroPolizaActual = polizaId != null ? polizaId.toString() : "";
+                numeroPolizaActual = r[9] == null ? "" : r[9].toString();
 
                 totalCargo = BigDecimal.ZERO;
                 totalAbono = BigDecimal.ZERO;
@@ -1269,8 +1162,8 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
                     sucursal,
                     tipoPoliza,
                     fechaPoliza,
-                    polizaId != null ? polizaId.toString() : "",
-                    numeroCuenta,
+                    numeroPolizaActual,
+                    RnGcCatalogoCuentasTbl.sinCeros(numeroCuenta),
                     descripcionCuenta,
                     cargo,
                     abono,

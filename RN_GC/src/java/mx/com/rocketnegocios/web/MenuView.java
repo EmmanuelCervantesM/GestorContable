@@ -381,13 +381,13 @@ public class MenuView implements Serializable{
         model.addElement(sextoSubmenu);
 
     }*/
-    public void asignacionMenuModuloFunciones() {
+      public void asignacionMenuModuloFunciones() {
         model = new DefaultMenuModel();
         usuarioId = usuarioFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario());
         listaPerfilesUsuario = usuarioPerfilFacade.obtenerPerfilesPorUsuario(usuarioId);
         for (int i = 0; i < listaPerfilesUsuario.size(); i++) {
             if (mx.com.rocketnegocios.util.UsuarioFirmado.perfilVigente(listaPerfilesUsuario.get(i).getFechaFinal())) {
-                                RnGcUsuariosPerfilesTbl up = listaPerfilesUsuario.get(i);
+                RnGcUsuariosPerfilesTbl up = listaPerfilesUsuario.get(i);
                 System.out.println("DEBUG menu -> up: " + up + " | perfilesId: " + up.getPerfilesId());
                 if (up.getPerfilesId() != null) {
                     System.out.println("DEBUG menu -> menuId: " + up.getPerfilesId().getMenuId());
@@ -396,15 +396,24 @@ public class MenuView implements Serializable{
 
                     listaMenuslineas = menufuncionesFacade.obtenerFuncionesPorMenu(listaPerfilesUsuario.get(i).getPerfilesId().getMenuId());
                     DefaultSubMenu moduloSubmenu = new DefaultSubMenu(listaPerfilesUsuario.get(i).getPerfilesId().getMenuId().getMenuNombre());
+                    boolean tienePolizas = false;
+                    boolean tienePeriodo = false;
                     for (int j = 0; j < listaMenuslineas.size(); j++) {
                         if (listaMenuslineas.get(j).getFuncionesId() != null) {
                             DefaultMenuItem item = new DefaultMenuItem(listaMenuslineas.get(j).getFuncionesId().getFuncionNombre());
-                            // System.out.println("El nombre de la Funcion es (item): " + item.getTitle());
                             item.setOutcome(listaMenuslineas.get(j).getFuncionesId().getUrlFuncion());
-                            //System.out.println("La url de la funcion es (item): " + item.getOutcome());
                             item.setIcon(listaMenuslineas.get(j).getFuncionesId().getIconoFuncion());
                             moduloSubmenu.addElement(item);
+                            String url = String.valueOf(item.getOutcome());
+                            tienePolizas = tienePolizas || url.contains("/rnGcPolizaHeaderTbl/");
+                            tienePeriodo = tienePeriodo || url.contains("/rnGcPeriodoContableTbl/");
                         }
+                    }
+                    // Quien trabaja con pólizas necesita poder abrir y cerrar sus periodos
+                    if (tienePolizas && !tienePeriodo) {
+                        DefaultMenuItem periodo = new DefaultMenuItem("Periodo Abierto");
+                        periodo.setOutcome("/serv/rnGcPeriodoContableTbl/List");
+                        moduloSubmenu.getElements().add(0, periodo);
                     }
                     model.addElement(moduloSubmenu);
                 }

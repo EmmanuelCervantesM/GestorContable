@@ -32,6 +32,11 @@ import mx.com.rocketnegocios.web.util.JsfUtil.PersistAction;
 import org.primefaces.PrimeFaces;
 import org.primefaces.event.SelectEvent;
 
+// Cambiar de mes automaticamente 
+import java.time.LocalDate;
+import java.time.ZoneId;
+
+import mx.com.rocketnegocios.entities.RnGcPolizaHeaderTbl;
 /**
  *
  * @author Aaron A Morales Hdez
@@ -210,6 +215,14 @@ public class RnGcPeriodoContableTblController implements Serializable {
             return;
         }
         if (!validarPropietario(selected)) return;
+
+        if (!"A".equals(selected.getEstatus())){
+            boolean hayOtroAbierto = getItems().stream().anyMatch(p -> "A".equalsIgnoreCase(p.getEstatus()) && !p.getId().equals(selected.getId()));
+            if (hayOtroAbierto){
+                FacesContext.getCurrentInstance().addMessage(null, new FacesMessage(FacesMessage.SEVERITY_WARN, "No permitido","Ya existe un periodo abierto. Ciérralo antes de reabrir otro. "));
+                return;
+            }
+        }
 
         // alterna A <-> C
         String nuevo = "A".equals(selected.getEstatus()) ? "C" : "A";
@@ -440,6 +453,30 @@ private boolean esAbierto(RnGcPeriodosTbl p) {
 
     public void recargarItems() {
         items = cargarItemsUsuario();
+    }
+    private LocalDate ultimaRevisionMes; 
+    //La llama a templateRN.xhtml en cada página; solo consulta la base una vez al día por sesion :) 
+    public void revisarCambioDeMes(){
+        LocalDate hoy = LocalDate.now(ZoneId.of("America/Mexico_City"));
+        if(hoy.equals(ultimaRevisionMes)){
+            return;
+        }
+        try{
+            Integer uid = usuarioFirmado.obtenerIdUsuario();
+            RnGcUsuariosTbl user = (uid == null) ? null : usuarioFacade.obtenerUsuarioPorId(uid);
+            if (user == null){
+                return; 
+            }
+            RnGcPeriodosTbl nuevo = ejbFacade.avanzarAlMesActual (user, hoy);
+            ultimaRevisionMes = hoy; 
+            if (nuevo != null){
+                items = null; 
+                facturarController.notificarCambio();
+                FacesContext.getCurrentInstance().addMessage(null, new FacesMessage(FacesMessage.SEVERITY_INFO, "Cambio de mes", "Se cerró el periodo anterior y se abrió " + descripcion(nuevo) + ".Puedes cambiarlo en Periodo Abierto."));
+            }
+        } catch (Exception e){
+            sop("ERROR en el cambio de mes:" + rootCause(e));// no debe impedir que cargue la pagina 
+        }
     }
 
     // Solo los periodos del usuario de la sesion
@@ -782,48 +819,68 @@ public void cambiarEstatus(RnGcPeriodosTbl row) {
     }
     
     // ya lo tienes (adaptado de tu cambiarEstatus)
-    public void eliminar(RnGcPeriodosTbl row) {
-        if (row == null || row.getId() == null) return;
+    private RnGcPeriodosTbl periodoAEliminar;
+    private List<RnGcPolizaHeaderTbl> polizasDelPeriodo = new ArrayList<>();
+    private String contraseniaEliminar;
+
+    public RnGcPeriodosTbl getPeriodoAEliminar() { return periodoAEliminar; }
+    public List<RnGcPolizaHeaderTbl> getPolizasDelPeriodo() { return polizasDelPeriodo; }
+    public String getContraseniaEliminar() { return contraseniaEliminar; }
+    public void setContraseniaEliminar(String contraseniaEliminar) { this.contraseniaEliminar = contraseniaEliminar; }
+
+    //abre la ventana para eliminar muestra el periodo (padre) y las polizas que contiene (hijos)
+    public void prepararEliminar(RnGcPeriodosTbl row) {
+        contraseniaEliminar = null;
         if (!validarPropietario(row)) return;
+        periodoAEliminar = row;
+        polizasDelPeriodo = ejbFacade.obtenerPolizas(row.getId());
+    }
 
+    //Por que no se puede eliminar el periodo o null si sa se puede
+    public String getMotivoNoEliminar() {
+        if (periodoAEliminar == null) {
+            return "No hay periodo seleccionado.";
+        }
+        if (!polizasDelPeriodo.isEmpty()) {
+            long canceladas = polizasDelPeriodo.stream().filter(p -> "C".equals(p.getEstatus())).count();
+            return "No se puede eliminar: contiene " + polizasDelPeriodo.size() + " póliza(s), "
+                    + canceladas + " cancelada(s). Si ya no lo usas, déjalo cerrado.";
+        }
+        if ("A".equalsIgnoreCase(periodoAEliminar.getEstatus())) {
+            return "No se puede eliminar un periodo abierto. Ciérralo primero.";
+        }
+        return null;
+    }
+
+    public void confirmarEliminar() {
         try {
-            // regla opcional: no borrar abiertos
-            if ("A".equalsIgnoreCase(row.getEstatus())) {
-                FacesContext.getCurrentInstance().addMessage(null,
-                    new FacesMessage(FacesMessage.SEVERITY_WARN, "Aviso",
-                        "No puedes eliminar un periodo abierto. Ciérralo primero."));
+            if (!validarPropietario(periodoAEliminar)) return;
+            if (!usuarioFacade.contraseniaCorrecta(usuarioFirmado.obtenerIdUsuario(), contraseniaEliminar)) {
+                JsfUtil.addErrorMessage("La contraseña no es correcta. No se eliminó el periodo.");
+                FacesContext.getCurrentInstance().validationFailed();
                 return;
             }
-
-            RnGcPeriodosTbl managed = ejbFacade.find(row.getId());
-            if (managed == null) {
-                FacesContext.getCurrentInstance().addMessage(null,
-                    new FacesMessage(FacesMessage.SEVERITY_WARN, "Aviso",
-                        "El periodo ya no existe."));
-                items = null;
-                return;
-            }
-
-            ejbFacade.remove(managed);
-
-            FacesContext.getCurrentInstance().addMessage(null,
-                new FacesMessage(FacesMessage.SEVERITY_INFO, "OK",
-                    "Periodo eliminado correctamente."));
-            items = null;           // refrescar la tabla en el próximo render
-            selected = null;        // limpiar selección
-
+            ejbFacade.eliminarVacio(periodoAEliminar.getId());
+            JsfUtil.addSuccessMessage("Periodo " + descripcion(periodoAEliminar) + " eliminado.");
+            periodoAEliminar = null;
+            selected = null;
+            items = null;
+            facturarController.notificarCambio();
         } catch (Exception e) {
-            FacesContext.getCurrentInstance().addMessage(null,
-                new FacesMessage(FacesMessage.SEVERITY_ERROR, "Error",
-                    mensajeRaiz(e, "No se pudo eliminar el periodo. Verifica relaciones.")));
+            Throwable causa = e;
+            while (causa.getCause() != null && !(causa instanceof IllegalStateException)) {
+                causa = causa.getCause();
+            }
+            JsfUtil.addErrorMessage(causa instanceof IllegalStateException
+                    ? causa.getMessage()
+                    : "No se pudo eliminar el periodo.");
             FacesContext.getCurrentInstance().validationFailed();
+            items = null;
+        } finally {
+            contraseniaEliminar = null;
         }
     }
-
-    public void eliminarSelected() {
-        eliminar(selected);   // <- ESTE es el método que reclama la vista
-    }
-
+    
     // util para mensajes
     private String mensajeRaiz(Throwable t, String fallback) {
         Throwable c = t;

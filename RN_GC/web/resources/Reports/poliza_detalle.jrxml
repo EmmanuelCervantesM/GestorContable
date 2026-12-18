@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- CTR17: PDF de una póliza. Lo llena RnGcPolizaHeaderTblController.exportarPolizaPdf() -->
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports"
+              xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+              xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd"
+              name="poliza_detalle" language="groovy" pageWidth="612" pageHeight="792" columnWidth="572"
+              leftMargin="20" rightMargin="20" topMargin="20" bottomMargin="20" whenNoDataType="AllSectionsNoDetail">
+
+    <style name="Base" fontName="DejaVu Sans" fontSize="8" pdfFontName="Helvetica"/>
+    <style name="Title" style="Base" fontSize="13" isBold="true"/>
+    <style name="Subtitle" style="Base" forecolor="#1F4E79" fontSize="11" isBold="true"/>
+    <style name="Etiqueta" style="Base" fontSize="9" isBold="true"/>
+    <style name="Valor" style="Base" fontSize="9"/>
+    <style name="ColHeader" style="Base" mode="Opaque" forecolor="#FFFFFF" backcolor="#1F4E79" isBold="true">
+        <box leftPadding="3" rightPadding="3"/>
+    </style>
+    <style name="Fila" style="Base">
+        <box topPadding="2" leftPadding="3" bottomPadding="2" rightPadding="3">
+            <bottomPen lineWidth="0.5" lineColor="#D9D9D9"/>
+        </box>
+    </style>
+    <style name="Total" style="Base" mode="Opaque" backcolor="#EAF2F8" isBold="true">
+        <box leftPadding="3" rightPadding="3"/>
+    </style>
+
+    <parameter name="P_EMPRESA" class="java.lang.String"/>
+    <parameter name="P_RFC" class="java.lang.String"/>
+    <parameter name="P_LOGO" class="java.io.InputStream"/>
+    <parameter name="P_FECHA_HORA" class="java.util.Date"/>
+    <parameter name="P_TIPO" class="java.lang.String"/>
+    <parameter name="P_NUMERO" class="java.lang.String"/>
+    <parameter name="P_FECHA" class="java.util.Date"/>
+    <parameter name="P_PERIODO" class="java.lang.String"/>
+    <parameter name="P_CONCEPTO" class="java.lang.String"/>
+    <parameter name="P_MONEDA" class="java.lang.String"/>
+    <parameter name="P_CANCELADA" class="java.lang.String"/>
+
+    <field name="cuenta" class="java.lang.String"/>
+    <field name="descripcion" class="java.lang.String"/>
+    <field name="concepto" class="java.lang.String"/>
+    <field name="cargo" class="java.math.BigDecimal"/>
+    <field name="abono" class="java.math.BigDecimal"/>
+
+    <variable name="V_CARGOS" class="java.math.BigDecimal" calculation="Sum">
+        <variableExpression><![CDATA[$F{cargo}]]></variableExpression>
+        <initialValueExpression><![CDATA[java.math.BigDecimal.ZERO]]></initialValueExpression>
+    </variable>
+    <variable name="V_ABONOS" class="java.math.BigDecimal" calculation="Sum">
+        <variableExpression><![CDATA[$F{abono}]]></variableExpression>
+        <initialValueExpression><![CDATA[java.math.BigDecimal.ZERO]]></initialValueExpression>
+    </variable>
+
+    <title>
+        <band height="136">
+            <image scaleImage="RetainShape" onErrorType="Blank">
+                <reportElement x="0" y="0" width="120" height="48">
+                    <printWhenExpression><![CDATA[$P{P_LOGO} != null]]></printWhenExpression>
+                </reportElement>
+                <imageExpression><![CDATA[$P{P_LOGO}]]></imageExpression>
+            </image>
+            <textField isBlankWhenNull="true">
+                <reportElement style="Title" x="130" y="0" width="322" height="18"/>
+                <textElement verticalAlignment="Middle"/>
+                <textFieldExpression><![CDATA[$P{P_EMPRESA}]]></textFieldExpression>
+            </textField>
+            <textField>
+                <reportElement style="Subtitle" x="130" y="19" width="322" height="16"/>
+                <textElement verticalAlignment="Middle"/>
+                <textFieldExpression><![CDATA["PÓLIZA DE " + ($P{P_TIPO} == null ? "" : $P{P_TIPO}.toUpperCase()) + " No. " + $P{P_NUMERO}]]></textFieldExpression>
+            </textField>
+            <textField isBlankWhenNull="true">
+                <reportElement style="Valor" x="130" y="36" width="322" height="13"/>
+                <textElement verticalAlignment="Middle"/>
+                <textFieldExpression><![CDATA["RFC: " + $P{P_RFC}]]></textFieldExpression>
+            </textField>
+            <staticText>
+                <reportElement style="Etiqueta" x="452" y="0" width="120" height="14"/>
+                <textElement textAlignment="Right" verticalAlignment="Middle"/>
+                <text><![CDATA[Fecha de emisión]]></text>
+            </staticText>
+            <textField pattern="dd/MM/yyyy HH:mm">
+                <reportElement style="Valor" x="452" y="14" width="120" height="14"/>
+                <textElement textAlignment="Right" verticalAlignment="Middle"/>
+                <textFieldExpression><![CDATA[$P{P_FECHA_HORA}]]></textFieldExpression>
+            </textField>
+            <line><reportElement x="0" y="54" width="572" height="1" forecolor="#1F4E79"/></line>
+            <staticText><reportElement style="Etiqueta" x="0" y="60" width="55" height="14"/><textElement verticalAlignment="Middle"/><text><![CDATA[Fecha:]]></text></staticText>
+            <textField pattern="dd/MM/yyyy" isBlankWhenNull="true"><reportElement style="Valor" x="55" y="60" width="100" height="14"/><textElement verticalAlignment="Middle"/><textFieldExpression><![CDATA[$P{P_FECHA}]]></textFieldExpression></textField>
+            <staticText><reportElement style="Etiqueta" x="165" y="60" width="50" height="14"/><textElement verticalAlignment="Middle"/><text><![CDATA[Periodo:]]></text></staticText>
+            <textField isBlankWhenNull="true"><reportElement style="Valor" x="215" y="60" width="100" height="14"/><textElement verticalAlignment="Middle"/><textFieldExpression><![CDATA[$P{P_PERIODO}]]></textFieldExpression></textField>
+            <staticText><reportElement style="Etiqueta" x="325" y="60" width="50" height="14"/><textElement verticalAlignment="Middle"/><text><![CDATA[Moneda:]]></text></staticText>
+            <textField isBlankWhenNull="true"><reportElement style="Valor" x="375" y="60" width="197" height="14"/><textElement verticalAlignment="Middle"/><textFieldExpression><![CDATA[$P{P_MONEDA}]]></textFieldExpression></textField>
+            <staticText><reportElement style="Etiqueta" x="0" y="76" width="55" height="14"/><textElement verticalAlignment="Middle"/><text><![CDATA[Concepto:]]></text></staticText>
+            <textField isStretchWithOverflow="true" isBlankWhenNull="true"><reportElement style="Valor" x="55" y="76" width="517" height="14"/><textElement/><textFieldExpression><![CDATA[$P{P_CONCEPTO}]]></textFieldExpression></textField>
+            <textField isStretchWithOverflow="true">
+                <reportElement style="Etiqueta" positionType="Float" x="0" y="96" width="572" height="16" isRemoveLineWhenBlank="true" forecolor="#C00000">
+                    <printWhenExpression><![CDATA[$P{P_CANCELADA} != null]]></printWhenExpression>
+                </reportElement>
+                <textFieldExpression><![CDATA[$P{P_CANCELADA}]]></textFieldExpression>
+            </textField>
+        </band>
+    </title>
+
+    <columnHeader>
+        <band height="18">
+            <staticText><reportElement style="ColHeader" x="0" y="0" width="92" height="18"/><textElement verticalAlignment="Middle"/><text><![CDATA[Cuenta]]></text></staticText>
+            <staticText><reportElement style="ColHeader" x="92" y="0" width="160" height="18"/><textElement verticalAlignment="Middle"/><text><![CDATA[Descripción]]></text></staticText>
+            <staticText><reportElement style="ColHeader" x="252" y="0" width="140" height="18"/><textElement verticalAlignment="Middle"/><text><![CDATA[Concepto]]></text></staticText>
+            <staticText><reportElement style="ColHeader" x="392" y="0" width="90" height="18"/><textElement textAlignment="Right" verticalAlignment="Middle"/><text><![CDATA[Cargo]]></text></staticText>
+            <staticText><reportElement style="ColHeader" x="482" y="0" width="90" height="18"/><textElement textAlignment="Right" verticalAlignment="Middle"/><text><![CDATA[Abono]]></text></staticText>
+        </band>
+    </columnHeader>
+
+    <detail>
+        <band height="16" splitType="Prevent">
+            <textField isStretchWithOverflow="true" isBlankWhenNull="true"><reportElement style="Fila" stretchType="RelativeToTallestObject" x="0" y="0" width="92" height="16"/><textFieldExpression><![CDATA[$F{cuenta}]]></textFieldExpression></textField>
+            <textField isStretchWithOverflow="true" isBlankWhenNull="true"><reportElement style="Fila" stretchType="RelativeToTallestObject" x="92" y="0" width="160" height="16"/><textFieldExpression><![CDATA[$F{descripcion}]]></textFieldExpression></textField>
+            <textField isStretchWithOverflow="true" isBlankWhenNull="true"><reportElement style="Fila" stretchType="RelativeToTallestObject" x="252" y="0" width="140" height="16"/><textFieldExpression><![CDATA[$F{concepto}]]></textFieldExpression></textField>
+            <textField isStretchWithOverflow="true" pattern="$ #,##0.00"><reportElement style="Fila" stretchType="RelativeToTallestObject" x="392" y="0" width="90" height="16"/><textElement textAlignment="Right"/><textFieldExpression><![CDATA[$F{cargo}]]></textFieldExpression></textField>
+            <textField isStretchWithOverflow="true" pattern="$ #,##0.00"><reportElement style="Fila" stretchType="RelativeToTallestObject" x="482" y="0" width="90" height="16"/><textElement textAlignment="Right"/><textFieldExpression><![CDATA[$F{abono}]]></textFieldExpression></textField>
+        </band>
+    </detail>
+
+    <pageFooter>
+        <band height="18">
+            <textField>
+                <reportElement style="Base" x="372" y="4" width="160" height="14"/>
+                <textElement textAlignment="Right"/>
+                <textFieldExpression><![CDATA["Página " + $V{PAGE_NUMBER} + " de"]]></textFieldExpression>
+            </textField>
+            <textField evaluationTime="Report">
+                <reportElement style="Base" x="532" y="4" width="40" height="14"/>
+                <textFieldExpression><![CDATA[" " + $V{PAGE_NUMBER}]]></textFieldExpression>
+            </textField>
+        </band>
+    </pageFooter>
+
+    <summary>
+        <band height="96" splitType="Prevent">
+            <staticText><reportElement style="Total" x="0" y="2" width="392" height="18"/><textElement textAlignment="Right" verticalAlignment="Middle"/><text><![CDATA[TOTALES]]></text></staticText>
+            <textField pattern="$ #,##0.00"><reportElement style="Total" x="392" y="2" width="90" height="18"/><textElement textAlignment="Right" verticalAlignment="Middle"/><textFieldExpression><![CDATA[$V{V_CARGOS}]]></textFieldExpression></textField>
+            <textField pattern="$ #,##0.00"><reportElement style="Total" x="482" y="2" width="90" height="18"/><textElement textAlignment="Right" verticalAlignment="Middle"/><textFieldExpression><![CDATA[$V{V_ABONOS}]]></textFieldExpression></textField>
+            <line><reportElement x="20" y="76" width="150" height="1"/></line>
+            <line><reportElement x="211" y="76" width="150" height="1"/></line>
+            <line><reportElement x="402" y="76" width="150" height="1"/></line>
+            <staticText><reportElement style="Base" x="20" y="79" width="150" height="14"/><textElement textAlignment="Center"/><text><![CDATA[Elaboró]]></text></staticText>
+            <staticText><reportElement style="Base" x="211" y="79" width="150" height="14"/><textElement textAlignment="Center"/><text><![CDATA[Revisó]]></text></staticText>
+            <staticText><reportElement style="Base" x="402" y="79" width="150" height="14"/><textElement textAlignment="Center"/><text><![CDATA[Autorizó]]></text></staticText>
+        </band>
+    </summary>
+</jasperReport>
