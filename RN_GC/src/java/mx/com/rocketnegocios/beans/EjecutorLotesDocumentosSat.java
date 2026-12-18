@@ -1,6 +1,5 @@
 package mx.com.rocketnegocios.beans;
 
-import java.net.SocketTimeoutException;
 import java.nio.file.Path;
 import java.util.Date;
 import java.util.List;
@@ -25,7 +24,6 @@ import mx.com.rocketnegocios.entities.RnGcUsuariosTbl;
 import mx.com.rocketnegocios.util.SatDocsAuto.AlmacenDocumentosSat;
 import mx.com.rocketnegocios.util.SatDocsAuto.GeneradorDocumentosSat;
 import mx.com.rocketnegocios.util.SatDocsAuto.ReintentosDocumentosSat;
-import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.UnhandledAlertException;
 
 /**
@@ -217,14 +215,13 @@ public class EjecutorLotesDocumentosSat {
                     return "Mensaje del SAT: «" + texto + "». El error viene del portal del SAT, no de tu FIEL; intenta de nuevo más tarde.";
                 }
             }
-            // SocketTimeoutException: el navegador quedo esperando al SAT mas que el
-            // cliente HTTP de Selenium (llega envuelto en UnreachableBrowserException).
-            if (causa instanceof TimeoutException || causa instanceof SocketTimeoutException) {
-                return MENSAJE_SAT_SIN_RESPUESTA;
-            }
             if (causa.getCause() == causa) {
                 break;
             }
+        }
+        // Espera agotada o error de red del navegador (net::ERR_): el SAT no respondió.
+        if (ReintentosDocumentosSat.esReintentable(error)) {
+            return MENSAJE_SAT_SIN_RESPUESTA;
         }
         return MENSAJE_ERROR_GENERICO;
     }

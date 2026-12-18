@@ -241,14 +241,15 @@ public abstract class SatDocsBase {
      * síncrona, relativos a {@code /nidp/x509SAT/js/}. Si el SAT agrega uno, la
      * precarga sigue sirviendo para los demás.
      */
+    // Primero los tres que el balanceador deja sin respuesta: si la precarga se corta, ya están en caché.
     static final List<String> SCRIPTS_EFIRMA = java.util.Collections.unmodifiableList(java.util.Arrays.asList(
+            "asn1/base64.js", "asn1/hex.js", "jquery/jquery-1.6.4.min.js",
             "sat/libs.min.js", "sjcl/sjcl.js", "sjcl/sha1.js",
             "jsrsasign/ext/jsbn.js", "jsrsasign/ext/jsbn2.js", "jsrsasign/ext/rsa.js",
             "jsrsasign/ext/rsa2.js", "jsrsasign/ext/base64.js", "jsrsasign/crypto-1.1.min.js",
             "jsrsasign/asn1hex-1.1.min.js", "jsrsasign/rsasign-1.2.min.js", "jsrsasign/x509-1.1.min.js",
             "cryptoJS/rollups/pbkdf2.js", "cryptoJS/rollups/tripledes.js", "cryptoJS/rollups/aes.js",
-            "cryptoJS/rollups/rc2.js", "asn1/asn1.js", "asn1/base64.js", "asn1/hex.js",
-            "jquery/jquery-1.6.4.min.js"));
+            "cryptoJS/rollups/rc2.js", "asn1/asn1.js"));
 
     /** Tope por script de la precarga, en milisegundos. */
     private static final int ESPERA_PRECARGA_MS = 10000;
@@ -282,12 +283,18 @@ public abstract class SatDocsBase {
                 + "    .then(function () { clearTimeout(reloj); siguiente(i + 1); });"
                 + "}"
                 + "siguiente(0);";
+        // Selenium corta un script a los 30 s; con el SAT lento no alcanza para todos.
+        WebDriver.Timeouts tiempos = driver.manage().timeouts();
+        Duration topeAnterior = tiempos.getScriptTimeout();
+        tiempos.scriptTimeout(Duration.ofMillis((long) SCRIPTS_EFIRMA.size() * ESPERA_PRECARGA_MS + 5_000L));
         try {
             Object resultado = ((JavascriptExecutor) driver).executeAsyncScript(script);
-            LOG_NAVEGADOR.log(Level.FINE, "Precarga de scripts e.firma: {0}", resultado);
+            LOG_NAVEGADOR.log(Level.INFO, "Precarga de scripts e.firma: {0}", resultado);
         } catch (WebDriverException ex) {
             LOG_NAVEGADOR.log(Level.WARNING, "No se pudieron precargar los scripts de e.firma ({0}): {1}",
                     new Object[]{urlSinParametros(), ex.getClass().getSimpleName()});
+        } finally {
+            tiempos.scriptTimeout(topeAnterior);
         }
     }
 
