@@ -67,6 +67,8 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.math.BigDecimal;
+import mx.com.rocketnegocios.util.ImpuestosPago20;
 import java.util.Random;
 import java.util.UUID;
 import java.util.zip.ZipEntry;
@@ -3112,6 +3114,7 @@ public class FacturarController implements Serializable {
             }
 
             parametros.put("importeLetra", cfdisId.getImporteLetra());
+            ponerImpuestosPagoEnPdf(parametros); // la vista previa muestra los mismos impuestos que llevará el XML
             File jasper = new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Reports/complementoPago.jasper"));
             JasperPrint jasperPrint = JasperFillManager.fillReport(jasper.getPath(), parametros, new JREmptyDataSource());
 
@@ -3648,11 +3651,7 @@ public class FacturarController implements Serializable {
             }
         }
         if (!objetoImp.isEmpty()) {
-            parametros.put("baseImp", new DecimalFormat("0.00").format(cfdisId.getMontoPago() / 1.16));
-            parametros.put("impuestoImp", "IVA");
-            parametros.put("tipoFactorImp", "Tasa");
-            parametros.put("tasaOcuotaImp", "0.160000");
-            parametros.put("importeImp", new DecimalFormat("0.00").format((cfdisId.getMontoPago() / 1.16) * 0.16));
+            ponerImpuestosPagoEnPdf(parametros);
             for (int i = 0; i < lista1.size(); i++) {
                 lista1.get(i).setProveedorTimbres(objetoImp);
             }
@@ -4404,6 +4403,43 @@ public class FacturarController implements Serializable {
         return saldoInsoluto;
     }
 
+    /** Impuestos del documento relacionado, proporcionales a lo pagado (solo conceptos con objeto de impuesto 02). */
+    private static List<ImpuestosPago20.Impuesto> impuestosDelDocumento(RnGcCfdisTbl documento, List<RnGcCfdisLineasTbl> lineas) {
+        List<ImpuestosPago20.Linea> lineasImpuesto = new ArrayList<>();
+        for (RnGcCfdisLineasTbl l : lineas) {
+            if (!"02".equals(l.getProductoId().getObjetoImpId().getClave())) {
+                continue;
+            }
+            lineasImpuesto.add(new ImpuestosPago20.Linea(l.getTipoImpuesto(), l.getImpuesto(), l.getTipoFactor(), l.getTipoTasa(), l.getBase()));
+            lineasImpuesto.add(new ImpuestosPago20.Linea(l.getTipoImpuesto2(), l.getImpuesto2(), l.getTipoFactor2(), l.getTipoTasa2(), l.getBase()));
+            lineasImpuesto.add(new ImpuestosPago20.Linea(l.getTipoImpuesto3(), l.getImpuesto3(), l.getTipoFactor3(), l.getTipoTasa3(), l.getBase()));
+            lineasImpuesto.add(new ImpuestosPago20.Linea(l.getTipoImpuesto4(), l.getImpuesto4(), l.getTipoFactor4(), l.getTipoTasa4(), l.getBase()));
+        }
+        double totalDocumento = documento.getImporte() == null ? 0 : documento.getImporte();
+        return ImpuestosPago20.delDocumento(lineasImpuesto, totalDocumento, documento.getCantidadPagada());
+    }
+
+    /**
+     * Pone en el reporte del pago la tabla de impuestos, calculada igual que el XML: un renglón por
+     * impuesto, factor y tasa (0% y exento incluidos), proporcional a lo pagado.
+     */
+    private void ponerImpuestosPagoEnPdf(Map<String, Object> parametros) {
+        ImpuestosPago20.Pago pago = new ImpuestosPago20.Pago();
+        for (RnGcCfdisTbl documento : listaCfdis) {
+            String equivalencia = ImpuestosPago20.equivalencia(documento.getMoneda(), cfdisId.getMonedaP());
+            if (equivalencia == null) {
+                continue; // el XML no se arma con monedas distintas
+            }
+            pago.agregar(impuestosDelDocumento(documento, lineasCfdisFacade.obtenerCfdisLineas(documento)), new BigDecimal(equivalencia));
+        }
+        String[] columnas = ImpuestosPago20.columnasPdf(pago);
+        parametros.put("baseImp", columnas[0]);
+        parametros.put("impuestoImp", columnas[1]);
+        parametros.put("tipoFactorImp", columnas[2]);
+        parametros.put("tasaOcuotaImp", columnas[3]);
+        parametros.put("importeImp", columnas[4]);
+    }
+
     public boolean crearXmlPago() throws Exception {
         System.out.println("crearXmlPago: " + cfdisLineas.size() + " | " + itemsFactura.size());
         String cadOrig = "";
@@ -4694,20 +4730,25 @@ public class FacturarController implements Serializable {
             monedaP.setValue(cfdisId.getMonedaP());
             pago1.setAttributeNode(monedaP);
             Attr monto1 = doc.createAttribute("Monto");
-            monto1.setValue(String.valueOf(cfdisId.getMontoPago()));
+            monto1.setValue(new DecimalFormat("0.00").format(cfdisId.getMontoPago()));
             pago1.setAttributeNode(monto1);
             Attr tipoCambioP = doc.createAttribute("TipoCambioP");
+            BigDecimal tipoCambioPago;
             if (monedaP.getValue().equals("MXN")) {
+                tipoCambioPago = BigDecimal.ONE;
                 tipoCambioP.setValue("1");
             } else {
-                tipoCambioP.setValue(cfdisId.getTipoCambioP());
+                try {
+                    tipoCambioPago = new BigDecimal(cfdisId.getTipoCambioP().trim());
+                } catch (NullPointerException | NumberFormatException ex) {
+                    JsfUtil.addErrorMessage("El pago en " + monedaP.getValue() + " necesita su tipo de cambio.");
+                    return false;
+                }
+                tipoCambioP.setValue(cfdisId.getTipoCambioP().trim());
             }
             pago1.setAttributeNode(tipoCambioP);
             System.out.println("Probando6.0");
-            double baseTras = 0.0, importeTras = 0.0, importeRetIVA = 0.0, importeRetISR = 0.0, importeRetIEPS = 0.0;
-            String impuestoTras = "", tasaTras = "", factorTras = "", impuestoRetIVA = "", impuestoRetISR = "", impuestoRetIEPS = "";
-            double base8Tras = 0.0, importe8Tras = 0.0, base0Tras = 0.0, importe0Tras = 1.0;
-            String tasa8Tras = "", factor8Tras = "", tasa0Tras = "", factor0Tras = "";
+            ImpuestosPago20.Pago impuestosPago = new ImpuestosPago20.Pago();
             for (int a = 0; a < listaCfdis.size(); a++) {
                 listaCfd = lineasCfdisFacade.obtenerCfdisLineas(listaCfdis.get(a));
                 //Nodo DocRelacionado
@@ -4738,11 +4779,14 @@ public class FacturarController implements Serializable {
                 moneda2.setValue(listaCfdis.get(a).getMoneda());
                 docRelacionado.setAttributeNode(moneda2);
                 Attr equivalencia = doc.createAttribute("EquivalenciaDR");
-                if (moneda2.getValue().equals("MXN")) {
-                    equivalencia.setValue("1");
-                } else {
-                    equivalencia.setValue(listaCfdis.get(a).getTipoCambioP());
+                String valorEquivalencia = ImpuestosPago20.equivalencia(moneda2.getValue(), cfdisId.getMonedaP());
+                if (valorEquivalencia == null) {
+                    // Con monedas distintas hace falta el tipo de cambio acordado a la fecha del pago, que la pantalla aún no pide
+                    JsfUtil.addErrorMessage("La factura " + listaCfdis.get(a).getUuid() + " está en " + moneda2.getValue()
+                            + " y el pago en " + cfdisId.getMonedaP() + ". Por ahora el pago debe registrarse en la misma moneda que la factura.");
+                    return false;
                 }
+                equivalencia.setValue(valorEquivalencia);
                 docRelacionado.setAttributeNode(equivalencia);
                 Attr numeroParcialidad = doc.createAttribute("NumParcialidad"); //-------------
                 numeroParcialidad.setValue(String.valueOf(listaCfdis.get(a).getNumeroParcialidad()));
@@ -4805,293 +4849,76 @@ public class FacturarController implements Serializable {
                 docRelacionado.setAttributeNode(objetoImpDR);
 
                 if (objImpues) {
-                    Element impuestosDR = doc.createElement("pago20:ImpuestosDR");
-                    docRelacionado.appendChild(impuestosDR);
-                    Element retencionesDR = doc.createElement("pago20:RetencionesDR");
-                    Element trasladosDR = doc.createElement("pago20:TrasladosDR");
-                    if (impRet) {
-                        impuestosDR.appendChild(retencionesDR);
-                    }
-                    if (impTras) {
-                        impuestosDR.appendChild(trasladosDR);
-                    }
-                    for (int b = 0; b < listaCfd.size(); b++) {
-                        if (listaCfd.get(b).getTipoImpuesto() != null && listaCfd.get(b).getTipoImpuesto().equals("Traslado")) {
-                            Element trasladoDR = doc.createElement("pago20:TrasladoDR");
-                            trasladosDR.appendChild(trasladoDR);
-                            Attr baseTDR = doc.createAttribute("BaseDR");
-                            base = listaCfd.get(b).getBase();
-                            baseTDR.setValue(new DecimalFormat("0.00").format(base));
-                            trasladoDR.setAttributeNode(baseTDR);
-                            Attr impuestoTDR = doc.createAttribute("ImpuestoDR");
-                            impuestoTDR.setValue(listaCfd.get(b).getImpuesto());
-                            trasladoDR.setAttributeNode(impuestoTDR);
-                            Attr tipoFactorTDR = doc.createAttribute("TipoFactorDR");
-                            tipoFactorTDR.setValue(listaCfd.get(b).getTipoFactor());
-                            trasladoDR.setAttributeNode(tipoFactorTDR);
-                            if (listaCfd.get(b).getTipoTasa() > 1) {
-                                listaCfd.get(b).setTipoTasa(listaCfd.get(b).getTipoTasa() / 100);
-                            }
-
-                            if (!tipoFactorTDR.getValue().equals("Exento")) {
-                                Attr tasaCuotaTDR = doc.createAttribute("TasaOCuotaDR");
-                                tasaCuotaTDR.setValue(new DecimalFormat("0.000000").format(listaCfd.get(b).getTipoTasa()));
-                                trasladoDR.setAttributeNode(tasaCuotaTDR);
-                                Attr importeTDR = doc.createAttribute("ImporteDR");
-                                importeTDR.setValue(new DecimalFormat("0.00").format(base * listaCfd.get(b).getTipoTasa()));
-                                trasladoDR.setAttributeNode(importeTDR);
-                                if (listaCfd.get(b).getTipoTasa() == 0.16) {
-                                    baseTras += base;
-                                    importeTras += Double.parseDouble(importeTDR.getValue());
-                                    impuestoTras = listaCfd.get(b).getImpuesto();
-                                    tasaTras = new DecimalFormat("0.000000").format(listaCfd.get(b).getTipoTasa());
-                                    factorTras = listaCfd.get(b).getTipoFactor();
-                                } else if (listaCfd.get(b).getTipoTasa() == 0.08) {
-                                    base8Tras += base;
-                                    importe8Tras += Double.parseDouble(importeTDR.getValue());
-                                    impuestoTras = listaCfd.get(b).getImpuesto();
-                                    tasa8Tras = new DecimalFormat("0.000000").format(listaCfd.get(b).getTipoTasa());
-                                    factor8Tras = listaCfd.get(b).getTipoFactor();
-                                } else if (listaCfd.get(b).getTipoTasa() == 0.0) {
-                                    base0Tras += base;
-                                    importe0Tras = Double.parseDouble(importeTDR.getValue());
-                                    impuestoTras = listaCfd.get(b).getImpuesto();
-                                    tasa0Tras = new DecimalFormat("0.000000").format(listaCfd.get(b).getTipoTasa());
-                                    factor0Tras = listaCfd.get(b).getTipoFactor();
+                    // Impuestos del documento proporcionales a lo pagado, uno por impuesto, factor y tasa (0% y exento incluidos)
+                    List<ImpuestosPago20.Impuesto> impuestosDocumento = impuestosDelDocumento(listaCfdis.get(a), listaCfd);
+                    if (!impuestosDocumento.isEmpty()) {
+                        Element impuestosDR = doc.createElement("pago20:ImpuestosDR");
+                        docRelacionado.appendChild(impuestosDR);
+                        Element retencionesDR = null;
+                        Element trasladosDR = null;
+                        for (ImpuestosPago20.Impuesto i : impuestosDocumento) {
+                            Element nodo;
+                            if (i.esRetencion()) {
+                                if (retencionesDR == null) {
+                                    retencionesDR = doc.createElement("pago20:RetencionesDR");
+                                    impuestosDR.appendChild(retencionesDR);
                                 }
+                                nodo = doc.createElement("pago20:RetencionDR");
+                                retencionesDR.appendChild(nodo);
+                            } else {
+                                if (trasladosDR == null) {
+                                    trasladosDR = doc.createElement("pago20:TrasladosDR");
+                                    impuestosDR.appendChild(trasladosDR);
+                                }
+                                nodo = doc.createElement("pago20:TrasladoDR");
+                                trasladosDR.appendChild(nodo);
+                            }
+                            nodo.setAttribute("BaseDR", i.getBase().toPlainString());
+                            nodo.setAttribute("ImpuestoDR", i.getImpuesto());
+                            nodo.setAttribute("TipoFactorDR", i.getFactor());
+                            if (!i.esExento()) {
+                                nodo.setAttribute("TasaOCuotaDR", i.tasaTexto());
+                                nodo.setAttribute("ImporteDR", i.getImporte().toPlainString());
                             }
                         }
-                        if (listaCfd.get(b).getTipoImpuesto2() != null && listaCfd.get(b).getTipoImpuesto2().equals("Retención")) {
-                            Element retencionDR = doc.createElement("pago20:RetencionDR");
-                            retencionesDR.appendChild(retencionDR);
-                            Attr baseTDR = doc.createAttribute("BaseDR");
-                            baset = listaCfd.get(b).getBase();
-                            baseTDR.setValue(new DecimalFormat("0.00").format(baset));
-                            retencionDR.setAttributeNode(baseTDR);
-                            Attr impuestoTDR = doc.createAttribute("ImpuestoDR");
-                            impuestoTDR.setValue(listaCfd.get(b).getImpuesto2());
-                            retencionDR.setAttributeNode(impuestoTDR);
-                            Attr tipoFactorTDR = doc.createAttribute("TipoFactorDR");
-                            tipoFactorTDR.setValue(listaCfd.get(b).getTipoFactor2());
-                            retencionDR.setAttributeNode(tipoFactorTDR);
-                            if (listaCfd.get(b).getTipoTasa2() > 1) {
-                                listaCfd.get(b).setTipoTasa2(listaCfd.get(b).getTipoTasa2() / 100);
-                            }
-                            Attr tasaCuotaTDR = doc.createAttribute("TasaOCuotaDR");
-                            tasaCuotaTDR.setValue(new DecimalFormat("0.000000").format(listaCfd.get(b).getTipoTasa2()));
-                            retencionDR.setAttributeNode(tasaCuotaTDR);
-                            Attr importeTDR = doc.createAttribute("ImporteDR");
-                            importeTDR.setValue(new DecimalFormat("0.00").format(baset * listaCfd.get(b).getTipoTasa2()));
-                            retencionDR.setAttributeNode(importeTDR);
-                            if (listaCfd.get(b).getImpuesto2().equals("001")) {
-                                importeRetISR += Double.parseDouble(importeTDR.getValue());
-                                impuestoRetISR = listaCfd.get(b).getImpuesto2();
-                            } else if (listaCfd.get(b).getImpuesto2().equals("002")) {
-                                importeRetIVA += Double.parseDouble(importeTDR.getValue());
-                                impuestoRetIVA = listaCfd.get(b).getImpuesto2();
-                            } else if (listaCfd.get(b).getImpuesto2().equals("003")) {
-                                importeRetIEPS += Double.parseDouble(importeTDR.getValue());
-                                impuestoRetIEPS = listaCfd.get(b).getImpuesto2();
-                            }
-                        }
-                        if (listaCfd.get(b).getTipoImpuesto3() != null && listaCfd.get(b).getTipoImpuesto3().equals("Retención")) {
-                            Element retencionDR = doc.createElement("pago20:RetencionDR");
-                            retencionesDR.appendChild(retencionDR);
-                            Attr baseTDR = doc.createAttribute("BaseDR");
-                            baset = listaCfd.get(b).getBase();
-                            baseTDR.setValue(new DecimalFormat("0.00").format(baset));
-                            retencionDR.setAttributeNode(baseTDR);
-                            Attr impuestoTDR = doc.createAttribute("ImpuestoDR");
-                            impuestoTDR.setValue(listaCfd.get(b).getImpuesto3());
-                            retencionDR.setAttributeNode(impuestoTDR);
-                            Attr tipoFactorTDR = doc.createAttribute("TipoFactorDR");
-                            tipoFactorTDR.setValue(listaCfd.get(b).getTipoFactor3());
-                            retencionDR.setAttributeNode(tipoFactorTDR);
-                            if (listaCfd.get(b).getTipoTasa3() > 1) {
-                                listaCfd.get(b).setTipoTasa3(listaCfd.get(b).getTipoTasa3() / 100);
-                            }
-                            Attr tasaCuotaTDR = doc.createAttribute("TasaOCuotaDR");
-                            tasaCuotaTDR.setValue(new DecimalFormat("0.000000").format(listaCfd.get(b).getTipoTasa3()));
-                            retencionDR.setAttributeNode(tasaCuotaTDR);
-                            Attr importeTDR = doc.createAttribute("ImporteDR");
-                            importeTDR.setValue(new DecimalFormat("0.00").format(baset * listaCfd.get(b).getTipoTasa3()));
-                            retencionDR.setAttributeNode(importeTDR);
-                            if (listaCfd.get(b).getImpuesto3().equals("001")) {
-                                importeRetISR += Double.parseDouble(importeTDR.getValue());
-                                impuestoRetISR = listaCfd.get(b).getImpuesto3();
-                            } else if (listaCfd.get(b).getImpuesto3().equals("002")) {
-                                importeRetIVA += Double.parseDouble(importeTDR.getValue());
-                                impuestoRetIVA = listaCfd.get(b).getImpuesto3();
-                            } else if (listaCfd.get(b).getImpuesto3().equals("003")) {
-                                importeRetIEPS += Double.parseDouble(importeTDR.getValue());
-                                impuestoRetIEPS = listaCfd.get(b).getImpuesto3();
-                            }
-                        }
-                        if (listaCfd.get(b).getTipoImpuesto4() != null && listaCfd.get(b).getTipoImpuesto4().equals("Retención")) {
-                            Element retencionDR = doc.createElement("pago20:RetencionDR");
-                            retencionesDR.appendChild(retencionDR);
-                            Attr baseTDR = doc.createAttribute("BaseDR");
-                            baset = listaCfd.get(b).getBase();
-                            baseTDR.setValue(new DecimalFormat("0.00").format(baset));
-                            retencionDR.setAttributeNode(baseTDR);
-                            Attr impuestoTDR = doc.createAttribute("ImpuestoDR");
-                            impuestoTDR.setValue(listaCfd.get(b).getImpuesto4());
-                            retencionDR.setAttributeNode(impuestoTDR);
-                            Attr tipoFactorTDR = doc.createAttribute("TipoFactorDR");
-                            tipoFactorTDR.setValue(listaCfd.get(b).getTipoFactor4());
-                            retencionDR.setAttributeNode(tipoFactorTDR);
-                            if (listaCfd.get(b).getTipoTasa4() > 1) {
-                                listaCfd.get(b).setTipoTasa4(listaCfd.get(b).getTipoTasa4() / 100);
-                            }
-                            Attr tasaCuotaTDR = doc.createAttribute("TasaOCuotaDR");
-                            tasaCuotaTDR.setValue(new DecimalFormat("0.000000").format(listaCfd.get(b).getTipoTasa4()));
-                            retencionDR.setAttributeNode(tasaCuotaTDR);
-                            Attr importeTDR = doc.createAttribute("ImporteDR");
-                            importeTDR.setValue(new DecimalFormat("0.00").format(baset * listaCfd.get(b).getTipoTasa4()));
-                            retencionDR.setAttributeNode(importeTDR);
-                            if (listaCfd.get(b).getImpuesto4().equals("001")) {
-                                importeRetISR += Double.parseDouble(importeTDR.getValue());
-                                impuestoRetISR = listaCfd.get(b).getImpuesto4();
-                            } else if (listaCfd.get(b).getImpuesto4().equals("002")) {
-                                importeRetIVA += Double.parseDouble(importeTDR.getValue());
-                                impuestoRetIVA = listaCfd.get(b).getImpuesto4();
-                            } else if (listaCfd.get(b).getImpuesto4().equals("003")) {
-                                importeRetIEPS += Double.parseDouble(importeTDR.getValue());
-                                impuestoRetIEPS = listaCfd.get(b).getImpuesto4();
-                            }
+                        impuestosPago.agregar(impuestosDocumento, new BigDecimal(equivalencia.getValue()));
+                    }
+                }
+            }
+            // Impuestos del pago y Totales: suma de los documentos relacionados (ver ImpuestosPago20)
+            List<ImpuestosPago20.Impuesto> retencionesPago = impuestosPago.retenciones();
+            List<ImpuestosPago20.Impuesto> trasladosPago = impuestosPago.traslados();
+            if (!retencionesPago.isEmpty() || !trasladosPago.isEmpty()) {
+                Element impuestosP = doc.createElement("pago20:ImpuestosP");
+                pago1.appendChild(impuestosP);
+                if (!retencionesPago.isEmpty()) {
+                    Element retencionesP = doc.createElement("pago20:RetencionesP");
+                    impuestosP.appendChild(retencionesP);
+                    for (ImpuestosPago20.Impuesto r : retencionesPago) {
+                        Element retencionP = doc.createElement("pago20:RetencionP");
+                        retencionesP.appendChild(retencionP);
+                        retencionP.setAttribute("ImpuestoP", r.getImpuesto());
+                        retencionP.setAttribute("ImporteP", r.getImporte().toPlainString());
+                    }
+                }
+                if (!trasladosPago.isEmpty()) {
+                    Element trasladosP = doc.createElement("pago20:TrasladosP");
+                    impuestosP.appendChild(trasladosP);
+                    for (ImpuestosPago20.Impuesto t : trasladosPago) {
+                        Element trasladoP = doc.createElement("pago20:TrasladoP");
+                        trasladosP.appendChild(trasladoP);
+                        trasladoP.setAttribute("BaseP", t.getBase().toPlainString());
+                        trasladoP.setAttribute("ImpuestoP", t.getImpuesto());
+                        trasladoP.setAttribute("TipoFactorP", t.getFactor());
+                        if (!t.esExento()) {
+                            trasladoP.setAttribute("TasaOCuotaP", t.tasaTexto());
+                            trasladoP.setAttribute("ImporteP", t.getImporte().toPlainString());
                         }
                     }
                 }
             }
-            if (importeTras > 0 || importe8Tras > 0 || importe0Tras == 0 || importeRetIVA > 0 || importeRetISR > 0 || importeRetIEPS > 0) {
-                Element impuestosP = doc.createElement("pago20:ImpuestosP");
-                pago1.appendChild(impuestosP);
-                if (importeRetIVA > 0 || importeRetISR > 0 || importeRetIEPS > 0) {
-                    Element retencionesP = doc.createElement("pago20:RetencionesP");
-                    impuestosP.appendChild(retencionesP);
-                    if (importeRetIVA > 0) {
-                        Attr retencionesIVA = doc.createAttribute("TotalRetencionesIVA");
-                        retencionesIVA.setValue(new DecimalFormat("0.00").format(importeRetIVA));
-                        totales.setAttributeNode(retencionesIVA);
-
-                        Element retencionP = doc.createElement("pago20:RetencionP");
-                        retencionesP.appendChild(retencionP);
-                        Attr impuestoP = doc.createAttribute("ImpuestoP");
-                        impuestoP.setValue(impuestoRetIVA);
-                        retencionP.setAttributeNode(impuestoP);
-                        Attr importeP = doc.createAttribute("ImporteP");
-                        importeP.setValue(new DecimalFormat("0.00").format(importeRetIVA));
-                        retencionP.setAttributeNode(importeP);
-                    }
-                    if (importeRetISR > 0) {
-                        Attr retencionesISR = doc.createAttribute("TotalRetencionesISR");
-                        retencionesISR.setValue(new DecimalFormat("0.00").format(importeRetISR));
-                        totales.setAttributeNode(retencionesISR);
-
-                        Element retencionP = doc.createElement("pago20:RetencionP");
-                        retencionesP.appendChild(retencionP);
-                        Attr impuestoP = doc.createAttribute("ImpuestoP");
-                        impuestoP.setValue(impuestoRetISR);
-                        retencionP.setAttributeNode(impuestoP);
-                        Attr importeP = doc.createAttribute("ImporteP");
-                        importeP.setValue(new DecimalFormat("0.00").format(importeRetISR));
-                        retencionP.setAttributeNode(importeP);
-                    }
-                    if (importeRetIEPS > 0) {
-                        Attr retencionesIEPS = doc.createAttribute("TotalRetencionesIEPS");
-                        retencionesIEPS.setValue(new DecimalFormat("0.00").format(importeRetIEPS));
-                        totales.setAttributeNode(retencionesIEPS);
-
-                        Element retencionP = doc.createElement("pago20:RetencionP");
-                        retencionesP.appendChild(retencionP);
-                        Attr impuestoP = doc.createAttribute("ImpuestoP");
-                        impuestoP.setValue(impuestoRetIEPS);
-                        retencionP.setAttributeNode(impuestoP);
-                        Attr importeP = doc.createAttribute("ImporteP");
-                        importeP.setValue(new DecimalFormat("0.00").format(importeRetIEPS));
-                        retencionP.setAttributeNode(importeP);
-                    }
-                }
-                if (importeTras > 0 || importe8Tras > 0 || importe0Tras == 0) {
-                    Element trasladosP = doc.createElement("pago20:TrasladosP");
-                    impuestosP.appendChild(trasladosP);
-                    if (importeTras > 0) {
-                        Attr trasBase16 = doc.createAttribute("TotalTrasladosBaseIVA16");
-                        trasBase16.setValue(new DecimalFormat("0.00").format(baseTras));
-                        Attr trasImporte16 = doc.createAttribute("TotalTrasladosImpuestoIVA16");
-                        trasImporte16.setValue(new DecimalFormat("0.00").format(importeTras));
-                        totales.setAttributeNode(trasBase16);
-                        totales.setAttributeNode(trasImporte16);
-
-                        Element trasladoP = doc.createElement("pago20:TrasladoP");
-                        trasladosP.appendChild(trasladoP);
-                        Attr baseP = doc.createAttribute("BaseP");
-                        baseP.setValue(new DecimalFormat("0.00").format(baseTras));
-                        trasladoP.setAttributeNode(baseP);
-                        Attr impuestoP = doc.createAttribute("ImpuestoP");
-                        impuestoP.setValue(impuestoTras);
-                        trasladoP.setAttributeNode(impuestoP);
-                        Attr tipoFactorP = doc.createAttribute("TipoFactorP");
-                        tipoFactorP.setValue(factorTras);
-                        trasladoP.setAttributeNode(tipoFactorP);
-                        Attr tasaCuotaP = doc.createAttribute("TasaOCuotaP");
-                        tasaCuotaP.setValue(tasaTras);
-                        trasladoP.setAttributeNode(tasaCuotaP);
-                        Attr importeP = doc.createAttribute("ImporteP");
-                        importeP.setValue(new DecimalFormat("0.00").format(importeTras));
-                        trasladoP.setAttributeNode(importeP);
-                    } else if (importe8Tras > 0) {
-                        Attr trasBase8 = doc.createAttribute("TotalTrasladosBaseIVA8");
-                        trasBase8.setValue(new DecimalFormat("0.00").format(base8Tras));
-                        Attr trasImporte8 = doc.createAttribute("TotalTrasladosImpuestoIVA8");
-                        trasImporte8.setValue(new DecimalFormat("0.00").format(importe8Tras));
-                        totales.setAttributeNode(trasBase8);
-                        totales.setAttributeNode(trasImporte8);
-
-                        Element trasladoP = doc.createElement("pago20:TrasladoP");
-                        trasladosP.appendChild(trasladoP);
-                        Attr baseP = doc.createAttribute("BaseP");
-                        baseP.setValue(new DecimalFormat("0.00").format(base8Tras));
-                        trasladoP.setAttributeNode(baseP);
-                        Attr impuestoP = doc.createAttribute("ImpuestoP");
-                        impuestoP.setValue(impuestoTras);
-                        trasladoP.setAttributeNode(impuestoP);
-                        Attr tipoFactorP = doc.createAttribute("TipoFactorP");
-                        tipoFactorP.setValue(factor8Tras);
-                        trasladoP.setAttributeNode(tipoFactorP);
-                        Attr tasaCuotaP = doc.createAttribute("TasaOCuotaP");
-                        tasaCuotaP.setValue(tasa8Tras);
-                        trasladoP.setAttributeNode(tasaCuotaP);
-                        Attr importeP = doc.createAttribute("ImporteP");
-                        importeP.setValue(new DecimalFormat("0.00").format(importe8Tras));
-                        trasladoP.setAttributeNode(importeP);
-                    } else if (importe0Tras == 0) {
-                        Attr trasBase0 = doc.createAttribute("TotalTrasladosBaseIVA0");
-                        trasBase0.setValue(new DecimalFormat("0.00").format(base0Tras));
-                        Attr trasImporte0 = doc.createAttribute("TotalTrasladosImpuestoIVA0");
-                        trasImporte0.setValue(new DecimalFormat("0.00").format(importe0Tras));
-                        totales.setAttributeNode(trasBase0);
-                        totales.setAttributeNode(trasImporte0);
-
-                        Element trasladoP = doc.createElement("pago20:TrasladoP");
-                        trasladosP.appendChild(trasladoP);
-                        Attr baseP = doc.createAttribute("BaseP");
-                        baseP.setValue(new DecimalFormat("0.00").format(base0Tras));
-                        trasladoP.setAttributeNode(baseP);
-                        Attr impuestoP = doc.createAttribute("ImpuestoP");
-                        impuestoP.setValue(impuestoTras);
-                        trasladoP.setAttributeNode(impuestoP);
-                        Attr tipoFactorP = doc.createAttribute("TipoFactorP");
-                        tipoFactorP.setValue(factor0Tras);
-                        trasladoP.setAttributeNode(tipoFactorP);
-                        Attr tasaCuotaP = doc.createAttribute("TasaOCuotaP");
-                        tasaCuotaP.setValue(tasa0Tras);
-                        trasladoP.setAttributeNode(tasaCuotaP);
-                        Attr importeP = doc.createAttribute("ImporteP");
-                        importeP.setValue(new DecimalFormat("0.00").format(importe0Tras));
-                        trasladoP.setAttributeNode(importeP);
-                    }
-                }
+            for (Map.Entry<String, String> totalPago : impuestosPago.totales(cfdisId.getMontoPago(), tipoCambioPago).entrySet()) {
+                totales.setAttribute(totalPago.getKey(), totalPago.getValue());
             }
             System.out.println("Probando9.0");
             System.out.println("crearXML3");

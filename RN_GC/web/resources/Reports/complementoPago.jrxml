@@ -670,7 +670,7 @@ unidad]]></text>
 				<text><![CDATA[Número De Cuenta Beneficiario:]]></text>
 			</staticText>
 			<staticText>
-				<reportElement mode="Opaque" x="241" y="451" width="32" height="18" backcolor="#C1BFAD" uuid="bdeef00c-37b8-4d34-92c5-a264bcfde282"/>
+				<reportElement positionType="Float" mode="Opaque" x="241" y="451" width="32" height="18" backcolor="#C1BFAD" uuid="bdeef00c-37b8-4d34-92c5-a264bcfde282"/>
 				<box>
 					<pen lineWidth="0.5"/>
 					<topPen lineWidth="0.5"/>
@@ -684,7 +684,7 @@ unidad]]></text>
 				<text><![CDATA[Tipo  Cambio]]></text>
 			</staticText>
 			<staticText>
-				<reportElement mode="Opaque" x="309" y="451" width="40" height="18" backcolor="#C1BFAD" uuid="d543d626-8391-4efd-9930-074cec858df5"/>
+				<reportElement positionType="Float" mode="Opaque" x="309" y="451" width="40" height="18" backcolor="#C1BFAD" uuid="d543d626-8391-4efd-9930-074cec858df5"/>
 				<box>
 					<pen lineWidth="0.5"/>
 					<topPen lineWidth="0.5"/>
@@ -698,7 +698,7 @@ unidad]]></text>
 				<text><![CDATA[Metodo de Pago]]></text>
 			</staticText>
 			<staticText>
-				<reportElement mode="Opaque" x="349" y="451" width="40" height="18" backcolor="#C1BFAD" uuid="c0f7acd5-3521-4736-803f-1ed400d7bed4"/>
+				<reportElement positionType="Float" mode="Opaque" x="349" y="451" width="40" height="18" backcolor="#C1BFAD" uuid="c0f7acd5-3521-4736-803f-1ed400d7bed4"/>
 				<box>
 					<pen lineWidth="0.5"/>
 					<topPen lineWidth="0.5"/>
@@ -712,7 +712,7 @@ unidad]]></text>
 				<text><![CDATA[Num. Parcialidad]]></text>
 			</staticText>
 			<staticText>
-				<reportElement mode="Opaque" x="389" y="451" width="55" height="18" backcolor="#C1BFAD" uuid="8eb20bc7-84ac-4c96-a1a8-9a16b518b9ee"/>
+				<reportElement positionType="Float" mode="Opaque" x="389" y="451" width="55" height="18" backcolor="#C1BFAD" uuid="8eb20bc7-84ac-4c96-a1a8-9a16b518b9ee"/>
 				<box>
 					<pen lineWidth="0.5"/>
 					<topPen lineWidth="0.5"/>
@@ -726,7 +726,7 @@ unidad]]></text>
 				<text><![CDATA[Saldo Anterior]]></text>
 			</staticText>
 			<staticText>
-				<reportElement mode="Opaque" x="444" y="451" width="55" height="18" backcolor="#C1BFAD" uuid="54929657-c49c-4031-b1bb-25e8930c332b"/>
+				<reportElement positionType="Float" mode="Opaque" x="444" y="451" width="55" height="18" backcolor="#C1BFAD" uuid="54929657-c49c-4031-b1bb-25e8930c332b"/>
 				<box>
 					<pen lineWidth="0.5"/>
 					<topPen lineWidth="0.5"/>
@@ -740,7 +740,7 @@ unidad]]></text>
 				<text><![CDATA[Pagado]]></text>
 			</staticText>
 			<staticText>
-				<reportElement mode="Opaque" x="499" y="451" width="56" height="18" backcolor="#C1BFAD" uuid="2ebf30aa-862d-4696-b426-b9d3cdcae870"/>
+				<reportElement positionType="Float" mode="Opaque" x="499" y="451" width="56" height="18" backcolor="#C1BFAD" uuid="2ebf30aa-862d-4696-b426-b9d3cdcae870"/>
 				<box>
 					<pen lineWidth="0.5"/>
 					<topPen lineWidth="0.5"/>
@@ -754,7 +754,7 @@ unidad]]></text>
 				<text><![CDATA[Saldo Insoluto]]></text>
 			</staticText>
 			<staticText>
-				<reportElement mode="Opaque" x="177" y="451" width="32" height="18" backcolor="#C1BFAD" uuid="bda71c98-2642-4f72-89a6-5deebb494f60"/>
+				<reportElement positionType="Float" mode="Opaque" x="177" y="451" width="32" height="18" backcolor="#C1BFAD" uuid="bda71c98-2642-4f72-89a6-5deebb494f60"/>
 				<box>
 					<pen lineWidth="0.5"/>
 					<topPen lineWidth="0.5"/>
@@ -768,7 +768,7 @@ unidad]]></text>
 				<text><![CDATA[Folio]]></text>
 			</staticText>
 			<staticText>
-				<reportElement mode="Opaque" x="209" y="451" width="32" height="18" backcolor="#C1BFAD" uuid="357aadf3-0a01-44a4-a7fe-fb87918efdaa"/>
+				<reportElement positionType="Float" mode="Opaque" x="209" y="451" width="32" height="18" backcolor="#C1BFAD" uuid="357aadf3-0a01-44a4-a7fe-fb87918efdaa"/>
 				<box>
 					<pen lineWidth="0.5"/>
 					<topPen lineWidth="0.5"/>
@@ -782,7 +782,7 @@ unidad]]></text>
 				<text><![CDATA[Moneda]]></text>
 			</staticText>
 			<staticText>
-				<reportElement mode="Opaque" x="0" y="451" width="148" height="18" backcolor="#C1BFAD" uuid="b32a821b-5eb8-4bd9-b66c-e81f8ee0e63d"/>
+				<reportElement positionType="Float" mode="Opaque" x="0" y="451" width="148" height="18" backcolor="#C1BFAD" uuid="b32a821b-5eb8-4bd9-b66c-e81f8ee0e63d"/>
 				<box>
 					<pen lineWidth="0.5"/>
 					<topPen lineWidth="0.5"/>
@@ -796,7 +796,7 @@ unidad]]></text>
 				<text><![CDATA[UUID]]></text>
 			</staticText>
 			<staticText>
-				<reportElement mode="Opaque" x="148" y="451" width="29" height="18" backcolor="#C1BFAD" uuid="68af7fb8-e6af-4cea-b3f6-7a1d2f5136c7"/>
+				<reportElement positionType="Float" mode="Opaque" x="148" y="451" width="29" height="18" backcolor="#C1BFAD" uuid="68af7fb8-e6af-4cea-b3f6-7a1d2f5136c7"/>
 				<box>
 					<pen lineWidth="0.5"/>
 					<topPen lineWidth="0.5"/>
@@ -810,7 +810,7 @@ unidad]]></text>
 				<text><![CDATA[Serie]]></text>
 			</staticText>
 			<staticText>
-				<reportElement x="0" y="435" width="159" height="15" uuid="1d1431c0-6d1f-47e9-81a6-299ef27e2e79"/>
+				<reportElement positionType="Float" x="0" y="435" width="159" height="15" uuid="1d1431c0-6d1f-47e9-81a6-299ef27e2e79"/>
 				<textElement verticalAlignment="Middle">
 					<font size="10" isBold="true"/>
 				</textElement>
@@ -1044,35 +1044,35 @@ unidad]]></text>
 				</textElement>
 				<text><![CDATA[Importe]]></text>
 			</staticText>
-			<textField isBlankWhenNull="true">
+			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
 				<reportElement x="2" y="421" width="106" height="11" uuid="502b8bd3-9d9a-4ee4-b953-219e967a3c03"/>
 				<textElement>
 					<font size="7"/>
 				</textElement>
 				<textFieldExpression><![CDATA[$P{baseImp}]]></textFieldExpression>
 			</textField>
-			<textField isBlankWhenNull="true">
+			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
 				<reportElement x="108" y="421" width="106" height="11" uuid="ae4d87d0-d0ca-459d-aee8-78f4d987704a"/>
 				<textElement>
 					<font size="7"/>
 				</textElement>
 				<textFieldExpression><![CDATA[$P{impuestoImp}]]></textFieldExpression>
 			</textField>
-			<textField isBlankWhenNull="true">
+			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
 				<reportElement x="214" y="421" width="106" height="11" uuid="268200c1-5fa3-42f0-a668-33f65597ae3b"/>
 				<textElement>
 					<font size="7"/>
 				</textElement>
 				<textFieldExpression><![CDATA[$P{tipoFactorImp}]]></textFieldExpression>
 			</textField>
-			<textField isBlankWhenNull="true">
+			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
 				<reportElement x="320" y="421" width="106" height="11" uuid="72c3d0b2-6237-43a6-a4ea-5ff1b9ade517"/>
 				<textElement>
 					<font size="7"/>
 				</textElement>
 				<textFieldExpression><![CDATA[$P{tasaOcuotaImp}]]></textFieldExpression>
 			</textField>
-			<textField isBlankWhenNull="true">
+			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
 				<reportElement x="426" y="421" width="106" height="11" uuid="d6f77449-908d-481d-9f15-1274317b5ce0"/>
 				<textElement>
 					<font size="7"/>
@@ -1080,7 +1080,7 @@ unidad]]></text>
 				<textFieldExpression><![CDATA[$P{importeImp}]]></textFieldExpression>
 			</textField>
 			<staticText>
-				<reportElement mode="Opaque" x="273" y="451" width="36" height="18" backcolor="#C1BFAD" uuid="6beeb275-a2d7-49bf-bd58-904b573dc89d"/>
+				<reportElement positionType="Float" mode="Opaque" x="273" y="451" width="36" height="18" backcolor="#C1BFAD" uuid="6beeb275-a2d7-49bf-bd58-904b573dc89d"/>
 				<box>
 					<pen lineWidth="0.5"/>
 					<topPen lineWidth="0.5"/>
