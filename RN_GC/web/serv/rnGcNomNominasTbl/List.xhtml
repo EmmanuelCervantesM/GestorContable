@@ -242,6 +242,13 @@
 
             <p:dialog id="RnGcSolicitudTrabajadorTblDocDlg" widgetVar="RnGcSolicitudTrabajadorTblDocDialog" modal="true" resizable="false" appendTo="@(body)" header="Datos Nómina">
                 <h:form id="RnGcSolicitudTrabajadorTblListForm">
+                    <!-- Errores del timbrado (rechazo del PAC, XSD, reglas, listas negras): quedan aquí hasta
+                         cerrarlos, porque el growl de la plantilla dura 3 s y el PAC rechaza en 1 a 2 s. -->
+                    <p:messages id="mensajesTimbrado" globalOnly="true" severity="error,warn" closable="true"/>
+                    <p:confirmDialog global="true" appendTo="@(body)">
+                        <p:commandButton value="Timbrar" type="button" styleClass="ui-confirmdialog-yes" icon="ui-icon-check"/>
+                        <p:commandButton value="Revisar de nuevo" type="button" styleClass="ui-confirmdialog-no" icon="ui-icon-close"/>
+                    </p:confirmDialog>
                     <p:panel header="#{bundle.ListRnGcNomNominasTblTitle}">
 
                         <h:panelGrid columns="4" cellpadding="5">
@@ -518,11 +525,19 @@
                                 <!-- CTR-12: primero revisa listas negras (bloquea si el RFC de la cuenta es Presunto o Definitivo;
                                      si lo es algún trabajador, lista esos recibos y pide confirmar) y, si puede seguir,
                                      dispara el botón oculto que timbra. -->
-                                <p:commandButton value="Facturar" style="margin-right:10px;" process="@form" update=":growl"
+                                <p:commandButton value="Facturar" style="margin-right:10px;" process="@form" update=":growl :RnGcSolicitudTrabajadorTblListForm:mensajesTimbrado"
                                                  actionListener="#{rnGcNomSolicitudTrabajadorTblController.revisarAntesDeTimbrarLote()}"
-                                                 oncomplete="if (args &amp;&amp; !args.validationFailed &amp;&amp; args.continuar) { PF('facturarNominaTimbrar').jq.click(); }"/>
-                                <p:commandButton id="facturar" widgetVar="facturarNominaTimbrar" action="#{rnGcNomSolicitudTrabajadorTblController.obtenerSeleccionados()}" ajax="false" value="Facturar" style="display:none" >
+                                                 oncomplete="if (args &amp;&amp; !args.validationFailed &amp;&amp; args.continuar) { PF('facturarNominaTimbrar').jq.click(); }">
+                                    <!-- El PAC cobra también los intentos que rechaza: se pide revisar antes de timbrar. -->
+                                    <p:confirm header="Confirmar timbrado" message="#{rnGcNomSolicitudTrabajadorTblController.confirmarAntesDeTimbrar}" icon="ui-icon-alert"/>
                                 </p:commandButton>
+                                <!-- Timbra por AJAX (la tabla, el folio y los mensajes se actualizan) y luego baja el ZIP. -->
+                                <p:commandButton id="facturar" widgetVar="facturarNominaTimbrar" action="#{rnGcNomSolicitudTrabajadorTblController.obtenerSeleccionados()}"
+                                                 process="@form" update="@form :growl" value="Facturar" style="display:none"
+                                                 oncomplete="if (args &amp;&amp; args.hayZip) { PF('descargarZipTimbrados').jq.click(); }">
+                                </p:commandButton>
+                                <p:commandButton id="descargarZipTimbrados" widgetVar="descargarZipTimbrados" ajax="false" immediate="true"
+                                                 action="#{rnGcNomSolicitudTrabajadorTblController.descargarZip()}" value="Descargar" style="display:none"/>
                                 <p:commandButton value="Vista Previa" process="@form" update=":growl"
                                                  actionListener="#{rnGcNomSolicitudTrabajadorTblController.revisarAntesDeVistaPrevia()}"
                                                  oncomplete="if (args &amp;&amp; !args.validationFailed &amp;&amp; args.continuar) { PF('vistaPreviaNomina').jq.click(); }"/>

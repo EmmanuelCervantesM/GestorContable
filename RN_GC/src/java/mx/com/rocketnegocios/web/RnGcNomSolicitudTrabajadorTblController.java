@@ -1497,13 +1497,10 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             e.printStackTrace();
             JsfUtil.addErrorMessage("Error general durante el proceso: " + e.getMessage());
         } finally {
-            // 🔹 Se ejecuta siempre, haya error o no
+            // «Facturar» va por AJAX para que la tabla y los mensajes se actualicen; el ZIP de lo
+            // timbrado se descarga después con el botón oculto descargarZipTimbrados (ver List.xhtml).
             if (archivosZipGlobal != null && !archivosZipGlobal.isEmpty()) {
-                try {
-                    descargarZip();
-                } catch (Exception ex) {
-                    ex.printStackTrace();
-                }
+                org.primefaces.PrimeFaces.current().ajax().addCallbackParam("hayZip", true);
             }
         }
     }
@@ -1608,6 +1605,11 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             return;
         }
         org.primefaces.PrimeFaces.current().ajax().addCallbackParam("continuar", true);
+    }
+
+    /** Texto de la confirmación que se muestra al pulsar «Facturar», antes de mandar al PAC. */
+    public String getConfirmarAntesDeTimbrar() {
+        return TimbradoUtil.CONFIRMAR_ANTES_DE_TIMBRAR;
     }
 
     /**
@@ -1797,8 +1799,13 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
         }
     }
 
+    /** Descarga el ZIP con el XML y el PDF de lo que se acaba de timbrar; una sola vez. */
     public void descargarZip() {
         FacesContext context = FacesContext.getCurrentInstance();
+        if (archivosZipGlobal == null || archivosZipGlobal.isEmpty()) {
+            JsfUtil.addErrorMessage("No hay recibos timbrados para descargar.");
+            return;
+        }
 
         try {
             ByteArrayOutputStream baos = new ByteArrayOutputStream();
@@ -1827,6 +1834,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             response.getOutputStream().flush();
 
             context.responseComplete();
+            archivosZipGlobal.clear();
 
         } catch (Exception e) {
             e.printStackTrace();
