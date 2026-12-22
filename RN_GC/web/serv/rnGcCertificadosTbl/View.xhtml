@@ -16,8 +16,6 @@
                         <h:outputText value="#{rnGcCertificadosTblController.tieneCertificado ? 'Cargado' : 'No cargado'}"/>
                         <h:outputText value="Llave Privada (.key)"/>
                         <h:outputText value="#{rnGcCertificadosTblController.tieneLlave ? 'Cargada' : 'No cargada'}"/>
-                        <h:outputText value="Contraseña LLave Privada "/>
-                        <h:outputText value="#{rnGcCertificadosTblController.selected.contraseniaLlavePrivada}"/>
                         <h:outputText value="No. Certificado"/>
                         <h:outputText value="#{rnGcCertificadosTblController.selected.numeroCertificado}"/>
                         <h:outputText value="Tipo"/>
@@ -25,7 +23,7 @@
                         <h:outputText value="Usuario"/>
                         <h:outputText value="#{rnGcCertificadosTblController.selected.usuariosId.nombreCompleto}"/>
                     </p:panelGrid>
-                    <p:commandButton value="#{bundle.Close}" onclick="RnGcCertificadosTblViewDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Close}" type="button" onclick="PF('RnGcCertificadosTblViewDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

@@ -56,12 +56,6 @@
                             </f:facet>
                             <h:outputText value="#{item.usuarioClave}"/>
                         </p:column>
-                        <p:column width="100">
-                            <f:facet name="header">
-                                <h:outputText value="Contraseña"/>
-                            </f:facet>
-                            <h:outputText value="#{item.contrasenia}"/>
-                        </p:column>
                         <p:column width="250">
                             <f:facet name="header">
                                 <h:outputText value="Usuario Creado Por"/>
@@ -128,7 +122,7 @@
                             <p:commandButton id="editButton" icon="ui-icon-pencil" value="#{bundle.Edit}" update=":RnGcUsuariosTblEditForm" oncomplete="PF('RnGcUsuariosTblEditDialog').show()" disabled="#{empty rnGcUsuariosTblController.selected}"/>
                             <p:commandButton id="UsuariosPerfilesButton" rendered="#{rnGcUsuariosTblController.obtenerTipoUsuario()}" icon="ui-icon-contact" value="Asignar Perfiles" actionListener="#{rnGcUsuariosPerfilesTblController.prepararItemUsuario(rnGcUsuariosTblController.selected)}" update=":RnGcUsuariosPerfilesTblListForm:datalist" oncomplete="PF('RnGcUsuarioPerfilesTblListDialog').show()" disabled="#{empty rnGcUsuariosTblController.selected}"/>
                             <p:commandButton id="direccionesButton" icon="ui-icon-person" value="Direcciones" actionListener="#{rnGcDireccionesUsuariosTblController.prepararItemUsuario(rnGcUsuariosTblController.selected)}" update=":RnGcDireccionesUsuariosTblListForm:datalist" oncomplete="PF('RnGcDireccionesUsuariosTblListDialog').show()" disabled="#{empty rnGcUsuariosTblController.selected}"/>
-                            <p:commandButton id="timbresButton" icon="ui-icon-tag" value="Asignar Timbres" actionListener="#{rnGcTimbresTblController.prepareItemsUsuario(rnGcUsuariosTblController.selected)}" update="RnGcTimbresTblListForm:datalist" oncomplete="PF('RnGcTimbresTblListDialog').show()" disabled="#{empty rnGcUsuariosTblController.selected}"/>
+                            <p:commandButton id="timbresButton" icon="ui-icon-tag" value="Asignar Timbres" actionListener="#{rnGcTimbresTblController.prepareItemsUsuario(rnGcUsuariosTblController.selected)}" update="RnGcTimbresTblListForm:datalist" oncomplete="PF('RnGcTimbresTblListDialog').show()" disabled="#{empty rnGcUsuariosTblController.selected.id}"/>
 
                             <h:panelGroup layout="inline" style="float:right; margin-right:20px;">
                                 <h:outputText value="#{rnGcTimbresTblController.totalTimbresAdministrador} timbres disponible" 
@@ -201,7 +195,7 @@
                                 <p:commandButton id="createButton" icon="ui-icon-plus"   value="#{bundle.Create}" actionListener="#{rnGcUsuariosPerfilesTblController.prepareCreate}" update=":RnGcUsuariosPerfilesTblCreateForm" oncomplete="PF('RnGcUsuariosPerfilesTblCreateDialog').show()"/>
                                 <p:commandButton id="viewButton" icon="ui-icon-search" value="#{bundle.View}" update=":RnGcUsuariosPerfilesTblViewForm" oncomplete="PF('RnGcUsuariosPerfilesTblViewDialog').show()" disabled="#{empty rnGcUsuariosPerfilesTblController.selected}"/>
                                 <p:commandButton id="editButton" icon="ui-icon-pencil" value="#{bundle.Edit}" update=":RnGcUsuariosPerfilesTblEditForm" oncomplete="PF('RnGcUsuariosPerfilesTblEditDialog').show()" disabled="#{empty rnGcUsuariosPerfilesTblController.selected}"/>
-                                <p:commandButton icon="ui-icon-cancel" value="#{bundle.Cancel}" onclick="RnGcUsuarioPerfilesTblListDlg.hide()"/>
+                                <p:commandButton icon="ui-icon-cancel" value="#{bundle.Cancel}" type="button" onclick="PF('RnGcUsuarioPerfilesTblListDialog').hide()"/>
                             </f:facet>
                         </p:dataTable>
                     </p:panel>
@@ -234,7 +228,7 @@
                             </p:selectOneMenu>
                         </p:panelGrid>
                         <p:commandButton actionListener="#{rnGcUsuariosPerfilesTblController.create}" value="#{bundle.Save}" update="display, RnGcUsuariosPerfilesTblListForm:datalist :RnGcUsuariosPerfilesTblCreateForm, :RnGcUsuariosPerfilesTblListForm:datalist,:growl, :RnGcUsuariosTblListForm:datalist" oncomplete="handleSubmit(args,'RnGcUsuariosPerfilesTblCreateDialog');"/>
-                        <p:commandButton value="#{bundle.Cancel}" onclick="RnGcUsuariosPerfilesTblCreateDialog.hide()"/>
+                        <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcUsuariosPerfilesTblCreateDialog').hide()"/>
                     </h:panelGroup>
                 </h:form>
             </p:dialog>
@@ -252,7 +246,7 @@
 
                         </p:panelGrid>
                         <p:commandButton actionListener="#{rnGcUsuariosPerfilesTblController.update}" ajax="false" value="#{bundle.Save}" update="display, :RnGcUsuariosPerfilesTblEditForm, :RnGcUsuariosPerfilesTblListForm:datalist,:growl, :RnGcUsuariosTblListForm:datalist" oncomplete="handleSubmit(args, 'RnGcUsuariosPerfilesTblEditDialog');"/>
-                        <p:commandButton value="#{bundle.Cancel}" onclick="RnGcUsuariosPerfilesTblEditDialog.hide()"/>
+                        <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcUsuariosPerfilesTblEditDialog').hide()"/>
                     </h:panelGroup>
                 </h:form>
             </p:dialog>
@@ -275,13 +269,13 @@
                             <h:outputText value="#{bundle.ViewRnGcUsuariosPerfilesTblLabel_usuariosId}"/>
                             <h:outputText value="#{rnGcUsuariosPerfilesTblController.selected.usuariosId.nombreCompleto}" title="#{bundle.ViewRnGcUsuariosPerfilesTblTitle_usuariosId}"/>
                         </p:panelGrid>
-                        <p:commandButton value="#{bundle.Close}" onclick="RnGcUsuariosPerfilesTblViewDialog.hide()"/>
+                        <p:commandButton value="#{bundle.Close}" type="button" onclick="PF('RnGcUsuariosPerfilesTblViewDialog').hide()"/>
                     </h:panelGroup>
                 </h:form>
             </p:dialog>
             <!--Ver de Usuarios Perfiles-->
             <!-- Lista direcciones de usuarios-->
-            <p:dialog id="RnGcDireccionesUsuariosTblListDlg" widgetVar="RnGcDireccionesUsuariosTblListDialog" modal="true" resizable="false" appendTo="@(body)" header="Agregar dirección para el usuario">
+            <p:dialog id="RnGcDireccionesUsuariosTblListDlg" widgetVar="RnGcDireccionesUsuariosTblListDialog" modal="true" resizable="false" appendTo="@(body)" header="#{bundle.ListRnGcDireccionesUsuariosTblTitle}">
                 <h:form id="RnGcDireccionesUsuariosTblListForm">
                     <p:panel header="#{bundle.ListRnGcDireccionesUsuariosTblTitle}">
                         <p:dataTable id="datalist" value="#{rnGcDireccionesUsuariosTblController.itemsUsuario}" var="item"
@@ -716,10 +710,10 @@
                             process="@form"
                             update=":RnGcTimbresTblListForm:datalist, growlTimbres"
                             oncomplete="if(!args.validationFailed){
-                            RnGcTimbresTblCreateDialog.hide();
+                            PF('RnGcTimbresTblCreateDialog').hide();
                             PF('RnGcTimbresTblListDialog')?.show(); // opcional
                             }"/>
-                        <p:commandButton value="#{bundle.Cancel}" onclick="RnGcTimbresTblCreateDialog.hide()"/>
+                        <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcTimbresTblCreateDialog').hide()"/>
                     </h:panelGroup>
                 </h:form>
             </p:dialog>
@@ -747,7 +741,7 @@
                             </p:selectOneMenu>
                         </p:panelGrid>
                         <p:commandButton actionListener="#{rnGcTimbresTblController.update}" value="#{bundle.Save}" update="display,:RnGcTimbresTblListForm:datalist,:growl, RnGcUsuariosTblListForm:datalist" oncomplete="handleSubmit(args, 'RnGcTimbresTblEditDialog');"/>
-                        <p:commandButton value="#{bundle.Cancel}" onclick="RnGcTimbresTblEditDialog.hide()"/>
+                        <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcTimbresTblEditDialog').hide()"/>
                     </h:panelGroup>
                 </h:form>
             </p:dialog>
@@ -774,7 +768,7 @@
                                 <f:convertDateTime pattern="dd/MM/yyyy" />
                             </h:outputText>
                         </p:panelGrid>
-                        <p:commandButton value="#{bundle.Close}" onclick="RnGcTimbresTblViewDialog.hide()"/>
+                        <p:commandButton value="#{bundle.Close}" type="button" onclick="PF('RnGcTimbresTblViewDialog').hide()"/>
                     </h:panelGroup>
                 </h:form>
             </p:dialog>

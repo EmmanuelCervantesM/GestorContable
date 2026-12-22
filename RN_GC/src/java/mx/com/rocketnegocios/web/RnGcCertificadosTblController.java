@@ -16,6 +16,8 @@ import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.regex.Pattern;
+import java.util.regex.Matcher;
 import java.util.Objects;
 import java.util.ResourceBundle;
 import java.util.logging.Level;
@@ -119,7 +121,6 @@ public class RnGcCertificadosTblController implements Serializable {
         selected = new RnGcCertificadosTbl();
         limpiarArchivosElegidos();
         initializeEmbeddableKey();
-        System.out.println("prepareCreate" + selected.getCertificadoSelloDigital() + " | " +  selected.getLlavePrivada());
         return selected;
     }
 
@@ -572,12 +573,30 @@ public class RnGcCertificadosTblController implements Serializable {
      */
     public List<RnGcCertificadosTbl> listaCertificadosCsdActivos() {
         if (usuarioFirmado.esAdministrador()) {
-            items = getFacade().certificadosCsdActivos();
-        } else {
-            usuarioId = usuarioFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario());
-            items = getFacade().obtenerCertificadosCsdActivosDeUsuario(usuarioId);
+            return getFacade().certificadosCsdActivos();
         }
-        return items;
+        usuarioId = usuarioFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario());
+        return delRfc(getFacade().obtenerCertificadosCsdActivosDeUsuario(usuarioId), usuarioId.getRfc());
     }
+
+    /**
+     * Quita los CSD de otro RFC: el emisor es el RFC de la cuenta y con otro certificado el PAC rechaza.
+     * El RFC va en el nombre («CSD - RFC»); si el nombre no lo trae, el certificado se deja.
+     */
+    static List<RnGcCertificadosTbl> delRfc(List<RnGcCertificadosTbl> certificados, String rfc) {
+        List<RnGcCertificadosTbl> propios = new ArrayList<>();
+        if (certificados == null) {
+            return propios;
+        }
+        for (RnGcCertificadosTbl certificado : certificados) {
+            Matcher enNombre = RFC_EN_NOMBRE.matcher(certificado.getNombreCertificado() == null ? "" : certificado.getNombreCertificado().toUpperCase());
+            if (rfc == null || rfc.trim().isEmpty() || !enNombre.find() || enNombre.group().equals(rfc.trim().toUpperCase())) {
+                propios.add(certificado);
+            }
+        }
+        return propios;
+    }
+
+    private static final Pattern RFC_EN_NOMBRE = Pattern.compile("(?<![A-ZÑ&0-9])[A-ZÑ&]{3,4}[0-9]{6}[A-Z0-9]{3}(?![A-Z0-9])");
 
 }
