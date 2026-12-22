@@ -254,7 +254,7 @@ public final class ImpuestosPago20 {
         return columnas;
     }
 
-    private static String nombreImpuesto(String clave) {
+    static String nombreImpuesto(String clave) {
         return "001".equals(clave) ? "ISR" : "002".equals(clave) ? "IVA" : "003".equals(clave) ? "IEPS" : clave;
     }
 

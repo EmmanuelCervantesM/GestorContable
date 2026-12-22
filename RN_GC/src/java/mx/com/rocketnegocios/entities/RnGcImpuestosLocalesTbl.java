@@ -88,6 +88,18 @@ public class RnGcImpuestosLocalesTbl implements Serializable {
     public RnGcImpuestosLocalesTbl() {
     }
 
+    /**
+     * Tasa como va en el XML: en porcentaje con dos decimales (5 al millar es 0.50). Se captura como fracción
+     * (0.005) o, si pasa de 1, ya en porcentaje: la misma regla con que se calcula su importe.
+     */
+    public static String tasaEnPorcentaje(Double tasaCuota) {
+        java.math.BigDecimal tasa = java.math.BigDecimal.valueOf(tasaCuota == null ? 0 : tasaCuota);
+        if (tasa.compareTo(java.math.BigDecimal.ONE) <= 0) {
+            tasa = tasa.movePointRight(2);
+        }
+        return tasa.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString();
+    }
+
     public RnGcImpuestosLocalesTbl(Integer id) {
         this.id = id;
     }

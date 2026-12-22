@@ -32,7 +32,7 @@
 	<parameter name="RegimenFiscal" class="java.lang.String"/>
 	<parameter name="Moneda" class="java.lang.String"/>
 	<parameter name="FormaPago" class="java.lang.String"/>
-	<parameter name="MetodoPago" class="java.lang.String"/>
+	<parameter name="MétodoPago" class="java.lang.String"/>
 	<parameter name="conceptos" class="java.util.Collection" isForPrompting="false"/>
 	<parameter name="Subtotal" class="java.lang.Double"/>
 	<parameter name="ImpuestosTrasladados" class="java.lang.Double"/>
@@ -44,6 +44,7 @@
 	<parameter name="sello_CFDI" class="java.lang.String"/>
 	<parameter name="sello_SAT" class="java.lang.String"/>
 	<parameter name="cadenaOriginal" class="java.lang.String"/>
+	<parameter name="noCertificadoEmisor" class="java.lang.String"/>
 	<parameter name="noCertificadoSAT" class="java.lang.String"/>
 	<parameter name="fechaCertificacion" class="java.lang.String"/>
 	<parameter name="nombre1" class="java.lang.String"/>
@@ -57,6 +58,7 @@
 	<parameter name="nombre5" class="java.lang.String"/>
 	<parameter name="cargo5" class="java.lang.String"/>
 	<parameter name="importeLetra" class="java.lang.String"/>
+	<parameter name="detalleComplemento" class="java.lang.String"/>
 	<parameter name="moneda" class="java.lang.String"/>
 	<parameter name="monto" class="java.lang.Double"/>
 	<parameter name="fechaPago" class="java.lang.String"/>
@@ -87,7 +89,7 @@
 				<textElement textAlignment="Center">
 					<font size="8" isBold="true"/>
 				</textElement>
-				<text><![CDATA[CFDI Versión4.0]]></text>
+				<text><![CDATA[CFDI Versión 4.0]]></text>
 			</staticText>
 			<staticText>
 				<reportElement x="3" y="116" width="100" height="14" uuid="20ff6a09-a870-4ce4-b27a-10c24f0bba27"/>
@@ -423,7 +425,7 @@ unidad]]></text>
 			<staticText>
 				<reportElement x="471" y="224" width="83" height="18" uuid="bd2cb51e-380e-429f-89f5-8c6408d23f06"/>
 				<textElement textAlignment="Right" verticalAlignment="Middle"/>
-				<text><![CDATA[$0.0]]></text>
+				<text><![CDATA[$0.00]]></text>
 			</staticText>
 			<line>
 				<reportElement x="1" y="-104" width="554" height="2" forecolor="#C1BFAD" uuid="7a6a5c09-170b-4a34-8112-243cfd3bcf29"/>
@@ -437,20 +439,6 @@ unidad]]></text>
 					<pen lineWidth="2.0"/>
 				</graphicElement>
 			</line>
-			<staticText>
-				<reportElement x="3" y="210" width="100" height="12" uuid="0d7db97e-a76f-4a01-a06d-1945024dc318"/>
-				<textElement>
-					<font size="8" isBold="true"/>
-				</textElement>
-				<text><![CDATA[IMPORTE CON LETRA:]]></text>
-			</staticText>
-			<staticText>
-				<reportElement x="3" y="222" width="100" height="20" uuid="67e0ba12-54d7-436f-b859-eee07a9cc7fe"/>
-				<textElement>
-					<font size="8"/>
-				</textElement>
-				<text><![CDATA[XXX 00/100 XXX]]></text>
-			</staticText>
 			<rectangle radius="5">
 				<reportElement x="0" y="251" width="555" height="15" forecolor="#C1BFAD" backcolor="#C1BFAD" uuid="837762d5-0396-45e1-b323-c1f1662b8c4a"/>
 			</rectangle>
@@ -619,7 +607,7 @@ unidad]]></text>
 				</textElement>
 				<textFieldExpression><![CDATA[$P{fechaPago}]]></textFieldExpression>
 			</textField>
-			<textField isBlankWhenNull="true">
+			<textField textAdjust="ScaleFont" isBlankWhenNull="true">
 				<reportElement mode="Opaque" x="449" y="301" width="106" height="11" uuid="d47b674f-b662-4661-b716-84855a8888a0"/>
 				<box>
 					<pen lineWidth="0.0"/>
@@ -679,7 +667,7 @@ unidad]]></text>
 					<rightPen lineWidth="0.5"/>
 				</box>
 				<textElement textAlignment="Center" verticalAlignment="Middle">
-					<font size="7" isBold="true"/>
+					<font size="6" isBold="true"/>
 				</textElement>
 				<text><![CDATA[Tipo  Cambio]]></text>
 			</staticText>
@@ -693,9 +681,9 @@ unidad]]></text>
 					<rightPen lineWidth="0.5"/>
 				</box>
 				<textElement textAlignment="Center" verticalAlignment="Middle">
-					<font size="7" isBold="true"/>
+					<font size="6" isBold="true"/>
 				</textElement>
-				<text><![CDATA[Metodo de Pago]]></text>
+				<text><![CDATA[Método de Pago]]></text>
 			</staticText>
 			<staticText>
 				<reportElement positionType="Float" mode="Opaque" x="349" y="451" width="40" height="18" backcolor="#C1BFAD" uuid="c0f7acd5-3521-4736-803f-1ed400d7bed4"/>
@@ -707,7 +695,7 @@ unidad]]></text>
 					<rightPen lineWidth="0.5"/>
 				</box>
 				<textElement textAlignment="Center" verticalAlignment="Middle">
-					<font size="7" isBold="true"/>
+					<font size="6" isBold="true"/>
 				</textElement>
 				<text><![CDATA[Num. Parcialidad]]></text>
 			</staticText>
@@ -721,7 +709,7 @@ unidad]]></text>
 					<rightPen lineWidth="0.5"/>
 				</box>
 				<textElement textAlignment="Center" verticalAlignment="Middle">
-					<font size="7" isBold="true"/>
+					<font size="6" isBold="true"/>
 				</textElement>
 				<text><![CDATA[Saldo Anterior]]></text>
 			</staticText>
@@ -735,7 +723,7 @@ unidad]]></text>
 					<rightPen lineWidth="0.5"/>
 				</box>
 				<textElement textAlignment="Center" verticalAlignment="Middle">
-					<font size="7" isBold="true"/>
+					<font size="6" isBold="true"/>
 				</textElement>
 				<text><![CDATA[Pagado]]></text>
 			</staticText>
@@ -749,7 +737,7 @@ unidad]]></text>
 					<rightPen lineWidth="0.5"/>
 				</box>
 				<textElement textAlignment="Center" verticalAlignment="Middle">
-					<font size="7" isBold="true"/>
+					<font size="6" isBold="true"/>
 				</textElement>
 				<text><![CDATA[Saldo Insoluto]]></text>
 			</staticText>
@@ -763,7 +751,7 @@ unidad]]></text>
 					<rightPen lineWidth="0.5"/>
 				</box>
 				<textElement textAlignment="Center" verticalAlignment="Middle">
-					<font size="7" isBold="true"/>
+					<font size="6" isBold="true"/>
 				</textElement>
 				<text><![CDATA[Folio]]></text>
 			</staticText>
@@ -777,7 +765,7 @@ unidad]]></text>
 					<rightPen lineWidth="0.5"/>
 				</box>
 				<textElement textAlignment="Center" verticalAlignment="Middle">
-					<font size="7" isBold="true"/>
+					<font size="6" isBold="true"/>
 				</textElement>
 				<text><![CDATA[Moneda]]></text>
 			</staticText>
@@ -791,7 +779,7 @@ unidad]]></text>
 					<rightPen lineWidth="0.5"/>
 				</box>
 				<textElement textAlignment="Center" verticalAlignment="Middle">
-					<font size="7" isBold="true"/>
+					<font size="6" isBold="true"/>
 				</textElement>
 				<text><![CDATA[UUID]]></text>
 			</staticText>
@@ -805,7 +793,7 @@ unidad]]></text>
 					<rightPen lineWidth="0.5"/>
 				</box>
 				<textElement textAlignment="Center" verticalAlignment="Middle">
-					<font size="7" isBold="true"/>
+					<font size="6" isBold="true"/>
 				</textElement>
 				<text><![CDATA[Serie]]></text>
 			</staticText>
@@ -861,7 +849,7 @@ unidad]]></text>
 				</textElement>
 				<text><![CDATA[Código Postal:]]></text>
 			</staticText>
-			<textField>
+			<textField isBlankWhenNull="true">
 				<reportElement x="135" y="10" width="418" height="11" uuid="8a682249-528f-4ef9-85c0-62b9f2ad6909"/>
 				<textElement textAlignment="Center" verticalAlignment="Middle">
 					<font size="8"/>
@@ -889,7 +877,7 @@ unidad]]></text>
 				</textElement>
 				<text><![CDATA[Emisor]]></text>
 			</staticText>
-			<textField>
+			<textField isBlankWhenNull="true">
 				<reportElement x="136" y="31" width="283" height="11" uuid="1d56ff51-7167-47f7-a505-0f3a1e371a71"/>
 				<textElement textAlignment="Center" verticalAlignment="Middle">
 					<font size="8"/>
@@ -913,14 +901,14 @@ unidad]]></text>
 				</textElement>
 				<text><![CDATA[Receptor]]></text>
 			</staticText>
-			<textField>
+			<textField isBlankWhenNull="true">
 				<reportElement x="137" y="74" width="283" height="11" uuid="8710172f-b6c3-4605-a105-8bdf9d099aa4"/>
 				<textElement textAlignment="Center" verticalAlignment="Middle">
 					<font size="8"/>
 				</textElement>
 				<textFieldExpression><![CDATA[$P{RFC_Receptor}]]></textFieldExpression>
 			</textField>
-			<textField>
+			<textField isBlankWhenNull="true">
 				<reportElement x="134" y="53" width="420" height="11" uuid="61021a20-ee14-4507-9971-6155a9b80234"/>
 				<textElement textAlignment="Center" verticalAlignment="Middle">
 					<font size="8"/>
@@ -1089,23 +1077,23 @@ unidad]]></text>
 					<rightPen lineWidth="0.5"/>
 				</box>
 				<textElement textAlignment="Center" verticalAlignment="Middle">
-					<font size="7" isBold="true"/>
+					<font size="6" isBold="true"/>
 				</textElement>
 				<text><![CDATA[Objeto Impuesto]]></text>
 			</staticText>
 		</band>
 	</title>
 	<detail>
-		<band height="10" splitType="Stretch">
+		<band height="14" splitType="Stretch">
 			<componentElement>
-				<reportElement x="0" y="0" width="555" height="9" uuid="970e38b8-7186-4fd4-8bf3-a44413cebb7d"/>
+				<reportElement x="0" y="0" width="555" height="13" uuid="970e38b8-7186-4fd4-8bf3-a44413cebb7d"/>
 				<jr:list xmlns:jr="http://jasperreports.sourceforge.net/jasperreports/components" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports/components http://jasperreports.sourceforge.net/xsd/components.xsd" printOrder="Vertical">
 					<datasetRun subDataset="dataset2" uuid="6bc11f81-bf17-43a7-b38e-d4567eab8393">
 						<dataSourceExpression><![CDATA[new net.sf.jasperreports.engine.data.JRBeanCollectionDataSource($P{listaCfdis})]]></dataSourceExpression>
 					</datasetRun>
-					<jr:listContents height="9" width="555">
+					<jr:listContents height="13" width="555">
 						<textField isBlankWhenNull="true">
-							<reportElement x="0" y="0" width="148" height="9" uuid="53d25fdb-acb2-42e4-b9bb-2864aea80688"/>
+							<reportElement x="0" y="0" width="148" height="13" uuid="53d25fdb-acb2-42e4-b9bb-2864aea80688"/>
 							<box>
 								<pen lineWidth="0.5"/>
 								<topPen lineWidth="0.5"/>
@@ -1113,13 +1101,13 @@ unidad]]></text>
 								<bottomPen lineWidth="0.5"/>
 								<rightPen lineWidth="0.5"/>
 							</box>
-							<textElement verticalAlignment="Top">
-								<font size="7"/>
+							<textElement textAlignment="Center" verticalAlignment="Middle">
+								<font size="6"/>
 							</textElement>
 							<textFieldExpression><![CDATA[$F{uuid}]]></textFieldExpression>
 						</textField>
 						<textField isBlankWhenNull="true">
-							<reportElement x="148" y="0" width="29" height="9" uuid="24bce96f-a534-4b71-a3a7-d8cc4ef97464"/>
+							<reportElement x="148" y="0" width="29" height="13" uuid="24bce96f-a534-4b71-a3a7-d8cc4ef97464"/>
 							<box>
 								<pen lineWidth="0.5"/>
 								<topPen lineWidth="0.5"/>
@@ -1133,7 +1121,7 @@ unidad]]></text>
 							<textFieldExpression><![CDATA[$F{serie}]]></textFieldExpression>
 						</textField>
 						<textField isBlankWhenNull="true">
-							<reportElement x="177" y="0" width="32" height="9" uuid="0f8fc264-019a-498d-9d6f-63001ec1ec37"/>
+							<reportElement x="177" y="0" width="32" height="13" uuid="0f8fc264-019a-498d-9d6f-63001ec1ec37"/>
 							<box>
 								<pen lineWidth="0.5"/>
 								<topPen lineWidth="0.5"/>
@@ -1147,7 +1135,7 @@ unidad]]></text>
 							<textFieldExpression><![CDATA[$F{folio}]]></textFieldExpression>
 						</textField>
 						<textField isBlankWhenNull="true">
-							<reportElement x="209" y="0" width="32" height="9" uuid="0205ddde-b943-4588-82e1-90b2911ff01a"/>
+							<reportElement x="209" y="0" width="32" height="13" uuid="0205ddde-b943-4588-82e1-90b2911ff01a"/>
 							<box>
 								<pen lineWidth="0.5"/>
 								<topPen lineWidth="0.5"/>
@@ -1161,7 +1149,7 @@ unidad]]></text>
 							<textFieldExpression><![CDATA[$F{moneda}]]></textFieldExpression>
 						</textField>
 						<textField isBlankWhenNull="true">
-							<reportElement x="241" y="0" width="32" height="9" uuid="e7f701ea-5add-4f92-b853-4199342ac4bb"/>
+							<reportElement x="241" y="0" width="32" height="13" uuid="e7f701ea-5add-4f92-b853-4199342ac4bb"/>
 							<box>
 								<pen lineWidth="0.5"/>
 								<topPen lineWidth="0.5"/>
@@ -1175,7 +1163,7 @@ unidad]]></text>
 							<textFieldExpression><![CDATA[$F{tipoCambio}]]></textFieldExpression>
 						</textField>
 						<textField isBlankWhenNull="true">
-							<reportElement x="309" y="0" width="40" height="9" uuid="76a9b1da-3858-4708-b38b-ef68c5bd453a"/>
+							<reportElement x="309" y="0" width="40" height="13" uuid="76a9b1da-3858-4708-b38b-ef68c5bd453a"/>
 							<box>
 								<pen lineWidth="0.5"/>
 								<topPen lineWidth="0.5"/>
@@ -1189,7 +1177,7 @@ unidad]]></text>
 							<textFieldExpression><![CDATA[$F{metodoPago}]]></textFieldExpression>
 						</textField>
 						<textField isBlankWhenNull="true">
-							<reportElement x="349" y="0" width="40" height="9" uuid="bf8f50d8-83be-4b3f-a3ee-ff3671c7c3ee"/>
+							<reportElement x="349" y="0" width="40" height="13" uuid="bf8f50d8-83be-4b3f-a3ee-ff3671c7c3ee"/>
 							<box>
 								<pen lineWidth="0.5"/>
 								<topPen lineWidth="0.5"/>
@@ -1203,7 +1191,7 @@ unidad]]></text>
 							<textFieldExpression><![CDATA[$F{numeroParcialidad}]]></textFieldExpression>
 						</textField>
 						<textField pattern="$ #,##0.00" isBlankWhenNull="true">
-							<reportElement x="389" y="0" width="55" height="9" uuid="f709d54e-2796-4c1b-99cc-a57a9771208e"/>
+							<reportElement x="389" y="0" width="55" height="13" uuid="f709d54e-2796-4c1b-99cc-a57a9771208e"/>
 							<box>
 								<pen lineWidth="0.5"/>
 								<topPen lineWidth="0.5"/>
@@ -1217,7 +1205,7 @@ unidad]]></text>
 							<textFieldExpression><![CDATA[$F{cantidadPagada} + $F{saldoInsoluto}]]></textFieldExpression>
 						</textField>
 						<textField pattern="$ #,##0.00" isBlankWhenNull="true">
-							<reportElement x="499" y="0" width="56" height="9" uuid="9aad62dc-2817-4a6a-95d0-7fe6b5baa10a"/>
+							<reportElement x="499" y="0" width="56" height="13" uuid="9aad62dc-2817-4a6a-95d0-7fe6b5baa10a"/>
 							<box>
 								<pen lineWidth="0.5"/>
 								<topPen lineWidth="0.5"/>
@@ -1231,7 +1219,7 @@ unidad]]></text>
 							<textFieldExpression><![CDATA[$F{saldoInsoluto}]]></textFieldExpression>
 						</textField>
 						<textField pattern="$ #,##0.00" isBlankWhenNull="true">
-							<reportElement x="444" y="0" width="55" height="9" uuid="f3d1d89e-a28e-45cf-835d-9140e92b8558"/>
+							<reportElement x="444" y="0" width="55" height="13" uuid="f3d1d89e-a28e-45cf-835d-9140e92b8558"/>
 							<box>
 								<topPen lineWidth="0.5"/>
 								<leftPen lineWidth="0.5"/>
@@ -1243,8 +1231,8 @@ unidad]]></text>
 							</textElement>
 							<textFieldExpression><![CDATA[$F{cantidadPagada} + $F{saldoInsoluto} - $F{saldoInsoluto}]]></textFieldExpression>
 						</textField>
-						<textField>
-							<reportElement x="273" y="0" width="36" height="9" uuid="afa51f43-f0d0-4610-ade9-40875034ebc4"/>
+						<textField isBlankWhenNull="true">
+							<reportElement x="273" y="0" width="36" height="13" uuid="afa51f43-f0d0-4610-ade9-40875034ebc4"/>
 							<box>
 								<pen lineWidth="0.5"/>
 								<topPen lineWidth="0.5"/>
@@ -1252,7 +1240,7 @@ unidad]]></text>
 								<bottomPen lineWidth="0.5"/>
 								<rightPen lineWidth="0.5"/>
 							</box>
-							<textElement textAlignment="Center">
+							<textElement textAlignment="Center" verticalAlignment="Middle">
 								<font size="7"/>
 							</textElement>
 							<textFieldExpression><![CDATA[$F{proveedorTimbres}]]></textFieldExpression>
@@ -1260,6 +1248,23 @@ unidad]]></text>
 					</jr:listContents>
 				</jr:list>
 			</componentElement>
+		</band>
+		<band height="26" splitType="Prevent">
+			<printWhenExpression><![CDATA[$P{detalleComplemento} != null]]></printWhenExpression>
+			<staticText>
+				<reportElement x="0" y="2" width="300" height="12" uuid="6b700054-5c1f-44a8-8bf8-190616c2b273"/>
+				<textElement verticalAlignment="Middle">
+					<font size="8" isBold="true"/>
+				</textElement>
+				<text><![CDATA[Totales e impuestos por documento]]></text>
+			</staticText>
+			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+				<reportElement x="2" y="14" width="550" height="12" uuid="34cc56c2-2d2f-429d-92af-03d2ef5bca3f"/>
+				<textElement>
+					<font size="7"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$P{detalleComplemento}]]></textFieldExpression>
+			</textField>
 		</band>
 	</detail>
 	<summary>
@@ -1280,15 +1285,15 @@ unidad]]></text>
 					<pen lineWidth="0.5"/>
 				</graphicElement>
 			</rectangle>
-			<textField isBlankWhenNull="true">
-				<reportElement x="312" y="51" width="120" height="57" uuid="a7ecf9df-fa49-4276-865c-b14a9532a57a"/>
+			<textField textAdjust="ScaleFont" isBlankWhenNull="true">
+				<reportElement x="312" y="51" width="120" height="70" uuid="a7ecf9df-fa49-4276-865c-b14a9532a57a"/>
 				<textElement textAlignment="Justified">
 					<font size="5"/>
 				</textElement>
 				<textFieldExpression><![CDATA[$P{sello_CFDI}]]></textFieldExpression>
 			</textField>
-			<textField isBlankWhenNull="true">
-				<reportElement x="434" y="51" width="120" height="57" uuid="312de8d3-415d-4ad8-90d7-6f9e403a3264"/>
+			<textField textAdjust="ScaleFont" isBlankWhenNull="true">
+				<reportElement x="434" y="51" width="120" height="70" uuid="312de8d3-415d-4ad8-90d7-6f9e403a3264"/>
 				<textElement verticalAlignment="Top">
 					<font size="5"/>
 				</textElement>
@@ -1328,8 +1333,8 @@ unidad]]></text>
 			</rectangle>
 			<staticText>
 				<reportElement x="86" y="39" width="224" height="10" uuid="03b523e6-d4bc-4b9c-bdfd-5ffba194c2ce"/>
-				<textElement textAlignment="Center">
-					<font size="7" isBold="true"/>
+				<textElement textAlignment="Center" verticalAlignment="Middle">
+					<font size="6" isBold="true"/>
 				</textElement>
 				<text><![CDATA[Cadena original del complemento de certificación digital del SAT:]]></text>
 			</staticText>
@@ -1341,7 +1346,7 @@ unidad]]></text>
 				<textFieldExpression><![CDATA[$P{fechaCertificacion}]]></textFieldExpression>
 			</textField>
 			<rectangle radius="5">
-				<reportElement mode="Opaque" x="85" y="16" width="224" height="10" backcolor="#C1BFAD" uuid="106e12af-3c43-41c5-9cab-049a749b37ed"/>
+				<reportElement mode="Opaque" x="85" y="16" width="111" height="10" backcolor="#C1BFAD" uuid="106e12af-3c43-41c5-9cab-049a749b37ed"/>
 				<graphicElement>
 					<pen lineWidth="0.5"/>
 				</graphicElement>
@@ -1360,17 +1365,17 @@ unidad]]></text>
 				</textElement>
 				<textFieldExpression><![CDATA[$P{noCertificadoSAT}]]></textFieldExpression>
 			</textField>
-			<textField isBlankWhenNull="true">
-				<reportElement x="85" y="51" width="225" height="57" uuid="49738e9d-47ff-490e-9592-8c2a59e2f0a8"/>
+			<textField textAdjust="ScaleFont" isBlankWhenNull="true">
+				<reportElement x="85" y="51" width="225" height="70" uuid="49738e9d-47ff-490e-9592-8c2a59e2f0a8"/>
 				<textElement verticalAlignment="Top">
 					<font size="5"/>
 				</textElement>
 				<textFieldExpression><![CDATA[$P{cadenaOriginal}]]></textFieldExpression>
 			</textField>
 			<staticText>
-				<reportElement x="85" y="16" width="225" height="10" uuid="b40f4093-0623-4e10-965c-d216da2ecee3"/>
-				<textElement textAlignment="Center" verticalAlignment="Top">
-					<font size="7" isBold="true"/>
+				<reportElement x="85" y="16" width="111" height="10" uuid="b40f4093-0623-4e10-965c-d216da2ecee3"/>
+				<textElement textAlignment="Center" verticalAlignment="Middle">
+					<font size="6" isBold="true"/>
 				</textElement>
 				<text><![CDATA[RFC proveedor de certificación:]]></text>
 			</staticText>
@@ -1389,7 +1394,7 @@ unidad]]></text>
 				<textElement textAlignment="Center" verticalAlignment="Middle">
 					<font size="8" isBold="false"/>
 				</textElement>
-				<text><![CDATA[Este documento es una Representación impresa de un CFDI]]></text>
+				<text><![CDATA[Este documento es una representación impresa de un CFDI]]></text>
 			</staticText>
 			<line>
 				<reportElement x="3" y="133" width="100" height="1" uuid="55f83694-286d-4d98-9c13-18167b664f1f">
@@ -1499,11 +1504,31 @@ unidad]]></text>
 				<textFieldExpression><![CDATA[$P{cargo2}]]></textFieldExpression>
 			</textField>
 			<textField isBlankWhenNull="true">
-				<reportElement x="90" y="28" width="219" height="10" uuid="c198d4ae-bd89-443b-ac9d-c15b0231dc61"/>
+				<reportElement x="85" y="28" width="111" height="10" uuid="c198d4ae-bd89-443b-ac9d-c15b0231dc61"/>
 				<textElement textAlignment="Center" verticalAlignment="Middle">
 					<font size="7"/>
 				</textElement>
 				<textFieldExpression><![CDATA[$P{rfcProvCertif}]]></textFieldExpression>
+			</textField>
+			<rectangle radius="5">
+				<reportElement mode="Opaque" x="198" y="16" width="111" height="10" backcolor="#C1BFAD" uuid="015ed5e4-b7b6-4edb-bfeb-e1298289528f"/>
+				<graphicElement>
+					<pen lineWidth="0.5"/>
+				</graphicElement>
+			</rectangle>
+			<staticText>
+				<reportElement x="198" y="16" width="111" height="10" uuid="ee7f0217-25c6-481d-ba6f-74610714407d"/>
+				<textElement textAlignment="Center" verticalAlignment="Middle">
+					<font size="6" isBold="true"/>
+				</textElement>
+				<text><![CDATA[No. de serie CSD del emisor:]]></text>
+			</staticText>
+			<textField isBlankWhenNull="true">
+				<reportElement x="198" y="28" width="111" height="10" uuid="2d29d93c-8470-48d7-8a95-9fb8cd66b23a"/>
+				<textElement textAlignment="Center">
+					<font size="7"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$P{noCertificadoEmisor}]]></textFieldExpression>
 			</textField>
 		</band>
 	</summary>

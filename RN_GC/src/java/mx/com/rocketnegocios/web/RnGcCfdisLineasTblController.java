@@ -99,13 +99,14 @@ import mx.com.rocketnegocios.entities.RnGcProductserviciosTbl;
 import mx.com.rocketnegocios.entities.RnGcRegimenfiscalTbl;
 import mx.com.rocketnegocios.entities.RnGcTimbresTbl;
 import mx.com.rocketnegocios.entities.RnGcUsuariosTbl;
+import mx.com.rocketnegocios.util.TimbradoUtil;
+import mx.com.rocketnegocios.util.CancelacionCfdi;
 import mx.com.rocketnegocios.util.UsuarioFirmado;
 import net.sf.jasperreports.engine.JREmptyDataSource;
 import net.sf.jasperreports.engine.JRException;
 import net.sf.jasperreports.engine.JasperExportManager;
 import net.sf.jasperreports.engine.JasperFillManager;
 import net.sf.jasperreports.engine.JasperPrint;
-import org.apache.commons.io.FileUtils;
 import org.apache.commons.ssl.PKCS8Key;
 import org.primefaces.model.DefaultStreamedContent;
 import org.primefaces.model.StreamedContent;
@@ -136,6 +137,9 @@ public class RnGcCfdisLineasTblController implements Serializable {
     private mx.com.rocketnegocios.beans.ServicioCorreo servicioCorreo;
     @EJB
     private RnGcArchivosTblFacade archivosFacade;
+
+    @EJB
+    private mx.com.rocketnegocios.beans.RnGcAcusesCancelacionTblFacade acuseCancelacionFacade;
 
     @EJB
     private mx.com.rocketnegocios.beans.RnGcCfdisLineasTblFacade ejbFacade;
@@ -178,12 +182,17 @@ public class RnGcCfdisLineasTblController implements Serializable {
     @EJB
     private RnGcPagosRelacionadosTblFacade pagosRelacionadosFacade;
 
+    @EJB
+    private mx.com.rocketnegocios.beans.RnGcImpuestosCfdisTblFacade impuestosCfdisFacade;
+
     private List<RnGcCfdisLineasTbl> items = null;
     private RnGcCfdisLineasTbl selected;
     private final UsuarioFirmado usuarioFirmado = new UsuarioFirmado();
     private List<RnGcArchivosTbl> itemsDocs = null;
     private StreamedContent downLoadFile;
     private List<RnGcCfdisLineasTbl> itemsLineas = null;
+    /** Impuestos locales guardados con los conceptos: cuentan en el total y van en el XML. */
+    private List<mx.com.rocketnegocios.entities.RnGcImpuestosCfdisTbl> impuestosLocales = new ArrayList<>();
     private RnGcCfdisLineasTbl lineasConceptos;
     private RnGcCfdisTbl cfdiId;
     private List<RnGcCfdisTbl> listaCfdis;
@@ -624,6 +633,12 @@ public class RnGcCfdisLineasTblController implements Serializable {
     }
 
     private void persistLinea(PersistAction persistAction) {
+        if (cfdiId != null && cfdiId.getUuid() != null) { // la ventana queda abierta después de timbrar
+            JsfUtil.addErrorMessage("El CFDI ya está timbrado: sus conceptos no se pueden cambiar");
+            itemsLineas = getFacade().obtenerCfdisLineas(cfdiId); // la tabla vuelve a mostrar lo timbrado
+            selected = null;
+            return;
+        }
         if (selected != null) {
             setEmbeddableKeys();
             try {
@@ -633,9 +648,17 @@ public class RnGcCfdisLineasTblController implements Serializable {
                     selected.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
                     selected.setUltimaFechaActualizacion(new Date());
                     getFacade().edit(selected);
+                    for (mx.com.rocketnegocios.entities.RnGcImpuestosCfdisTbl local : impuestosLocales) {
+                        if (selected.equals(local.getCfdisLineasId()) && local.ajustarA(selected)) {
+                            impuestosCfdisFacade.edit(local);
+                        }
+                    }
+                    guardarTotal();
                 } else {
                     itemsLineas.remove(selected);
                     getFacade().remove(selected);
+                    impuestosLocales.removeIf(local -> selected.equals(local.getCfdisLineasId()));
+                    guardarTotal();
                     JsfUtil.addSuccessMessage("Concepto eliminado");
                 }
             } catch (EJBException ex) {
@@ -646,31 +669,226 @@ public class RnGcCfdisLineasTblController implements Serializable {
         }
     }
 
+    /** Al corregir o eliminar un concepto cambia el total de la factura guardada, no solo el del XML. */
+    private void guardarTotal() {
+        FacturarController.DatosCfdi datos = new FacturarController.DatosCfdi();
+        datos.cfdi = cfdiId;
+        datos.lineas = itemsLineas;
+        datos.impuestosLocales = impuestosLocales;
+        facturarController.ponerTotal(datos);
+        cfdisFacade.edit(cfdiId);
+    }
+
     public List<RnGcCfdisLineasTbl> getItems() {
         items = getFacade().findAll();
         return items;
     }
 
+    /**
+     * Esta pantalla corrige los conceptos de un ingreso guardado y lo timbra. Pagos, traslados y los que
+     * llevan CFDI relacionados necesitan datos que aquí no se capturan: se hacen en su pantalla.
+     */
+    public static boolean puedeEditarConceptos(RnGcCfdisTbl cfdi) {
+        return cfdi != null && cfdi.getUuid() == null && "I".equals(cfdi.getTipoComprobante())
+                && !TimbradoUtil.SIN_RESPUESTA.equals(cfdi.getEstatus()) && !TimbradoUtil.RECHAZADO.equals(cfdi.getEstatus())
+                && (cfdi.getTipoRelacion() == null || cfdi.getTipoRelacion().trim().isEmpty());
+    }
+
+    public boolean isConceptosEditables() {
+        return puedeEditarConceptos(cfdiId);
+    }
+
+    /** El CFDI seleccionado se mandó al PAC y no regresó timbre; los recibos del lote se reenvían en Nómina. */
+    public boolean isReenviable() {
+        return TimbradoUtil.sinRespuesta(cfdiId) && !"N".equals(cfdiId.getTipoComprobante());
+    }
+
+    /**
+     * R5: reenvía el XML sellado que quedó sin respuesta. Si el PAC ya lo había timbrado regresa el mismo
+     * timbre. Al guardarlo sin respuesta no se descontó timbre: se descuenta aquí. Si el PAC lo rechaza no
+     * se timbró: se regresa el saldo que había tomado un pago, y un ingreso simple vuelve a quedar guardado
+     * para corregirlo con «Editar conceptos».
+     */
+    public void reenviarAlPac() {
+        if (!isReenviable()) {
+            JsfUtil.addErrorMessage("Seleccione un CFDI con estatus «" + TimbradoUtil.SIN_RESPUESTA + "»");
+            return;
+        }
+        boolean timbrado = false;
+        try {
+            // Otra sesión pudo reenviarlo: se vuelve a leer antes de mandarlo.
+            RnGcCfdisTbl actual = cfdisFacade.find(cfdiId.getId());
+            if (!TimbradoUtil.sinRespuesta(actual)) {
+                cfdiId = actual;
+                JsfUtil.addErrorMessage("Ese CFDI ya no está pendiente; actualice la lista.");
+                return;
+            }
+            cfdiId = actual;
+            embeddable();
+            FacturarController.DatosCfdi datos = datosParaReenviar(cfdiId);
+            if (datos.receptor == null) {
+                JsfUtil.addErrorMessage(receptorNoRegistrado(cfdiId.getRfcReceptor()));
+                return;
+            }
+            FacturarController.ResultadoReenvio resultado = facturarController.reenviarSinRespuesta(datos);
+            timbrado = resultado.timbro;
+            cfdiId.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
+            cfdiId.setUltimaFechaActualizacion(new Date());
+            if (resultado.timbro) {
+                cfdiId = cfdisFacade.refreshFromDB(cfdiId);
+                archivo.setCfdiId(cfdiId);
+                archivosFacade.edit(archivo);
+                descontarTimbre();
+                JsfUtil.addSuccessMessage("El CFDI quedó timbrado con UUID " + cfdiId.getUuid());
+                if (resultado.sinPdf) {
+                    JsfUtil.addErrorMessage("No se pudo generar su PDF; el XML timbrado sí quedó guardado.");
+                } else {
+                    enviarCorreo(datos.receptor, archivo, cfdiId);
+                }
+            } else if (resultado.sinRespuesta || !fueRechazado(cfdiId)) {
+                cfdiId.setEstatus(TimbradoUtil.SIN_RESPUESTA);
+                cfdiId = cfdisFacade.refreshFromDB(cfdiId);
+                JsfUtil.addErrorMessage("El PAC sigue sin responder. El CFDI queda pendiente; intente más tarde.");
+            } else {
+                cfdiId.setEstatus(estatusTrasRechazo(cfdiId));
+                cfdiId = cfdisFacade.refreshFromDB(cfdiId);
+                if ("P".equals(cfdiId.getTipoComprobante())) {
+                    regresarSaldos(cfdiId);
+                }
+                JsfUtil.addErrorMessage("El PAC no lo timbró: " + cfdiId.getRespuestaTimbrado()
+                        + ("Guardado".equals(cfdiId.getEstatus()) ? ". Corríjalo con «Editar conceptos»." : ". Captúrelo de nuevo."));
+            }
+        } catch (Exception ex) {
+            Logger.getLogger(RnGcCfdisLineasTblController.class.getName()).log(Level.SEVERE,
+                    "Error al reenviar al PAC el CFDI " + cfdiId.getId() + ". XML: " + cfdiId.getXmlTrama(), ex);
+            JsfUtil.addErrorMessage(timbrado
+                    ? "El CFDI se timbró con UUID " + cfdiId.getUuid() + ", pero faltó guardar parte de sus datos. Avise a soporte."
+                    : "No se pudo reenviar el CFDI; sigue pendiente.");
+        }
+    }
+
+    /** Sin conexión no hubo rechazo: {@code timbra} deja este texto y el CFDI sigue pendiente. */
+    private static boolean fueRechazado(RnGcCfdisTbl cfdi) {
+        return !FacturarController.SIN_ENVIAR.equals(cfdi.getRespuestaTimbrado());
+    }
+
+    /** Un ingreso sin CFDI relacionados ni carta porte se puede corregir en Conceptos; lo demás se captura de nuevo. */
+    static String estatusTrasRechazo(RnGcCfdisTbl cfdi) {
+        boolean cartaPorte = cfdi.getXmlTrama() != null && cfdi.getXmlTrama().contains("CartaPorte");
+        boolean relacionado = cfdi.getTipoRelacion() != null && !cfdi.getTipoRelacion().trim().isEmpty();
+        return "I".equals(cfdi.getTipoComprobante()) && !cartaPorte && !relacionado ? "Guardado" : TimbradoUtil.RECHAZADO;
+    }
+
+    /**
+     * Receptor de un CFDI ya sellado, para su impreso, cuando su RFC no está en Clientes: en un traslado es el
+     * mismo emisor (estándar de Carta Porte 3.1). El correo es el del cliente elegido al capturar. No se guarda.
+     */
+    static RnGcPersonasTbl receptorDelXml(String xml, List<RnGcRegimenfiscalTbl> regimenes, RnGcPersonasTbl elegido) {
+        Element receptor;
+        try {
+            DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+            factory.setNamespaceAware(true);
+            factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+            DocumentBuilder builder = factory.newDocumentBuilder();
+            builder.setErrorHandler(new org.xml.sax.helpers.DefaultHandler());
+            receptor = (Element) builder.parse(new java.io.ByteArrayInputStream(
+                    xml.getBytes(java.nio.charset.StandardCharsets.UTF_8)))
+                    .getElementsByTagNameNS("http://www.sat.gob.mx/cfd/4", "Receptor").item(0);
+        } catch (Exception ex) {
+            return null;
+        }
+        if (receptor == null) {
+            return null;
+        }
+        RnGcPersonasTbl persona = new RnGcPersonasTbl();
+        persona.setRfc(receptor.getAttribute("Rfc"));
+        persona.setNombre(receptor.getAttribute("Nombre"));
+        persona.setcodigoPostal(receptor.getAttribute("DomicilioFiscalReceptor"));
+        String clave = receptor.getAttribute("RegimenFiscalReceptor");
+        for (RnGcRegimenfiscalTbl regimen : regimenes) {
+            if (clave.equals(String.valueOf(regimen.getClaveRegimenFiscal()))) {
+                persona.setRegimenFiscalId(regimen);
+            }
+        }
+        if (persona.getRegimenFiscalId() == null && clave.matches("\\d+")) {
+            RnGcRegimenfiscalTbl regimen = new RnGcRegimenfiscalTbl();
+            regimen.setClaveRegimenFiscal(Integer.parseInt(clave));
+            regimen.setDescripcion("");
+            persona.setRegimenFiscalId(regimen);
+        }
+        if (elegido != null) {
+            persona.setEmail(elegido.getEmail());
+            persona.setEmail2(elegido.getEmail2());
+        }
+        return persona;
+    }
+
+    private FacturarController.DatosCfdi datosParaReenviar(RnGcCfdisTbl cfdi) {
+        FacturarController.DatosCfdi datos = new FacturarController.DatosCfdi();
+        datos.cfdi = cfdi;
+        datos.lineas = getFacade().obtenerCfdisLineas(cfdi);
+        datos.receptor = personaFacade.obtenerporRfcCreadoPor(cfdi.getRfcReceptor(), usuarioFirmado.obtenerIdUsuario());
+        if (datos.receptor == null) {
+            datos.receptor = receptorDelXml(cfdi.getXmlTrama(), regimenFacade.findAll(), cfdi.getPersonaId());
+        }
+        datos.firmas = firmasFacade.obtenerFirmasPorCfdi(cfdi);
+        datos.archivo = archivo;
+        datos.relacionados = new ArrayList<>(obtenerDocumentosRelacionados(cfdi));
+        datos.relacionados.removeIf(java.util.Objects::isNull);
+        datos.pagados = new ArrayList<>();
+        List<RnGcPagosRelacionadosTbl> pagos = "P".equals(cfdi.getTipoComprobante())
+                ? pagosRelacionadosFacade.obtenerPagosRelacionado(cfdi) : null;
+        if (pagos != null) {
+            for (RnGcPagosRelacionadosTbl pago : pagos) {
+                RnGcCfdisTbl factura = cfdisFacade.obtenerPorUuid(pago.getIdDocumento());
+                if (factura != null) { // solo para el PDF: estos importes no se guardan en la factura
+                    factura.setNumeroParcialidad(pago.getNumeroParcialidad());
+                    factura.setCantidadPagada(pago.getImportePagado());
+                    factura.setSaldoInsoluto(pago.getImporteInsoluto());
+                    datos.pagados.add(factura);
+                }
+            }
+        }
+        return datos;
+    }
+
+    private void descontarTimbre() {
+        usuario = usuarioFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario());
+        List<RnGcTimbresTbl> asignados = timbresFacade.obtenerTimbre("Proveedor", usuario);
+        RnGcTimbresTbl timbre = asignados == null || asignados.isEmpty() ? null : asignados.get(0);
+        if (TimbradoUtil.descontarSiTimbro(timbre, true)) {
+            timbre.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
+            timbre.setUltimaFechaActualizacion(new Date());
+            timbresFacade.edit(timbre);
+        }
+    }
+
     public void facturar(RnGcCfdisTbl cfdis) throws Exception {
+        if (!puedeEditarConceptos(cfdis)) {
+            JsfUtil.addErrorMessage("Aquí solo se timbran ingresos guardados, sin timbrar y sin CFDI relacionados");
+            return;
+        }
+        boolean timbrado = false;
         try {
             itemsLineas = getFacade().obtenerCfdisLineas(cfdis);
+            impuestosLocales = impuestosCfdisFacade.deCfdi(cfdis);
             embeddable();
             usuario = usuarioFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario());
-            timbres = timbresFacade.obtenerTimbre(cfdiId.getProveedorTimbres(), usuario);
+            timbres = timbresFacade.obtenerTimbre("Proveedor", usuario);
             if (timbres != null && !timbres.isEmpty()) {
                 if (timbres.get(0).getTimbresRestantes() > 0) {
                     timbres.get(0).setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
                     timbres.get(0).setUltimaFechaActualizacion(new Date());
                     timbres.get(0).setTimbresUsados(timbres.get(0).getTimbresUsados() + 1);
                     timbres.get(0).setTimbresRestantes(timbres.get(0).getTimbresRestantes() - 1);
-                    timbres.get(0).setTimbresTotal(timbres.get(0).getTimbresRestantes());
                     if (crearXML()) {
+                        timbrado = true;
                         timbresFacade.edit(timbres.get(0));
                         cfdiId = cfdisFacade.refreshFromDB(cfdiId);
                         archivo.setCfdiId(cfdiId);
                         archivosFacade.edit(archivo);
                         persona = personaFacade.obtenerporRfcCreadoPor(cfdiId.getRfcReceptor(), usuarioFirmado.obtenerIdUsuario());
-                        if (crearFirmas()) {
+                        if (firmas != null && crearFirmas()) { // sin firmas capturadas, prepareLineas las deja en null
                             firmas.setCfdiId(cfdiId);
                             firmasFacade.edit(firmas);
                         }
@@ -679,7 +897,8 @@ public class RnGcCfdisLineasTblController implements Serializable {
                         System.out.println("getFacade().edit(selected)");
                     } else {
                         cfdiId = cfdisFacade.refreshFromDB(cfdiId);
-                        JsfUtil.addSuccessMessage(cfdiId.getRespuestaTimbrado());
+                        JsfUtil.addErrorMessage(TimbradoUtil.sinRespuesta(cfdiId) ? FacturarController.SIN_RESPUESTA_GUARDADO
+                                : cfdiId.getRespuestaTimbrado());
                     }
                 } else {
                     JsfUtil.addErrorMessage("El número de timbres asignados se ha terminado");
@@ -687,10 +906,12 @@ public class RnGcCfdisLineasTblController implements Serializable {
             } else {
                 JsfUtil.addErrorMessage("Los timbres que tenia asignados se han terminado");
             }
-        } catch (NullPointerException ex) {
-            JsfUtil.addErrorMessage("No se escogio alguna factura");
+        } catch (RuntimeException ex) {
+            Logger.getLogger(RnGcCfdisLineasTblController.class.getName()).log(Level.SEVERE, "Error al facturar desde Conceptos", ex);
+            JsfUtil.addErrorMessage(timbrado
+                    ? "El CFDI se timbró con UUID " + cfdiId.getUuid() + ", pero faltó guardar o enviar parte de sus datos. No lo vuelva a timbrar; avise a soporte."
+                    : "No se pudo timbrar la factura. Revise sus datos.");
         }
-        actualizarDatos();
         System.out.println("cfdiId: " + cfdiId.getUuid() + " | " + cfdiId.getRespuestaTimbrado() + " | " + cfdiId + " | " + emitidos);
     }
 
@@ -803,6 +1024,7 @@ public class RnGcCfdisLineasTblController implements Serializable {
         System.out.println("Cfdi: " + cfdiId.getUsoCfdi() + " | " + cfdiId.getMoneda() + " | " + cfdiId.getImporte() + " | " + cfdiId);
         if (cfdiId != null) {
             itemsLineas = getFacade().obtenerCfdisLineas(cfdiId);
+            impuestosLocales = impuestosCfdisFacade.deCfdi(cfdiId);
             firmas = firmasFacade.obtenerFirmasPorCfdi(cfdiId);
             //obtenerDocumentosRelacionados(cfdiId);
             //sobtenerPagosRelacionados(cfdiId);
@@ -852,10 +1074,15 @@ public class RnGcCfdisLineasTblController implements Serializable {
         if (cantidad > 0.0 && valorUnit > 0.0) {
             importe = cantidad * valorUnit;
         }
-        selected.setBase(importe);
+        selected.setBase(baseConDescuento(importe, selected.getDescuento()));
         selected.setImporte(importe);
         System.out.println("calcularImporte: " + importe);
         return new DecimalFormat("0.00").format(importe);
+    }
+
+    /** El impuesto se calcula sobre el importe menos el descuento, igual que en la pantalla de facturación. */
+    static double baseConDescuento(double importe, Double descuento) {
+        return importe - (descuento == null ? 0.0 : descuento);
     }
 
     public String calcularImporteImpuesto(String porcent, Double cantidad, Double valorUnit) {
@@ -863,10 +1090,10 @@ public class RnGcCfdisLineasTblController implements Serializable {
         Double importe = 0.0;
         if (!porcent.isEmpty()) {
             if (Double.parseDouble(porcent) > 1.0) {
-                importe = Double.parseDouble(calcularImporte(cantidad, valorUnit));
+                importe = baseConDescuento(Double.parseDouble(calcularImporte(cantidad, valorUnit)), selected.getDescuento());
                 importeImpuesto = importe * (Double.parseDouble(porcent) / 100);
             } else {
-                importe = Double.parseDouble(calcularImporte(cantidad, valorUnit));
+                importe = baseConDescuento(Double.parseDouble(calcularImporte(cantidad, valorUnit)), selected.getDescuento());
                 importeImpuesto = importe * Double.parseDouble(porcent);
             }
         }
@@ -887,6 +1114,7 @@ public class RnGcCfdisLineasTblController implements Serializable {
     public Double calcularTotal() {
         Double total = 0.0;
         total = Double.parseDouble(calcularSubtotal()) + Double.parseDouble(trasladadoISR()) + Double.parseDouble(trasladadoIva()) + Double.parseDouble(trasladadoIEPS()) - Double.parseDouble(retenidosISR()) - Double.parseDouble(retenidosIva()) - Double.parseDouble(retenidosIEPS()) - Double.parseDouble(calcularDescuento());
+        total += FacturarController.sumaLocales(impuestosLocales, "Traslado") - FacturarController.sumaLocales(impuestosLocales, "Retención");
         cfdiId.setImporte(total);
         cfdiId.setSaldoInsoluto(total);
         cfdiId.setSaldoPagado(total);
@@ -1035,6 +1263,7 @@ public class RnGcCfdisLineasTblController implements Serializable {
         datos.cfdi = cfdiId;
         datos.lineas = itemsLineas;
         datos.receptor = receptor;
+        datos.impuestosLocales = impuestosLocales;
         datos.archivo = archivo;
         return facturarController.timbrarDesdeOtraPantalla(datos);
     }
@@ -1102,192 +1331,9 @@ public class RnGcCfdisLineasTblController implements Serializable {
         if (imagenId == null) {
             imagenId = imagenesFacade.obtenerImagenPorRFC("ADMINISTRADOR");
         }
-        System.out.println("Imagen: " + imagenId.getNombreImagen() + imagenId.getRfc());
-        return imagenId.getFoto();
+        return imagenId == null ? null : imagenId.getFoto(); // sin logo, el impreso deja el espacio en blanco
     }
     
-    public void descargaCancelado(RnGcCfdisTbl cfdisId) {
-    try {
-            System.out.println("ENTRO ACUSE CANCELACION");
-            FileOutputStream fos = new FileOutputStream(new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/images/responsivo.png")));
-            fos.write(obtenerImagen());
-            fos.close();
-            String imagenLogo = FacesContext.getCurrentInstance()
-                    .getExternalContext()
-                    .getRealPath("/resources/images/responsivo.png");//*/
-            String imagenqr = FacesContext.getCurrentInstance()
-                    .getExternalContext()
-                    .getRealPath("/resources/images/qr.png");
-            //Crea el Map para setear los valores de la factura
-            Map<String, Object> parametros = new HashMap<String, Object>();
-            parametros.put("RFC_Emisor", cfdisId.getRfcEmisor());
-            parametros.put("Nombre_Emisor", cfdisId.getNombreEmisor());
-            parametros.put("RFC_Receptor", cfdisId.getRfcReceptor());
-            parametros.put("Nombre_Receptor", cfdisId.getNombreReceptor());
-            parametros.put("Uso_CFDI", cfdisId.getUsoCfdi());
-            parametros.put("Folio_Fiscal", cfdisId.getFolio());
-            parametros.put("NoSerie_CSD", cfdisId.getSerie());
-            parametros.put("CodigoPostal", cfdisId.getLugarExpedicion());
-            parametros.put("FechaHora_Emision", new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss").format(cfdisId.getFechaExpedicion()));
-            parametros.put("FechaCancelacion", new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss").format(cfdisId.getUltimaFechaActualizacion()));
-            parametros.put("QR", imagenqr);
-            parametros.put("Logo", imagenLogo);
-            parametros.put("Uuid", cfdisId.getUuid());
-
-            if (cfdisId.getTipoComprobante() != null) {
-                switch (cfdisId.getTipoComprobante()) {
-                    case "I":
-                        parametros.put("EfectoComprobante", "I - Ingreso");
-                        break;
-                    case "E":
-                        parametros.put("EfectoComprobante", "E - Egreso");
-                        break;
-                    case "T":
-                        parametros.put("EfectoComprobante", "T - Traslado");
-                        break;
-                    case "P":
-                        parametros.put("EfectoComprobante", "P - Pago");
-                        break;
-                }
-            }
-            List<RnGcCatalogosusosTbl> listaUsos = usosFacade.findAll();
-            if (cfdisId.getUsoCfdi() != null) {
-                for(RnGcCatalogosusosTbl us : listaUsos){
-                    if(cfdisId.getUsoCfdi().equals(us.getCUsoCFDI()))
-                        parametros.put("Uso_CFDI", us.getCUsoCFDI() + " - " + us.getDescripcion());
-                }
-            }
-            List<RnGcRegimenfiscalTbl> listaRegimen = regimenFacade.findAll();
-            if (cfdisId.getClaveRegimenFiscal() != null) {
-                for(RnGcRegimenfiscalTbl reg : listaRegimen){
-                    if(cfdisId.getClaveRegimenFiscal().equals(String.valueOf(reg.getClaveRegimenFiscal())))
-                        parametros.put("RegimenFiscal", reg.getClaveRegimenFiscal() + " - " + reg.getDescripcion());
-                }
-            }
-            parametros.put("Moneda", cfdisId.getMoneda());
-            if (cfdisId.getMoneda() != null) {
-                if (cfdisId.getMoneda().equals("MXN") || cfdisId.getMoneda().equals("XXX")) {
-                    parametros.put("tipoCambio", 1);
-                } else {
-                    parametros.put("tipoCambio", cfdisId.getTipoCambio());
-                }
-            }
-            
-            if (cfdisId.getFormaPago() != null) {
-                switch (cfdisId.getFormaPago()) {
-
-                    case "01":
-                        parametros.put("FormaPago", "01 - Efectivo");
-                        break;
-                    case "02":
-                        parametros.put("FormaPago", "02 - Cheque Nominativo");
-                        break;
-                    case "03":
-                        parametros.put("FormaPago", "03 - Transferencia electrónica de fondos");
-                        break;
-                    case "04":
-                        parametros.put("FormaPago", "04 - Tarjeta de crédito");
-                        break;
-                    case "05":
-                        parametros.put("FormaPago", "05 - Monedero electrónico");
-                        break;
-                    case "06":
-                        parametros.put("FormaPago", "06 - Dinero electrónico");
-                        break;
-                    case "08":
-                        parametros.put("FormaPago", "08 - Vales de despensa");
-                        break;
-                    case "12":
-                        parametros.put("FormaPago", "12 - Dación en pago");
-                        break;
-                    case "13":
-                        parametros.put("FormaPago", "13 - Pago por subrogación");
-                        break;
-                    case "14":
-                        parametros.put("FormaPago", "14 - Pago por consignación");
-                        break;
-                    case "15":
-                        parametros.put("FormaPago", "15 - Condonación");
-                        break;
-                    case "17":
-                        parametros.put("FormaPago", "17 - Compensación");
-                        break;
-                    case "23":
-                        parametros.put("FormaPago", "23 - Novación");
-                        break;
-                    case "24":
-                        parametros.put("FormaPago", "24 - Confución");
-                        break;
-                    case "25":
-                        parametros.put("FormaPago", "25 - Remisión de deuda");
-                        break;
-                    case "26":
-                        parametros.put("FormaPago", "26 - Prescripción");
-                        break;
-                    case "27":
-                        parametros.put("FormaPago", "27 - A satisfacción del acreedor");
-                        break;
-                    case "28":
-                        parametros.put("FormaPago", "28 - Trajeta de débito");
-                        break;
-                    case "29":
-                        parametros.put("FormaPago", "29 - Tarjeta de servicios");
-                        break;
-                    case "30":
-                        parametros.put("FormaPago", "30 - Aplicación de anticipos");
-                        break;
-                    case "31":
-                        parametros.put("FormaPago", "31 - Intermediario de pagos");
-                        break;
-                    case "99":
-                        parametros.put("FormaPago", "99 - Por definir");
-                        break;
-                    default:
-                        parametros.put("FormaPago", " ");
-                        break;
-                }
-            }
-
-            if (cfdisId.getMetodoPago() != null) {
-                if (cfdisId.getMetodoPago().equals("PUE")) {
-                    parametros.put("MetodoPago", "PUE - Pago en una sola exhibición");
-                }
-                if (cfdisId.getMetodoPago().equals("PPD")) {
-                    parametros.put("MetodoPago", "PPD - Pago en parcialidades o diferido");
-                }
-            }
-            if (cfdisId.getTexto()!= null && !cfdisId.getTexto().isEmpty()) {
-                parametros.put("texto", cfdisId.getTexto());
-            }
-            parametros.put("importeLetra", cfdisId.getImporteLetra());
-            System.out.println("llego hasta aqui");
-            // Antes de crear el archivo PDF
-            System.out.println("Antes de crear el archivo PDF");
-
-            File jasper = new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Reports/AcuseCancelacion.jasper"));
-            JasperPrint jasperPrint = JasperFillManager.fillReport(jasper.getPath(), parametros, new JREmptyDataSource());
-
-            // Después de crear el archivo PDF
-            System.out.println("Después de crear el archivo PDF");
-
-            byte[] pdf = JasperExportManager.exportReportToPdf(jasperPrint);
-            InputStream streamPdf = new ByteArrayInputStream(pdf);
-
-            // Antes de establecer la DefaultStreamedContent
-            System.out.println("Antes de establecer la DefaultStreamedContent");
-
-            downLoadFileC = new DefaultStreamedContent(streamPdf, "document/pdf", "AcuseCancelacion-" +cfdisId.getSerie() + "-" + cfdisId.getFolio() + ".pdf");
-
-            // Después de establecer la DefaultStreamedContent
-            System.out.println("Después de establecer la DefaultStreamedContent");
-    }  catch (Exception ex) {
-    System.out.println("Ocurrió un error al descargar el Acuse de Cancelación");
-    ex.printStackTrace(); // Agrega esta línea para imprimir la traza de la excepción
-    JsfUtil.addErrorMessage("Ocurrió un error al descargar el Acuse de Cancelación");
-}
-
-}
-
     public String importeLetra() {
         NumeroALetra numLetra = new NumeroALetra();
         String importeLetra = String.valueOf(new DecimalFormat("0.00").format(calcularTotal()));
@@ -1337,6 +1383,21 @@ public class RnGcCfdisLineasTblController implements Serializable {
         return emitidos;
     }
 
+    /** Emitidos y, además, los ingresos del usuario guardados sin timbrar, que se corrigen con «Editar conceptos». */
+    public List<RnGcCfdisTbl> obtenerEmitidosYGuardados() {
+        List<RnGcCfdisTbl> lista = new ArrayList<>(cfdisFacade.obtenerSinRespuesta(usuarioFirmado.obtenerIdUsuario()));
+        lista.addAll(cfdisFacade.obtenerIngresosGuardados(usuarioFirmado.obtenerIdUsuario()));
+        List<RnGcCfdisTbl> timbrados = obtenerEmitidos();
+        if (timbrados != null) {
+            for (RnGcCfdisTbl cfdi : timbrados) {
+                if (!lista.contains(cfdi)) { // el administrador ya recibe todos, también los guardados
+                    lista.add(cfdi);
+                }
+            }
+        }
+        return lista;
+    }
+
     public List<RnGcCfdisTbl> obtenerRecibidos() {
         try {
             usuario = usuarioFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario());
@@ -1362,16 +1423,6 @@ public class RnGcCfdisLineasTblController implements Serializable {
         return rfcs;
     }
 
-
-    public void cancelarFactura(RnGcCfdisTbl cfdi) throws Exception {
-        Sefactura sf = mx.com.rocketnegocios.util.ConfigPac.cliente(); // antes: http://www.jonima.com.mx:3014 (ver ConfigPac)
-        SolCancelacion cancelacion = new SolCancelacion();
-        System.out.println("UUID: " + cfdi.getUuid());
-        System.out.println("Certificado: " + Base64.getEncoder().encodeToString(cfdi.getCertificados_Id().getCertificadoSelloDigital()));
-        String respuestaCancelar = sf.cancela(cfdi.getUuid(), Base64.getEncoder().encodeToString(cfdi.getCertificados_Id().getLlavePrivada()),
-                Base64.getEncoder().encodeToString(cfdi.getCertificados_Id().getCertificadoSelloDigital()),
-                Base64.getEncoder().encodeToString(cfdi.getCertificados_Id().getContraseniaLlavePrivada().getBytes()));
-    }
 
     public void buscarCfdi() {
         if (cfdiUuid != null) {
@@ -1561,231 +1612,193 @@ public class RnGcCfdisLineasTblController implements Serializable {
         System.out.println("Fin agregarFactura");
     }
     
-    public void actualizarEstatus() throws IOException, Exception{
-        File cert = new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Archivos/certificado.cer"));
-        FileUtils.writeByteArrayToFile(cert, certificados.getCertificadoSelloDigital());
-
-        File key = new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Archivos/llavePrivada.key"));
-        FileUtils.writeByteArrayToFile(key, certificados.getLlavePrivada());
-        //Sefactura sf = new Sefactura("http://www.jonima.com.mx:3014", "VICA840114RZ4", "VICA840114RZ4"); //Desarrollo
-        Sefactura sf = mx.com.rocketnegocios.util.ConfigPac.cliente(); // antes: https://www.sefactura.com.mx //Produccion (ver ConfigPac)
-        
-        ResultadoCancelacion resCancel = sf.consultaCancelacion(cfdiId.getRfcEmisor(), cfdiId.getRfcReceptor(), cfdiId.getUuid(), cfdiId.getImporte(), motivo, "AFC060520V16", "AFC060520V16");
-        String respuesta = resCancel.getEstado();
-        //String respuesta = sf.cancelaAcuse(cfdiId.getUuid(), key.getPath(), cert.getPath(), certificados.getContraseniaLlavePrivada());
-        System.out.println("respuesta -: codigo estatus: " + resCancel.getCodigoEstatus() + " | estatus: " + resCancel.getEstado() + " | estatusCancel: " + resCancel.getEstatusCancelacion());
-        if(respuesta.contains("Cancelado")){
-            System.out.println("CFDI " + cfdiId.getUuid() + " actualizado");
-            cfdiId.setRespuestaTimbrado("UUID con resultado: 801 - En proceso - UUID CANCELADO CORRECTAMENTE en el UUID: " + cfdiId.getUuid());
-            cfdiId.setEstatus("Cancelado");
+    /**
+     * Pregunta al SAT, por medio de {@code consultaCancelacion}, si ya terminó una cancelación en proceso.
+     * El manual de SeFactura pide esperar 60 segundos después de cancelar y hacer como máximo una consulta
+     * por minuto. La consulta no lleva certificado ni llave, solo el usuario del PAC.
+     */
+    public void actualizarEstatus() {
+        if (cfdiId == null || cfdiId.getUuid() == null) {
+            JsfUtil.addErrorMessage("Seleccione el CFDI");
+            return;
+        }
+        String uuid = cfdiId.getUuid();
+        // Recién cancelado y sin consultas previas, el minuto cuenta desde la solicitud de cancelación.
+        Date ultima = cfdiId.getFechaConsultaEstatus() == null && "En proceso".equals(cfdiId.getEstatus())
+                ? cfdiId.getUltimaFechaActualizacion() : cfdiId.getFechaConsultaEstatus();
+        long espera = CancelacionCfdi.segundosParaConsultar(ultima, new Date());
+        if (espera > 0) {
+            JsfUtil.addErrorMessage("El PAC pide un minuto entre consultas del mismo CFDI. Intente en " + espera + " segundos.");
+            return;
+        }
+        ResultadoCancelacion consulta;
+        try {
+            Sefactura sf = mx.com.rocketnegocios.util.ConfigPac.cliente();
+            consulta = sf.consultaCancelacion(cfdiId.getRfcEmisor(), cfdiId.getRfcReceptor(), uuid, cfdiId.getImporte(), "",
+                    mx.com.rocketnegocios.util.ConfigPac.usuario(), mx.com.rocketnegocios.util.ConfigPac.clave());
+        } catch (Exception ex) {
+            Logger.getLogger(RnGcCfdisLineasTblController.class.getName()).log(Level.WARNING,
+                    "Error al consultar el estatus del CFDI " + uuid, ex);
+            JsfUtil.addErrorMessage("No se pudo consultar el estatus del CFDI " + uuid + "; intente más tarde.");
+            return;
+        }
+        if (consulta == null || consulta.getEstado() == null || consulta.getEstado().trim().isEmpty()) {
+            JsfUtil.addErrorMessage("El SAT no dio el estatus del CFDI " + uuid + "; intente más tarde.");
+            return;
+        }
+        // La primera consulta de cada UUID descuenta un timbre en el PAC; las siguientes no.
+        if (cfdiId.getFechaConsultaEstatus() == null) {
+            descontarTimbre();
+        }
+        cfdiId.setFechaConsultaEstatus(new Date());
+        cfdiId.setEstatusCancelacion(CancelacionCfdi.recortar(consulta.getEstatusCancelacion(), 60));
+        if (CancelacionCfdi.canceladoSegunConsulta(consulta.getEstado())) {
+            cfdiId.setRespuestaTimbrado("UUID con resultado: 801 - En proceso - UUID CANCELADO CORRECTAMENTE en el UUID: " + uuid);
+            boolean regresarSaldo = CancelacionCfdi.cambiarEstatus(cfdiId, "Cancelado");
             cfdiId.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
             cfdiId.setUltimaFechaActualizacion(new Date());
             cfdisFacade.edit(cfdiId);
-            JsfUtil.addSuccessMessage("Estatus: " + cfdiId.getUuid() + " se encuentra cancelado");
-        }else{
-            JsfUtil.addSuccessMessage("Estatus: " + respuesta);
+            if (regresarSaldo) {
+                regresarSaldos(cfdiId);
+            }
+            mx.com.rocketnegocios.entities.RnGcAcusesCancelacionTbl guardado = acuseCancelacionFacade.obtenerPorCfdi(cfdiId);
+            String acuseXml = guardado != null && guardado.getAcuseXml() != null ? null
+                    : CancelacionCfdi.recuperarAcuse(cfdiId.getRfcEmisor(), uuid);
+            if (acuseXml != null) {
+                DescargaAcuse.guardar(acuseCancelacionFacade, cfdiId, "", null, null, null, acuseXml, usuarioFirmado.obtenerIdUsuario());
+            }
+            JsfUtil.addSuccessMessage("El CFDI " + uuid + " se encuentra cancelado"
+                    + (cfdiId.getEstatusCancelacion() == null ? "" : " (" + cfdiId.getEstatusCancelacion() + ")"));
+        } else {
+            // Un pago «En proceso» sin la marca es anterior a ella: su saldo se regresó al pedir la cancelación.
+            boolean rechazada = "En proceso".equals(cfdiId.getEstatus())
+                    && CancelacionCfdi.rechazadaSegunConsulta(consulta.getEstado(), consulta.getEstatusCancelacion());
+            if (rechazada && (!"P".equals(cfdiId.getTipoComprobante()) || cfdiId.isSaldoPorRegresar())) {
+                CancelacionCfdi.cambiarEstatus(cfdiId, "Timbrado");
+                cfdiId.setRespuestaTimbrado("Cancelación no aceptada (" + cfdiId.getEstatusCancelacion() + "); el CFDI sigue vigente");
+            } else if (rechazada) {
+                JsfUtil.addErrorMessage("El receptor no aceptó cancelar este pago y sigue vigente, pero el saldo de sus facturas "
+                        + "ya se había regresado. Avise a soporte para corregirlo.");
+            }
+            cfdisFacade.edit(cfdiId);
+            JsfUtil.addSuccessMessage(CancelacionCfdi.mensajeConsulta(uuid, consulta.getCodigoEstatus(),
+                    consulta.getEstado(), consulta.getEstatusCancelacion()));
         }
     }
 
+    /**
+     * Cancela la factura o el pago elegido con {@code cancelacion40}. Con el motivo 01 manda el UUID que
+     * sustituye; con 02, 03 y 04 el SAT pide que ese folio no vaya. Solo cambia el CFDI si el PAC
+     * responde que se canceló o que quedó en proceso.
+     */
     public void cancelarComplemento() {
+        downLoadFileC = null; // si no, se descargaría el PDF de la cancelación anterior
+        if (cfdiId == null || cfdiId.getUuid() == null || certificados == null) {
+            JsfUtil.addErrorMessage("Seleccione el CFDI y el certificado");
+            return;
+        }
+        String uuid = cfdiId.getUuid();
+        String error = CancelacionCfdi.validarFactura(motivo, uuidRelacionado, uuid, cfdiId.getRfcReceptor());
+        if (error != null) {
+            JsfUtil.addErrorMessage(error);
+            return;
+        }
+        String estatus = null;
         try {
-            System.out.println("DatosFactura: " + cfdiId);
-            if (cfdiId != null) {
-                System.out.println("tipoComprobante: " + cfdiId.getTipoComprobante());
-                if (cfdiId.getTipoComprobante().equals("P")) {
-                    usuario = usuarioFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario());
-                    List<RnGcTimbresTbl> timbres = new ArrayList<>();
-                    timbres = timbresFacade.obtenerTimbre("Proveedor", usuario);
-                    if (timbres != null && !timbres.isEmpty()) {
-                        System.out.println("Timbres: " + timbres.get(0).getTimbresRestantes());
-
-                        File cert = new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Archivos/certificado.cer"));
-                        FileUtils.writeByteArrayToFile(cert, certificados.getCertificadoSelloDigital());
-
-                        File key = new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Archivos/llavePrivada.key"));
-                        FileUtils.writeByteArrayToFile(key, certificados.getLlavePrivada());
-
-                        //Sefactura sf = new Sefactura("http://www.jonima.com.mx:3014", "VICA840114RZ4", "VICA840114RZ4"); //Desarrollo
-                        Sefactura sf = mx.com.rocketnegocios.util.ConfigPac.cliente(); // antes: https://www.sefactura.com.mx //Produccion (ver ConfigPac)
-                        
-                        System.out.println("dato 1 :" + cfdiId.getUuid());
-                        System.out.println("dato 2: " + motivo );
-                        String respuesta;
-                        ////respuesta = "UUID CANCELADO CORRECTAMENTE"; ////////emmanuel
-                        if(motivo.equals(01)){
-                            System.out.println("|"+cfdiId.getUuid()+"|"+ motivo+"|" + uuidRelacionado +"|");
-                            // Se espera la siguiente estructura en el atributo uuids: |UUID|Motivo|FolioSustitucion|
-                        respuesta = sf.cancelacion40(cfdiId.getUuid(), motivo, uuidRelacionado, key.getPath(), cert.getPath(), certificados.getContraseniaLlavePrivada(),cfdiId.getRfcEmisor(),cfdiId.getRfcReceptor(),cfdiId.getImporte());
-                        }else{
-                            System.out.println("|"+cfdiId.getUuid()+"|"+motivo+"|"+"|");
-                            // Se espera la siguiente estructura en el atributo uuids: |UUID|Motivo||
-                            //respuesta = sf.cancela("|"+cfdiId.getUuid()+"|"+motivo+"|"+"|", key.getPath(), cert.getPath(), certificados.getContraseniaLlavePrivada());
-                        respuesta = sf.cancelacion40(cfdiId.getUuid(), motivo, "", key.getPath(), cert.getPath(), certificados.getContraseniaLlavePrivada(),cfdiId.getRfcEmisor(),cfdiId.getRfcReceptor(),cfdiId.getImporte());
-                        }
-                        System.out.println("respuesta: " + respuesta);
-                        if (respuesta.contains("UUID CANCELADO CORRECTAMENTE")) {
-                            cfdiId.setRespuestaTimbrado(respuesta);
-                            cfdiId.setEstatus("Cancelado");
-                            cfdiId.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
-                            cfdiId.setUltimaFechaActualizacion(new Date());
-                            cfdisFacade.edit(cfdiId);
-                            
-                            
-                            descargaCancelado2(cfdiId);
-
-                            listaPagosRelacionados = pagosRelacionadosFacade.obtenerPagosRelacionado(cfdiId);
-                            if (listaPagosRelacionados != null && !listaPagosRelacionados.isEmpty()) {
-                                for (RnGcPagosRelacionadosTbl pagoRelacionado : listaPagosRelacionados) {
-                                    RnGcCfdisTbl cfdi = new RnGcCfdisTbl();
-                                    cfdi = cfdisFacade.obtenerPorUuid(pagoRelacionado.getIdDocumento());
-                                    cfdi.setSaldoPagado(cfdi.getSaldoPagado() - (pagoRelacionado.getImporteSaldoAnterior() - pagoRelacionado.getImporteInsoluto()));
-                                    cfdi.setSaldoInsoluto(cfdi.getSaldoInsoluto() + (pagoRelacionado.getImporteSaldoAnterior() - pagoRelacionado.getImporteInsoluto()));
-                                    cfdi.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
-                                    cfdi.setUltimaFechaActualizacion(new Date());
-                                    cfdi = cfdisFacade.refreshFromDB(cfdi);
-                                }
-                            } else {
-                                System.out.println("Else de lista pago relacionado 1");
-                                cfdiId = new RnGcCfdisTbl();
-                                certificados = new RnGcCertificadosTbl();
-                            }
-                            timbres.get(0).setTimbresRestantes(timbres.get(0).getTimbresRestantes() - 1);
-                            timbres.get(0).setTimbresUsados(timbres.get(0).getTimbresUsados() + 1);
-                            timbres.get(0).setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
-                            timbres.get(0).setUltimaFechaActualizacion(new Date());
-                            timbresFacade.edit(timbres.get(0));
-                            System.out.println("El CFDI con el UUID " + cfdiId.getUuid() + " fue cancelado correctamente");
-                            JsfUtil.addSuccessMessage("El CFDI con el UUID " + cfdiId.getUuid() + " fue cancelado correctamente");
-                            
-                            cfdiId = new RnGcCfdisTbl();
-                            certificados = new RnGcCertificadosTbl();
-                        } else if (respuesta.contains("En proceso")) {
-                            cfdiId.setRespuestaTimbrado(respuesta);
-                            cfdiId.setEstatus("En proceso");
-                            cfdiId.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
-                            cfdiId.setUltimaFechaActualizacion(new Date());
-                            cfdisFacade.edit(cfdiId);
-
-                            listaPagosRelacionados = pagosRelacionadosFacade.obtenerPagosRelacionado(cfdiId);
-                            if (listaPagosRelacionados != null && !listaPagosRelacionados.isEmpty()) {
-                                for (RnGcPagosRelacionadosTbl pagoRelacionado : listaPagosRelacionados) {
-                                    RnGcCfdisTbl cfdi = new RnGcCfdisTbl();
-                                    cfdi = cfdisFacade.obtenerPorUuid(pagoRelacionado.getIdDocumento());
-                                    cfdi.setSaldoPagado(cfdi.getSaldoPagado() - (pagoRelacionado.getImporteSaldoAnterior() - pagoRelacionado.getImporteInsoluto()));
-                                    cfdi.setSaldoInsoluto(cfdi.getSaldoInsoluto() + (pagoRelacionado.getImporteSaldoAnterior() - pagoRelacionado.getImporteInsoluto()));
-                                    cfdi.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
-                                    cfdi.setUltimaFechaActualizacion(new Date());
-                                    cfdi = cfdisFacade.refreshFromDB(cfdi);
-                                }
-                            } else {
-                                System.out.println("Else de lista pago relacionado - en proceso -");
-                                cfdiId = new RnGcCfdisTbl();
-                                certificados = new RnGcCertificadosTbl();
-                            }
-                            timbres.get(0).setTimbresRestantes(timbres.get(0).getTimbresRestantes() - 1);
-                            timbres.get(0).setTimbresUsados(timbres.get(0).getTimbresUsados() + 1);
-                            timbres.get(0).setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
-                            timbres.get(0).setUltimaFechaActualizacion(new Date());
-                            timbresFacade.edit(timbres.get(0));
-                            System.out.println("El CFDI con el UUID " + cfdiId.getUuid() + " esta en proceso de cancelación");
-                            JsfUtil.addSuccessMessage("El CFDI con el UUID " + cfdiId.getUuid() + " esta en proceso de cancelación");
-                            cfdiId = new RnGcCfdisTbl();
-                            certificados = new RnGcCertificadosTbl();
-                        }else{
-                            System.out.println("El CFDI con el UUID " + cfdiId.getUuid() + " no se pudo cancelar");
-                            JsfUtil.addErrorMessage("El CFDI con el UUID " + cfdiId.getUuid() + " no se pudo cancelar");
-                            cfdiId = new RnGcCfdisTbl();
-                            certificados = new RnGcCertificadosTbl();
-                        }
-                    } else {
-                        System.out.println("No tienes timbres restantes");
-                        JsfUtil.addErrorMessage("No tienes timbres restantes para realizar la operación");
-                        cfdiId = new RnGcCfdisTbl();
-                        certificados = new RnGcCertificadosTbl();
-                    }
-                } else {
-                    usuario = usuarioFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario());
-                    List<RnGcTimbresTbl> timbres = new ArrayList<>();
-                    timbres = timbresFacade.obtenerTimbre("Proveedor", usuario);
-                    if (timbres != null && !timbres.isEmpty()) {
-                        File cert = new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Archivos/certificado.cer"));
-                        FileUtils.writeByteArrayToFile(cert, certificados.getCertificadoSelloDigital());
-                        
-                        File key = new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Archivos/llavePrivada.key"));
-                        FileUtils.writeByteArrayToFile(key, certificados.getLlavePrivada());
-                        
-                        //Sefactura sf = new Sefactura("http://www.jonima.com.mx:3014", "VICA840114RZ4", "VICA840114RZ4"); //Desarrollo
-                        Sefactura sf = mx.com.rocketnegocios.util.ConfigPac.cliente(); // antes: https://www.sefactura.com.mx //Produccion (ver ConfigPac)
-
-                        System.out.println("dato 1: " + cfdiId.getUuid());
-                        System.out.println("dato 2: " + motivo );
-                        String respuesta;
- //                       respuesta ="UUID CANCELADO CORRECTAMENTE";
-                        if(motivo.equals("01")){
-                            System.out.println("--------- Cancelacion40 ---------");
-                            System.out.println("--------- con sustitucion ---------");
-                            System.out.println("|"+cfdiId.getUuid()+"|"+ motivo+"|" + uuidRelacionado +"|");
-                            // Se espera la siguiente estructura en el atributo uuids: |UUID|Motivo|FolioSustitucion|
-                        respuesta = sf.cancelacion40(cfdiId.getUuid(), motivo, uuidRelacionado, key.getPath(), cert.getPath(), certificados.getContraseniaLlavePrivada(),cfdiId.getRfcEmisor(),cfdiId.getRfcReceptor(),cfdiId.getImporte());
-                        }else{
-                            System.out.println("--------- Cancelacion40 ---------");
-                            System.out.println("|"+cfdiId.getUuid()+"|"+motivo+"|"+"|");
-                            //Se espera la siguiente estructura en el atributo uuids: |UUID|Motivo||
-                            //respuesta = sf.cancela("|"+cfdiId.getUuid()+"|"+motivo+"|"+"|", key.getPath(), cert.getPath(), certificados.getContraseniaLlavePrivada());
-                        respuesta = sf.cancelacion40(cfdiId.getUuid(), motivo, "", key.getPath(), cert.getPath(), certificados.getContraseniaLlavePrivada(),cfdiId.getRfcEmisor(),cfdiId.getRfcReceptor(),cfdiId.getImporte());
-                        }
-                        System.out.println("respuesta: " + respuesta);
-                        if(respuesta.contains("UUID CANCELADO CORRECTAMENTE")){
-                            cfdiId.setRespuestaTimbrado(respuesta);
-                            cfdiId.setEstatus("Cancelado");
-                            cfdiId.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
-                            cfdiId.setUltimaFechaActualizacion(new Date());
-                            cfdisFacade.edit(cfdiId);
-
-                            timbres.get(0).setTimbresRestantes(timbres.get(0).getTimbresRestantes() - 1);
-                            timbres.get(0).setTimbresUsados(timbres.get(0).getTimbresUsados() + 1);
-                            timbres.get(0).setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
-                            timbres.get(0).setUltimaFechaActualizacion(new Date());
-                            timbresFacade.edit(timbres.get(0));
-                            System.out.println("El CFDI con el UUID " + cfdiId.getUuid() + " fue cancelado correctamente");
-                            JsfUtil.addSuccessMessage("El CFDI con el UUID " + cfdiId.getUuid() + " fue cancelado correctamente");
-                        }else if(respuesta.contains("En proceso")){
-                            cfdiId.setRespuestaTimbrado(respuesta);
-                            cfdiId.setEstatus("En proceso");
-                            cfdiId.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
-                            cfdiId.setUltimaFechaActualizacion(new Date());
-                            cfdisFacade.edit(cfdiId);
-
-                            timbres.get(0).setTimbresRestantes(timbres.get(0).getTimbresRestantes() - 1);
-                            timbres.get(0).setTimbresUsados(timbres.get(0).getTimbresUsados() + 1);
-                            timbres.get(0).setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
-                            timbres.get(0).setUltimaFechaActualizacion(new Date());
-                            timbresFacade.edit(timbres.get(0));
-                            System.out.println("El CFDI con el UUID " + cfdiId.getUuid() + " esta en proceso de cancelación");
-                            JsfUtil.addSuccessMessage("El CFDI con el UUID " + cfdiId.getUuid() + " esta en proceso de cancelación");
-                        }else{
-                            System.out.println("El CFDI con el UUID " + cfdiId.getUuid() + " no se pudo cancelar");
-                            JsfUtil.addErrorMessage("El CFDI con el UUID " + cfdiId.getUuid() + " no se pudo cancelar");
-                        }
-                        cfdiSustitucion = new RnGcCfdisTbl();
-                        cfdiId = new RnGcCfdisTbl();
-                        certificados = new RnGcCertificadosTbl();
-                    } else {
-                        System.out.println("No tienes timbres restantes");
-                        JsfUtil.addErrorMessage("No tienes timbres restantes para realizar la operación");
-                        cfdiId = new RnGcCfdisTbl();
-                        certificados = new RnGcCertificadosTbl();
-                    }
-                }
-            } else {
-                System.out.println("No se selecciono CFDI");
-                JsfUtil.addErrorMessage("No se selecciono CFDI");
+            usuario = usuarioFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario());
+            List<RnGcTimbresTbl> timbresUsuario = timbresFacade.obtenerTimbre("Proveedor", usuario);
+            if (timbresUsuario == null || timbresUsuario.isEmpty()) {
+                JsfUtil.addErrorMessage("No tienes timbres restantes para realizar la operación");
+                return;
             }
+            String folio = CancelacionCfdi.folioParaEnviar(motivo, uuidRelacionado);
+            String respuesta = cancelarEnPac(folio);
+            System.out.println("respuesta: " + respuesta);
+            estatus = CancelacionCfdi.estatusFactura(respuesta);
+            if (estatus == null) {
+                JsfUtil.addErrorMessage("El CFDI con el UUID " + uuid + " no se pudo cancelar. Respuesta del PAC: "
+                        + (respuesta == null || respuesta.trim().isEmpty() ? "sin respuesta" : respuesta));
+                return;
+            }
+            CancelacionCfdi.Resultado resultado = CancelacionCfdi.interpretar(respuesta);
+            cfdiId.setRespuestaTimbrado(resultado.getAcuseXml() != null ? CancelacionCfdi.RESPUESTA_CANCELADO
+                    : respuesta.substring(0, Math.min(respuesta.length(), 250)));
+            boolean regresarSaldo = CancelacionCfdi.cambiarEstatus(cfdiId, estatus);
+            if ("En proceso".equals(estatus) && cfdiId.getFechaConsultaEstatus() != null) {
+                cfdiId.setFechaConsultaEstatus(new Date()); // SeFactura pide esperar un minuto después de cancelar
+            }
+            cfdiId.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
+            cfdiId.setUltimaFechaActualizacion(new Date());
+            cfdisFacade.edit(cfdiId);
+
+            // Un CFDI que ya estaba cancelado (202) no gasta otro timbre
+            if (!resultado.isCancelado() || resultado.isDescontarTimbre()) {
+                RnGcTimbresTbl timbre = timbresUsuario.get(0);
+                timbre.setTimbresRestantes(timbre.getTimbresRestantes() - 1);
+                timbre.setTimbresUsados(timbre.getTimbresUsados() + 1);
+                timbre.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
+                timbre.setUltimaFechaActualizacion(new Date());
+                timbresFacade.edit(timbre);
+            }
+            // Con 202 la respuesta no trae el acuse: se pide aparte.
+            String acuseXml = resultado.getAcuseXml() != null || !"Cancelado".equals(estatus) ? resultado.getAcuseXml()
+                    : CancelacionCfdi.recuperarAcuse(cfdiId.getRfcEmisor(), uuid);
+            // «En proceso» no trae acuse: se guarda la solicitud para que después salga con su motivo
+            DescargaAcuse.guardar(acuseCancelacionFacade, cfdiId, motivo, folio, resultado.getCodigo(),
+                    certificados.getNumeroCertificado(), acuseXml, usuarioFirmado.obtenerIdUsuario());
+            if ("P".equals(cfdiId.getTipoComprobante())) {
+                if (regresarSaldo) {
+                    regresarSaldos(cfdiId);
+                }
+                if ("Cancelado".equals(estatus)) {
+                    descargaCancelado2(cfdiId);
+                }
+            }
+            JsfUtil.addSuccessMessage("El CFDI con el UUID " + uuid
+                    + ("Cancelado".equals(estatus) ? " fue cancelado correctamente" : " esta en proceso de cancelación"));
         } catch (Exception ex) {
-            System.out.println("Error durante la cancelacion del timbre: " + ex.getLocalizedMessage());
-            JsfUtil.addErrorMessage("Error durante la cancelacion del timbre");
+            Logger.getLogger(RnGcCfdisLineasTblController.class.getName()).log(Level.WARNING,
+                    "Error al cancelar el CFDI " + uuid, ex);
+            JsfUtil.addErrorMessage(estatus == null ? "Error durante la cancelacion del timbre"
+                    : "El PAC recibió la cancelación del CFDI " + uuid + ", pero faltó guardar parte de sus datos. Avise a soporte.");
+        } finally {
+            motivo = "";
+            uuidRelacionado = "";
+            cfdiSustitucion = new RnGcCfdisTbl();
+            listaCfdisSustitucion = new ArrayList<>();
             cfdiId = new RnGcCfdisTbl();
             certificados = new RnGcCertificadosTbl();
+        }
+    }
+
+    /** Llama al PAC (o al simulado). El certificado va en memoria: la llave no se escribe en la carpeta web. */
+    private String cancelarEnPac(String folio) throws Exception {
+        if (mx.com.rocketnegocios.util.PacSimulado.activo()) {
+            return mx.com.rocketnegocios.util.PacSimulado.cancelar(cfdiId.getUuid(), motivo, folio, cfdiId.getRfcEmisor());
+        }
+        return mx.com.rocketnegocios.util.ConfigPac.cliente().cancelacion40(cfdiId.getUuid(), motivo, folio,
+                certificados.getLlavePrivada(), certificados.getCertificadoSelloDigital(),
+                certificados.getContraseniaLlavePrivada(), cfdiId.getRfcEmisor(), cfdiId.getRfcReceptor(), cfdiId.getImporte());
+    }
+
+    /** Al cancelar un pago, las facturas que pagaba recuperan su saldo pendiente y su número de parcialidad. */
+    private void regresarSaldos(RnGcCfdisTbl pago) {
+        listaPagosRelacionados = pagosRelacionadosFacade.obtenerPagosRelacionado(pago);
+        if (listaPagosRelacionados == null) {
+            return;
+        }
+        for (RnGcPagosRelacionadosTbl pagoRelacionado : listaPagosRelacionados) {
+            RnGcCfdisTbl factura = cfdisFacade.obtenerPorUuid(pagoRelacionado.getIdDocumento());
+            if (factura == null) {
+                continue; // la factura pagada no está en el sistema
+            }
+            if (pagosRelacionadosFacade.saldoTomadoPorSustituto(pago.getUuid(), factura.getUuid())) {
+                continue; // el pago que lo sustituye ya descontó este del saldo
+            }
+            FacturarController.quitarPago(factura, pagoRelacionado);
+            factura.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
+            factura.setUltimaFechaActualizacion(new Date());
+            cfdisFacade.refreshFromDB(factura);
         }
     }
 
@@ -1795,9 +1808,14 @@ public class RnGcCfdisLineasTblController implements Serializable {
         return fecha;
     }
 
+    /** «Actualizar» está inactivo como «Cancelar», salvo con la cancelación «En proceso», que se consulta en el SAT. */
+    public boolean sinConsulta(RnGcCfdisTbl cfdi) {
+        return estadoCFDI(cfdi) && !(cfdi != null && "En proceso".equals(cfdi.getEstatus()));
+    }
+
     public boolean estadoCFDI(RnGcCfdisTbl cfdi) {
         boolean valor = true;
-        if (cfdi != null && cfdi.getRespuestaTimbrado() != null
+        if (cfdi != null && cfdi.getRespuestaTimbrado() != null && !"Cancelado".equals(cfdi.getEstatus())
                 && !cfdi.getRespuestaTimbrado().contains("UUID con resultado: 801 - En proceso - UUID CANCELADO CORRECTAMENTE en el UUID: ")
                 && !cfdi.getRespuestaTimbrado().contains("3004 - 202 - UUID previamente cancelado en el UUID: ")) {
             valor = false;
@@ -1820,11 +1838,30 @@ public class RnGcCfdisLineasTblController implements Serializable {
     public void buscarFacturasRFCFecha(){
         cfdiSustitucion = new RnGcCfdisTbl();
         listaCfdisSustitucion = new ArrayList();
-        List<RnGcCfdisTbl> lista = cfdisFacade.obtenerXRFCReceptorFecha(cfdiId.getRfcReceptor(), ini, fin);
-        if(lista != null && !lista.isEmpty()){
-            listaCfdisSustitucion = lista;
-        }else
+        Date desde = ini != null ? ini : new Date(0);
+        // La fecha final incluye todo el día: lo normal es cancelar el mismo día en que se emite el sustituto
+        Date hasta = RnGcSolicitudesDescargaSatTblController.finDelDia(fin != null ? fin : new Date());
+        List<RnGcCfdisTbl> lista = cfdisFacade.obtenerXRFCReceptorFecha(cfdiId.getRfcReceptor(), desde, hasta);
+        listaCfdisSustitucion = posiblesSustitutos(lista, cfdiId);
+        if (listaCfdisSustitucion.isEmpty()) {
             JsfUtil.addErrorMessage("No se encontraron facturas");
+        }
+    }
+
+    /** El sustituto es otro CFDI vigente del mismo emisor y tipo, ya timbrado (motivo 01, esquema de cancelación del SAT). */
+    static List<RnGcCfdisTbl> posiblesSustitutos(List<RnGcCfdisTbl> cfdis, RnGcCfdisTbl aCancelar) {
+        List<RnGcCfdisTbl> sustitutos = new ArrayList<>();
+        if (cfdis != null) {
+            for (RnGcCfdisTbl cfdi : cfdis) {
+                if (cfdi.getUuid() != null && !cfdi.getUuid().equalsIgnoreCase(aCancelar.getUuid())
+                        && "Timbrado".equals(cfdi.getEstatus())
+                        && java.util.Objects.equals(cfdi.getRfcEmisor(), aCancelar.getRfcEmisor())
+                        && java.util.Objects.equals(cfdi.getTipoComprobante(), aCancelar.getTipoComprobante())) {
+                    sustitutos.add(cfdi);
+                }
+            }
+        }
+        return sustitutos;
     }
     
     public void limpiarListaSustitucion(){
@@ -1834,7 +1871,19 @@ public class RnGcCfdisLineasTblController implements Serializable {
 
 
 
+    /** Descarga el acuse de cancelación de la factura o el pago: en PDF, o el XML con el sello del SAT. */
+    public void descargarAcuse(boolean pdf) {
+        downLoadFileC = null;
+        mx.com.rocketnegocios.entities.RnGcAcusesCancelacionTbl acuse = DescargaAcuse.obtener(acuseCancelacionFacade, cfdiId,
+                cfdiId.getRfcEmisor(), usuarioFirmado.obtenerIdUsuario());
+        if (acuse != null) {
+            downLoadFileC = pdf ? DescargaAcuse.archivoPdf(acuse, cfdiId, imagenesFacade) : DescargaAcuse.archivoXml(acuse, cfdiId);
+        }
+    }
+
+/** PDF de la factura o el pago con la marca «CANCELADO»; el acuse del SAT se baja con {@link #descargarAcuse}. */
 public void descargaCancelado2(RnGcCfdisTbl cfdisId) {
+    downLoadFileC = null; // si falla, no se vuelve a bajar el archivo de otro CFDI
     if (cfdisId != null) {
         try {
             archivo = archivosFacade.obtenerArchivo(cfdisId);
@@ -1887,7 +1936,7 @@ public void descargaCancelado2(RnGcCfdisTbl cfdisId) {
                 InputStream streamPdf = new ByteArrayInputStream(modifiedPdfStream.toByteArray());
 
                 // Crear el archivo descargable
-                downLoadFileC = new DefaultStreamedContent(streamPdf, "application/pdf", "archivo_con_marca_de_agua.pdf");
+                downLoadFileC = new DefaultStreamedContent(streamPdf, "application/pdf", cfdisId.getUuid() + "_CANCELADO.pdf");
 
                // JsfUtil.addSuccessMessage("Archivo PDF descargado con marca de agua");
                 archivo = new RnGcArchivosTbl();

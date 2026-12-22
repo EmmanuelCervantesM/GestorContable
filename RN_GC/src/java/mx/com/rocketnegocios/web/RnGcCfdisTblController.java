@@ -496,13 +496,60 @@ public class RnGcCfdisTblController implements Serializable {
         try {
             itemsEmitidos = new ArrayList<>();
             usuarioId = usuarioFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario());
-            itemsEmitidos = getFacade().obtenerCfdisParaComplementos(Rfc);
+            itemsEmitidos = conFolioFiscal(getFacade().obtenerParaRelacionar(Rfc));
+            if (!usuarioFirmado.esAdministrador()) {
+                itemsEmitidos = emitidosPor(itemsEmitidos, obtenerRfcsAlcance());
+            }
         } catch (Exception ex) {
             ex.printStackTrace();
+            itemsEmitidos = new ArrayList<>();
         }
         return itemsEmitidos;
     }
+
+    static List<RnGcCfdisTbl> conFolioFiscal(List<RnGcCfdisTbl> cfdis) {
+        List<RnGcCfdisTbl> timbrados = new ArrayList<>();
+        for (RnGcCfdisTbl cfdi : cfdis) {
+            if (mx.com.rocketnegocios.util.TimbradoUtil.esUuid(cfdi.getUuid())) {
+                timbrados.add(cfdi);
+            }
+        }
+        return timbrados;
+    }
+
+    /** Deja solo los CFDI de los emisores del usuario: un mismo receptor puede tener facturas de otras cuentas. */
+    static List<RnGcCfdisTbl> emitidosPor(List<RnGcCfdisTbl> cfdis, List<String> rfcsEmisores) {
+        List<RnGcCfdisTbl> propios = new ArrayList<>();
+        if (cfdis != null && rfcsEmisores != null) {
+            for (RnGcCfdisTbl cfdi : cfdis) {
+                if (rfcsEmisores.contains(cfdi.getRfcEmisor())) {
+                    propios.add(cfdi);
+                }
+            }
+        }
+        return propios;
+    }
     
+    /** Pagos timbrados y vigentes del receptor: son los que un pago nuevo puede sustituir con la relación 04. */
+    public List<RnGcCfdisTbl> obtenerPagosParaRelacionar(String rfcReceptor) {
+        itemsEmitidos = pagosSustituibles(obtenerEmitidos(), rfcReceptor);
+        return itemsEmitidos;
+    }
+
+    static List<RnGcCfdisTbl> pagosSustituibles(List<RnGcCfdisTbl> emitidos, String rfcReceptor) {
+        List<RnGcCfdisTbl> pagos = new ArrayList<>();
+        if (emitidos != null && rfcReceptor != null) {
+            for (RnGcCfdisTbl cfdi : emitidos) {
+                if ("P".equals(cfdi.getTipoComprobante()) && rfcReceptor.equals(cfdi.getRfcReceptor())
+                        && cfdi.getUuid() != null && "Timbrado".equals(cfdi.getEstatus())) {
+                    pagos.add(cfdi);
+                }
+            }
+        }
+        java.util.Collections.reverse(pagos);
+        return pagos;
+    }
+
     public List<RnGcCfdisTbl> obtenerPPD() {
         try {
             usuarioId = usuarioFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario());

@@ -50,6 +50,7 @@ import mx.com.rocketnegocios.entities.RnGcCfdisTbl;
 import mx.com.rocketnegocios.entities.RnGcDireccionesUsuariosTbl;
 import mx.com.rocketnegocios.entities.RnGcPersonasTbl;
 import mx.com.rocketnegocios.entities.RnGcUsuariosTbl;
+import mx.com.rocketnegocios.util.ImagenesImpreso;
 import mx.com.rocketnegocios.util.UsuarioFirmado;
 import mx.com.rocketnegocios.util.listanegra.CoincidenciaListaNegra;
 import mx.com.rocketnegocios.web.util.JsfUtil;
@@ -681,6 +682,10 @@ public class FacturarNominaController implements Serializable {
     }
 
     private void persist(PersistAction persistAction, String successMessage) throws Exception {
+        if (persistAction != PersistAction.DELETE && personas == null) {
+            JsfUtil.addErrorMessage(SIN_RECEPTOR);
+            return;
+        }
         if (cfdisId != null && personas != null) {
             setEmbeddableKeysExist();
             try {
@@ -726,11 +731,16 @@ public class FacturarNominaController implements Serializable {
                                     parcialidad = 0;
                                     saldoIinsoluto = 0.0;
                                     if (cfdisId.getSerie() != null && cfdisId.getFolio() != null) {
-                                        folio = obtenerFolioPorUsuarioSerie(cfdisId.getSerie()).get(0);
-                                        folio.setFolio(folio.getFolio() + 1);
-                                        folio.setUltimaFechaActualizacion(new Date());
-                                        folioSerieFacade.edit(folio);
-                                        itemsFolio.clear();
+                                        // R12: ya timbrado, una serie sin folio registrado no debe cortar el guardado.
+                                        RnGcFolioserieTbl registrado = mx.com.rocketnegocios.util.TimbradoUtil.primerFolio(
+                                                obtenerFolioPorUsuarioSerie(cfdisId.getSerie()));
+                                        if (registrado != null) {
+                                            folio = registrado;
+                                            folio.setFolio(folio.getFolio() + 1);
+                                            folio.setUltimaFechaActualizacion(new Date());
+                                            folioSerieFacade.edit(folio);
+                                            itemsFolio.clear();
+                                        }
                                     }
                                     if (cfdisId.getTipoComprobante().equals("I") || cfdisId.getTipoComprobante().equals("E")
                                             || cfdisId.getTipoComprobante().equals("T")) {
@@ -768,20 +778,42 @@ public class FacturarNominaController implements Serializable {
                                     firmas = new RnGcFirmasTbl();
                                     cfdisLineas = new ArrayList<>();
                                     itemsFactura = new ArrayList<>();
-                                    cfdisId.setFolio(null);
-                                    cfdisId = cfdisFacade.refreshFromDB(cfdisId);
+                                    if (mx.com.rocketnegocios.util.TimbradoUtil.esUuid(cfdisId.getUuid())) {
+                                        // R6: el PAC ya timbró. No se borra el folio ni se dice que falló; se reintenta lo esencial.
+                                        try {
+                                            cfdisId = cfdisFacade.refreshFromDB(cfdisId);
+                                            archivo.setCfdiId(cfdisId);
+                                            archivo = archivosFacade.refreshFromDB(archivo);
+                                        } catch (Exception eGuardar) {
+                                            Logger.getLogger(FacturarNominaController.class.getName()).log(Level.SEVERE,
+                                                    "No se pudo guardar el CFDI timbrado", eGuardar);
+                                        }
+                                        Logger.getLogger(FacturarNominaController.class.getName()).log(Level.SEVERE,
+                                                "CFDI timbrado con UUID " + cfdisId.getUuid() + " con datos sin guardar. XML timbrado: "
+                                                + cfdisId.getXmlTrama(), ex);
+                                        JsfUtil.addErrorMessage("El CFDI se timbró con UUID " + cfdisId.getUuid()
+                                                + ", pero faltó guardar parte de sus datos. No lo vuelva a timbrar; avise a soporte.");
+                                    } else {
+                                        cfdisId.setFolio(null);
+                                        cfdisId = cfdisFacade.refreshFromDB(cfdisId);
+                                        JsfUtil.addErrorMessage("Error al intentar el timbrado");
+                                    }
                                     cfdisId = new RnGcCfdisTbl();
                                     listaCfdisRelacionados = new ArrayList<>();
                                     listaCfdis = new ArrayList<>();
                                     listaImpuestosCfdis = new ArrayList<>();
                                     listaImpuestosCfdisXLinea = new ArrayList<>();
-                                    JsfUtil.addErrorMessage("Error al intentar el timbrado");
                                 }
                             } else {
                                 try {
-                                    JsfUtil.addErrorMessage("Error al intentar el timbrado");
+                                    // R5: sin respuesta del PAC conserva el folio, que ya va en el XML enviado.
+                                    boolean sinRespuesta = mx.com.rocketnegocios.util.TimbradoUtil.sinRespuesta(cfdisId);
+                                    JsfUtil.addErrorMessage(sinRespuesta ? FacturarController.SIN_RESPUESTA_GUARDADO
+                                            : "Error al intentar el timbrado");
                                     System.out.println(cfdisId.getRespuestaTimbrado());
-                                    cfdisId.setFolio(null);
+                                    if (!sinRespuesta) {
+                                        cfdisId.setFolio(null);
+                                    }
                                     cfdisId = cfdisFacade.refreshFromDB(cfdisId);
                                     if (cfdisId.getSerie() != null && cfdisId.getFolio() != null) {
                                         folio = obtenerFolioPorUsuarioSerie(cfdisId.getSerie()).get(0);
@@ -1385,23 +1417,20 @@ public class FacturarNominaController implements Serializable {
     }
 
     public void verPDF(ActionEvent actionEvent) throws Exception {
+        try (ImagenesImpreso imagenes = new ImagenesImpreso(obtenerImagen(), null)) { // sin timbre no hay QR
+            verPDF(imagenes);
+        }
+    }
+
+    private void verPDF(ImagenesImpreso imagenes) throws Exception {
         System.out.println("ENTRO A VISUALIZAR LA FACURA PREVIA IngreEgre");
         System.out.println("RFCEmisor: " + cfdisId.getRfcEmisor());
         System.out.println("UsoCFDI: " + cfdisId.getUsoCfdi());
         System.out.println("RegimenFiscal: " + cfdisId.getClaveRegimenFiscal());
-        FileOutputStream fos = new FileOutputStream(new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/images/responsivo.png")));
-        fos.write(obtenerImagen());
-        fos.close();
         RnGcUsuariosTbl emisor = new RnGcUsuariosTbl();
         emisor = usuariosFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario());
         cfdisId.setRfcEmisor(emisor.getRfc());
         cfdisId.setNombreEmisor(emisor.getNombreCompleto());
-        String imagenLogo = FacesContext.getCurrentInstance()
-                .getExternalContext()
-                .getRealPath("/resources/images/responsivo.png");//*/
-        String imagenqr = FacesContext.getCurrentInstance()
-                .getExternalContext()
-                .getRealPath("/resources/images/qr.png");
         //Crea el Map para setear los valores de la factura
         //HttpServletResponse response = (HttpServletResponse) FacesContext.getCurrentInstance().getExternalContext().getResponse();
         //response.addHeader("Content-disposition", "attachment; fileName=Factura_" + cfdisId.getRfcEmisor() + new SimpleDateFormat("dd-MM-yyyy'T'HH:mm:ss").format(cfdisId.getFechaExpedicion()) + ".pdf");
@@ -1421,8 +1450,7 @@ public class FacturarNominaController implements Serializable {
             parametros.put("NoSerie_CSD", cfdisId.getSerie());
             parametros.put("CodigoPostal", cfdisId.getLugarExpedicion());
             parametros.put("FechaHora_Emision", new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss").format(cfdisId.getFechaExpedicion()));
-            parametros.put("QR", imagenqr);
-            parametros.put("Logo", imagenLogo);
+            parametros.put("Logo", imagenes.getLogo());
 
             parametros.put("EfectoComprobante", "N - Nómina");
             parametros.put("Uso_CFDI", "P01 - Por definir");
@@ -1437,7 +1465,7 @@ public class FacturarNominaController implements Serializable {
                         parametros.put("RegimenFiscal", "603 - Personas Morales con Fines no Lucrativos");
                         break;
                     case "605":
-                        parametros.put("RegimenFiscal", "605 - Sueldo y Salarios e Ingresos Asimilados a Salarios");
+                        parametros.put("RegimenFiscal", "605 - Sueldos y Salarios e Ingresos Asimilados a Salarios");
                         break;
                     case "606":
                         parametros.put("RegimenFiscal", "606 - Arrendamiento");
@@ -2588,8 +2616,7 @@ public class FacturarNominaController implements Serializable {
         if (imagenId == null) {
             imagenId = imagenesFacade.obtenerImagenPorRFC("ADMINISTRADOR");
         }
-        System.out.println("Imagen: " + imagenId.getNombreImagen() + imagenId.getRfc());
-        return imagenId.getFoto();
+        return imagenId == null ? null : imagenId.getFoto(); // sin logo, el impreso deja el espacio en blanco
     }
 
     public RnGcTrabajadoresTbl getTrabajador() {

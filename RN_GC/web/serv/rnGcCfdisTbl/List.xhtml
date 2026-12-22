@@ -17,8 +17,12 @@
         <ui:define name="body">
             <h:form id="RnGcCfdisTblListForm">
                 <p:growl id="growl" showDetail="true" life="10000"/>
-                <p:panel header="Emitidos">
-                    <p:dataTable id="datalist" value="#{rnGcCfdisLineasTblController.obtenerEmitidos()}" var="item"
+                <p:confirmDialog global="true" appendTo="@(body)">
+                    <p:commandButton value="Reenviar" type="button" styleClass="ui-confirmdialog-yes" icon="ui-icon-check"/>
+                    <p:commandButton value="Cancelar" type="button" styleClass="ui-confirmdialog-no" icon="ui-icon-close"/>
+                </p:confirmDialog>
+                <p:panel header="Emitidos y guardados sin timbrar">
+                    <p:dataTable id="datalist" value="#{rnGcCfdisLineasTblController.obtenerEmitidosYGuardados()}" var="item"
                                  selectionMode="single" selection="#{rnGcCfdisLineasTblController.cfdiId}"
                                  paginator="true" scrollable="true"
                                  rowKey="#{item.id}"
@@ -30,8 +34,8 @@
                                  filteredValue="#{rnGcCfdisLineasTblController.filteredEmitidos}"
                                  >
 
-                        <p:ajax event="rowSelect" update="viewButton reenviarDocs descargarxml descagaPdf"/>
-                        <p:ajax event="rowUnselect" update="viewButton reenviarDocs descargarxml descagaPdf"/>
+                        <p:ajax event="rowSelect" update="viewButton conceptosButton reenviarPacButton reenviarDocs descargarxml descagaPdf"/>
+                        <p:ajax event="rowUnselect" update="viewButton conceptosButton reenviarPacButton reenviarDocs descargarxml descagaPdf"/>
 
                         <f:facet name="header">   <!--______________Busqueda Global____________-->
                             <p:outputPanel>
@@ -150,11 +154,15 @@
                             </h:outputText>
                         </p:column>
                         <p:column headerText="Respuesta Timbrado">
-                            <h:outputText value="#{item.respuestaTimbrado}"/>
+                            <h:outputText value="#{item.uuid == null and empty item.respuestaTimbrado ? 'Guardada sin timbrar' : item.respuestaTimbrado}"/>
                         </p:column>
                         <f:facet name="footer">                            
                             <f:facet name="footer">                          
                                 <p:commandButton id="viewButton" icon="ui-icon-search" value="#{bundle.View}" actionListener="#{rnGcCfdisLineasTblController.prepareLineas(rnGcCfdisLineasTblController.cfdiId)}" update=":RnGcCfdisTblViewForm" oncomplete="PF('RnGcCfdisTblViewDialog').show()" disabled="#{empty rnGcCfdisLineasTblController.cfdiId}"/>
+                                <p:commandButton id="conceptosButton" icon="ui-icon-pencil" value="Editar conceptos" title="Corregir y timbrar un ingreso guardado" process="@this" actionListener="#{rnGcCfdisLineasTblController.prepareLineas(rnGcCfdisLineasTblController.cfdiId)}" update=":RnGcCfdisTblEditForm" oncomplete="PF('RnGcCfdisTblEditDialog').show()" disabled="#{not rnGcCfdisLineasTblController.conceptosEditables}"/>
+                                <p:commandButton id="reenviarPacButton" icon="ui-icon-refresh" value="Reenviar al PAC" title="Reenviar el mismo XML de un CFDI que quedó «Sin respuesta PAC»" process="@this" actionListener="#{rnGcCfdisLineasTblController.reenviarAlPac()}" update="datalist growl" disabled="#{not rnGcCfdisLineasTblController.reenviable}">
+                                    <p:confirm header="Reenviar al PAC" message="Se enviará el mismo XML. Si ya estaba timbrado, el PAC regresa el mismo timbre. ¿Desea continuar?" icon="ui-icon-alert"/>
+                                </p:commandButton>
                                 <p:commandButton id="reenviarDocs" icon="ui-icon-transferthick-e-w" value="Reenviar XML, PDF" update="reenviarDocsForm" actionListener="#{rnGcArchivosTblController.prepareDocs(rnGcCfdisLineasTblController.cfdiId)}" oncomplete="PF('reenviarDocsDialog').show()" disabled="#{rnGcCfdisLineasTblController.cfdiId.uuid == null}" />
                                 <p:commandButton id="descargarxml" icon="ui-icon-arrowthickstop-1-s" value="Descargar XML" actionListener="#{rnGcCfdisLineasTblController.descargaXml(rnGcCfdisLineasTblController.cfdiId)}" ajax="false" update="RnGcCfdisTblListForm" disabled="#{rnGcCfdisLineasTblController.cfdiId.uuid == null}">
                                     <p:fileDownload value="#{rnGcCfdisLineasTblController.downLoadFile}" />
@@ -896,7 +904,7 @@
                         </p:selectOneMenu>
                     </h:panelGrid>
                     <p:commandButton value="Agregar CFDI Relacionado" actionListener="#{rnGcCfdisLineasTblController.agregarRelacionados()}" update="tabEmisorReceptor:addRelacionados" oncomplete="handleSubmit(args, 'addRelacionadoDialog');"/>
-                    <p:commandButton value="Cancelar" onclick="addRelacionadoDialog.hide()"/>
+                    <p:commandButton value="Cancelar" type="button" onclick="PF('addRelacionadoDialog').hide()"/>
                 </h:form>
             </p:dialog>
             <!-- Agregar cfdis relacionados -->
@@ -1322,7 +1330,7 @@
                         <p:outputLabel value="#{rnGcCfdisLineasTblController.selected.descripcion} ?" style="font-weight: 900"/>
                     </h:panelGrid>
                     <p:commandButton value="Eliminar" actionListener="#{rnGcCfdisLineasTblController.destroy()}" update="growl, tabEmisorReceptor:total, tabEmisorReceptor:conceptosForm:datalist" oncomplete="handleSubmit(args, 'eliminarConfirmDialog');"/>
-                    <p:commandButton value="Cancelar" onclick="eliminarConfirmDialog.hide()"/>
+                    <p:commandButton value="Cancelar" type="button" onclick="PF('eliminarConfirmDialog').hide()"/>
                 </h:form>
             </p:dialog>
             <!-- Eliminar concepto confirmacion -->
@@ -1372,7 +1380,7 @@
                         </p:selectOneMenu>
                     </p:panelGrid>
                     <p:commandButton value="Agregar CFDI" actionListener="#{rnGcCfdisLineasTblController.agregarFactura()}" update="tabEmisorReceptor:CfdisRelacionado, addFacturaGrowl" oncomplete="handleSubmit(args, 'addFacturaDialog');"/>
-                    <p:commandButton value="Cancelar" onclick="addFacturaDialog.hide()"/>
+                    <p:commandButton value="Cancelar" type="button" onclick="PF('addFacturaDialog').hide()"/>
                 </h:form>
             </p:dialog>    
             <!-- Agregar facturas a complementos -->
@@ -1384,7 +1392,7 @@
                         <p:outputLabel value="#{rnGcCfdisLineasTblController.cfdiRelacionado.uuid}?" style="font-weight: 900"/>
                     </h:panelGrid>
                     <p:commandButton value="Eliminar" actionListener="#{rnGcCfdisLineasTblController.eliminarRelacionados()}" update="tabEmisorReceptor:addRelacionados:relacionadosList" oncomplete="handleSubmit(args, 'deleteRelacionadoDialog');"/>
-                    <p:commandButton value="Cancelar" onclick="deleteRelacionadoDialog.hide()"/>
+                    <p:commandButton value="Cancelar" type="button" onclick="PF('deleteRelacionadoDialog').hide()"/>
                 </h:form>
             </p:dialog>
             <!-- Eliminar Relacionado -->
@@ -1396,7 +1404,7 @@
                         <p:outputLabel value="#{rnGcCfdisLineasTblController.cfdiUuid.uuid}?" style="font-weight: 900"/>
                     </h:panelGrid>
                     <p:commandButton value="Eliminar" update="tabEmisorReceptor:CfdisRelacionado:facturasList" actionListener="#{rnGcCfdisLineasTblController.eliminarDocsRelacionados()}" oncomplete="handleSubmit(args, 'deleteDocRelacionadoDialog');"/>
-                    <p:commandButton value="Cancelar" onclick="deleteDocRelacionadoDialog.hide()"/>
+                    <p:commandButton value="Cancelar" type="button" onclick="PF('deleteDocRelacionadoDialog').hide()"/>
                 </h:form>
             </p:dialog>
             <!-- Eliminar Doc Relacionado -->

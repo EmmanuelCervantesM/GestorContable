@@ -44,4 +44,17 @@ public class RnGcPagosRelacionadosTblFacade extends AbstractFacade<RnGcPagosRela
         return listaPagosRelacionados;
     }
     
+/**
+     * Si otro pago sustituye a {@code uuidPago} y también cubre esa factura. Al timbrar el sustituto el saldo
+     * ya se calculó sin el pago anterior, así que al cancelarlo no se regresa otra vez.
+     */
+    public boolean saldoTomadoPorSustituto(String uuidPago, String uuidFactura) {
+        return em.createQuery("SELECT COUNT(p) FROM RnGcPagosRelacionadosTbl p, RnGcDocumentosRelacionadosTbl d"
+                + " WHERE d.cfdisId = p.cfdisId AND d.idDocumento = :pago AND p.idDocumento = :factura"
+                + " AND p.cfdisId.tipoComprobante = 'P' AND (p.cfdisId.uuid IS NOT NULL OR p.cfdisId.estatus = :sinRespuesta)", Long.class)
+                .setParameter("sinRespuesta", mx.com.rocketnegocios.util.TimbradoUtil.SIN_RESPUESTA)
+                .setParameter("pago", uuidPago)
+                .setParameter("factura", uuidFactura)
+                .getSingleResult() > 0;
+    }
 }
