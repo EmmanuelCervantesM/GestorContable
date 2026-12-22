@@ -80,6 +80,8 @@
                         <h:outputText value="#{rnGcCpUnidadesTblController.selected.combustible}" title="#{bundle.ViewRnGcCpUnidadesTblTitle_combustible}"/>
                         <h:outputText value="#{bundle.ViewRnGcCpUnidadesTblLabel_capacidadCarga}"/>
                         <h:outputText value="#{rnGcCpUnidadesTblController.selected.capacidadCarga}" title="#{bundle.ViewRnGcCpUnidadesTblTitle_capacidadCarga}"/>
+                        <h:outputText value="#{bundle.ViewRnGcCpUnidadesTblLabel_pesoVehicular}"/>
+                        <h:outputText value="#{rnGcCpUnidadesTblController.selected.pesoVehicular}" title="#{bundle.ViewRnGcCpUnidadesTblTitle_pesoVehicular}"/>
                         <h:outputText value="#{bundle.ViewRnGcCpUnidadesTblLabel_pesoOcupado}"/>
                         <h:outputText value="#{rnGcCpUnidadesTblController.selected.pesoOcupado}" title="#{bundle.ViewRnGcCpUnidadesTblTitle_pesoOcupado}"/>
                         <h:outputText value="#{bundle.ViewRnGcCpUnidadesTblLabel_pesoDisponible}"/>
@@ -100,10 +102,20 @@
                         <h:outputText value="#{rnGcCpUnidadesTblController.selected.tipoPermisoId.descripcion}" title="#{bundle.ViewRnGcCpUnidadesTblTitle_tipoPermisoId}"/>
                         <h:outputText value="#{bundle.ViewRnGcCpUnidadesTblLabel_tipoRemolqueId}"/>
                         <h:outputText value="#{rnGcCpUnidadesTblController.selected.tipoRemolqueId.descripcion}" title="#{bundle.ViewRnGcCpUnidadesTblTitle_tipoRemolqueId}"/>
+                        <h:outputText value="#{bundle.ViewRnGcCpUnidadesTblLabel_tipoRemolque2Id}"/>
+                        <h:outputText value="#{rnGcCpUnidadesTblController.selected.tipoRemolque2Id.descripcion}" title="#{bundle.ViewRnGcCpUnidadesTblTitle_tipoRemolque2Id}"/>
+                        <h:outputText value="#{bundle.ViewRnGcCpUnidadesTblLabel_claveFiguraPropietario}"/>
+                        <h:outputText value="#{rnGcCpUnidadesTblController.selected.claveFiguraPropietario}" title="#{bundle.ViewRnGcCpUnidadesTblTitle_claveFiguraPropietario}"/>
+                        <h:outputText value="#{bundle.ViewRnGcCpUnidadesTblLabel_rfcPropietario}"/>
+                        <h:outputText value="#{rnGcCpUnidadesTblController.selected.rfcPropietario}" title="#{bundle.ViewRnGcCpUnidadesTblTitle_rfcPropietario}"/>
+                        <h:outputText value="#{bundle.ViewRnGcCpUnidadesTblLabel_nombrePropietario}"/>
+                        <h:outputText value="#{rnGcCpUnidadesTblController.selected.nombrePropietario}" title="#{bundle.ViewRnGcCpUnidadesTblTitle_nombrePropietario}"/>
+                        <h:outputText value="#{bundle.ViewRnGcCpUnidadesTblLabel_partesPropietario}"/>
+                        <h:outputText value="#{rnGcCpUnidadesTblController.selected.partesPropietario}" title="#{bundle.ViewRnGcCpUnidadesTblTitle_partesPropietario}"/>
                         <h:outputText value="#{bundle.ViewRnGcCpUnidadesTblLabel_tipoUnidadId}"/>
                         <h:outputText value="#{rnGcCpUnidadesTblController.selected.tipoUnidadId.descripcion}" title="#{bundle.ViewRnGcCpUnidadesTblTitle_tipoUnidadId}"/>
                     </p:panelGrid>
-                    <p:commandButton value="#{bundle.Close}" onclick="RnGcCpUnidadesTblViewDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Close}" onclick="PF('RnGcCpUnidadesTblViewDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

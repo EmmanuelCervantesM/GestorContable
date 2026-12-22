@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" name="cartaPorteCondiciones" language="java" pageWidth="595" pageHeight="842" columnWidth="555" leftMargin="20" rightMargin="20" topMargin="20" bottomMargin="20">
+	<field name="clausula" class="java.lang.String"/>
+	<title>
+		<band height="40">
+			<staticText>
+				<reportElement x="0" y="0" width="555" height="16"/>
+				<textElement textAlignment="Center" verticalAlignment="Middle"><font size="9" isBold="true"/></textElement>
+				<text><![CDATA[CONDICIONES DE PRESTACIÓN DE SERVICIOS QUE AMPARA EL COMPLEMENTO CARTA PORTE]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="0" y="18" width="555" height="12"/>
+				<textElement textAlignment="Center"><font size="7"/></textElement>
+				<text><![CDATA[Anexo Único del Acuerdo por el que se actualiza la Carta de Porte en Autotransporte Federal y sus servicios auxiliares (DOF 16/12/2021)]]></text>
+			</staticText>
+		</band>
+	</title>
+	<detail>
+		<band height="16" splitType="Prevent">
+			<textField isStretchWithOverflow="true">
+				<reportElement x="0" y="0" width="555" height="12"/>
+				<textElement textAlignment="Justified"><font size="8"/></textElement>
+				<textFieldExpression><![CDATA[$F{clausula}]]></textFieldExpression>
+			</textField>
+		</band>
+	</detail>
+</jasperReport>

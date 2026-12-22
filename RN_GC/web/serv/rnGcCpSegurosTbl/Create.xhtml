@@ -24,9 +24,13 @@
                         <p:calendar id="fechaFinVigencia" pattern="MM/dd/yyyy" value="#{rnGcCpSegurosTblController.selected.fechaFinVigencia}" title="#{bundle.EditRnGcCpSegurosTblTitle_fechaFinVigencia}"  showOn="button"/>
                         <p:outputLabel value="#{bundle.CreateRnGcCpSegurosTblLabel_tipoSeguro}" for="tipoSeguro" />
                         <p:inputText id="tipoSeguro" value="#{rnGcCpSegurosTblController.selected.tipoSeguro}" title="#{bundle.CreateRnGcCpSegurosTblTitle_tipoSeguro}" />
+                        <p:outputLabel value="#{bundle.CreateRnGcCpSegurosTblLabel_aseguradoraMedAmbiente}" for="aseguradoraMedAmbiente" />
+                        <p:inputText id="aseguradoraMedAmbiente" value="#{rnGcCpSegurosTblController.selected.aseguradoraMedAmbiente}" title="#{bundle.CreateRnGcCpSegurosTblTitle_aseguradoraMedAmbiente}" maxlength="50"/>
+                        <p:outputLabel value="#{bundle.CreateRnGcCpSegurosTblLabel_polizaMedAmbiente}" for="polizaMedAmbiente" />
+                        <p:inputText id="polizaMedAmbiente" value="#{rnGcCpSegurosTblController.selected.polizaMedAmbiente}" title="#{bundle.CreateRnGcCpSegurosTblTitle_polizaMedAmbiente}" maxlength="30"/>
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcCpSegurosTblController.create}" value="#{bundle.Save}" update="display,:RnGcCpSegurosTblListForm:datalist,:growl" oncomplete="handleSubmit(args,'RnGcCpSegurosTblCreateDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcCpSegurosTblCreateDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcCpSegurosTblCreateDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

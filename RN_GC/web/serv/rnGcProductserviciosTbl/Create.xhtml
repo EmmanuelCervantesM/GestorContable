@@ -43,6 +43,26 @@
                         <p:outputLabel value="Es flete" for="esFlete" />
                         <p:selectBooleanCheckbox id="esFlete" value="#{rnGcProductserviciosTblController.selected.esFlete}"
                                                  title="Al facturarlo a una persona moral se sugiere la retención del 4% de IVA (y 1.25% de ISR si el emisor es RESICO)"/>
+                        <p:outputLabel value="Peso por unidad (kg)" for="peso" />
+                        <p:inputText id="peso" style="width: 160px" value="#{rnGcProductserviciosTblController.selected.peso}" title="Peso de una unidad en kilogramos. La carta porte lo necesita para la mercancía"
+                                     converterMessage="El peso debe ser un número" validatorMessage="El peso no puede ser negativo">
+                            <f:validateDoubleRange minimum="0"/>
+                        </p:inputText>
+                        <p:outputLabel value="Material peligroso" for="materialPeligroso" />
+                        <p:selectBooleanCheckbox id="materialPeligroso" value="#{rnGcProductserviciosTblController.selected.materialPeligroso}"
+                                                 title="Para la carta porte. El SAT define qué claves lo son; si lo marca, capture también la clave y el embalaje"/>
+                        <p:outputLabel value="Clave de material peligroso" for="materialPeligrosoId" />
+                        <p:autoComplete id="materialPeligrosoId" value="#{rnGcProductserviciosTblController.selected.materialPeligrosoId}" completeMethod="#{rnGcCpMaterialpeligrososatTblController.buscar}"
+                                        var="materialItem" itemLabel="#{materialItem eq null ? '' : materialItem.clave.concat(' - ').concat(materialItem.descripcion)}" itemValue="#{materialItem}"
+                                        forceSelection="true" minQueryLength="2" scrollHeight="200" title="Escriba el número ONU o parte de la descripción"/>
+                        <p:outputLabel value="Embalaje" for="embalajeId" />
+                        <p:selectOneMenu id="embalajeId" style="width: 160px" value="#{rnGcProductserviciosTblController.selected.embalajeId}" filter="true" filterMatchMode="contains" title="Tipo de embalaje del material peligroso">
+                            <f:selectItem itemLabel="#{bundle.SelectOneMessage}"/>
+                            <f:selectItems value="#{rnGcCpTipoembalajesatTblController.itemsAvailableSelectOne}"
+                                           var="embalajeItem"
+                                           itemLabel="#{embalajeItem.clave} - #{embalajeItem.descripcion}"
+                                           itemValue="#{embalajeItem}"/>
+                        </p:selectOneMenu>
                         <p:outputLabel value="Tipo de Impuesto" for="tipoImpuesto" />
                         <p:selectOneMenu id="tipoImpuesto" style="width: 160px" value="#{rnGcProductserviciosTblController.selected.tipoImpuesto}" title="#{bundle.CreateRnGcProductserviciosTblTitle_tipoImpuesto}" required="true" requiredMessage="#{bundle.CreateRnGcProductserviciosTblRequiredMessage_tipoImpuesto}">
                             <f:selectItem itemLabel="#{bundle.SelectOneMessage}"/>
@@ -157,7 +177,7 @@
                         </p:panelGrid>
                     </p:panel>
                     <p:commandButton actionListener="#{rnGcProductserviciosTblController.create}" value="#{bundle.Save}" update="display,:RnGcProductserviciosTblListForm:datalist,:growl" oncomplete="handleSubmit(args,'RnGcProductserviciosTblCreateDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcProductserviciosTblCreateDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcProductserviciosTblCreateDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>
