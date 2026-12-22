@@ -567,20 +567,9 @@ public class RnGcTipoPolizaController implements Serializable {
             //parametros.put("P_SUCURSALES", "TODAS");
             parametros.put("P_FECHA_HORA", new Date());
             
-            if("ACUMULADAS".equalsIgnoreCase(tipoCuenta)){
-                data = ejbFacade.reporteBalanceGeneralPadreHijos(fechaDesde, fechaHasta,idUsuario);
-                
-                if (soloConMovimientos) {
-                    data.removeIf(r ->
-                            esCeroONulo(r.getSaldoActivo())
-                            && esCeroONulo(r.getSaldoPasivo())
-                    );
-    }
-            } else if ("DETALLE".equalsIgnoreCase(tipoCuenta)){
-                
-                 data = ejbFacade.reporteBalanceGeneralPadreHijos(fechaDesde, fechaHasta,idUsuario);
-                
-            }
+            // Acumuladas: solo cuentas de nivel 1. Detalle: todas. "Con movimientos" quita las cuentas en cero en los dos casos.
+            data = ejbFacade.reporteBalanceGeneralPadreHijos(fechaDesde, fechaHasta, idUsuario,
+                    "ACUMULADAS".equalsIgnoreCase(tipoCuenta), soloConMovimientos);
 
             try (InputStream logo = img.getStream();
                  InputStream jrxml = fc.getExternalContext()
@@ -639,21 +628,9 @@ public class RnGcTipoPolizaController implements Serializable {
 
         try {
 
-            if ("ACUMULADAS".equalsIgnoreCase(tipoCuenta)) {
-
-                data = ejbFacade.reporteBalanceGeneralPadreHijos(fechaDesde, fechaHasta, idUsuario);
-
-                if (soloConMovimientos) {
-                    data.removeIf(r ->
-                            esCeroONulo(r.getSaldoActivo())
-                            && esCeroONulo(r.getSaldoPasivo())
-                    );
-                }
-
-            } else if ("DETALLE".equalsIgnoreCase(tipoCuenta)) {
-
-                data = ejbFacade.reporteBalanceGeneralPadreHijos(fechaDesde, fechaHasta, idUsuario);
-            }
+            // Acumuladas: solo cuentas de nivel 1. Detalle: todas. "Con movimientos" quita las cuentas en cero en los dos casos.
+            data = ejbFacade.reporteBalanceGeneralPadreHijos(fechaDesde, fechaHasta, idUsuario,
+                    "ACUMULADAS".equalsIgnoreCase(tipoCuenta), soloConMovimientos);
 
             Workbook workbook = new XSSFWorkbook();
             Sheet sheet = workbook.createSheet("Balance General");
