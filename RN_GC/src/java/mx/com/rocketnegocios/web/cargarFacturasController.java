@@ -319,7 +319,8 @@ public class cargarFacturasController implements Serializable {
                     System.out.println("Linea " + (i + 1) + ": " + lineasConceptos.get(i).getDescripcion());
                     lineasConcepto = lineasConceptos.get(i);
                     lineasConcepto.setRngcfacturasId(facturaId);
-                    rnGcFacturaslineasFacade.edit(lineasConcepto);
+                    final RnGcFacturaslineasTbl linea = lineasConcepto;
+                    cargarArchivosController.guardarSinDetener(() -> rnGcFacturaslineasFacade.edit(linea), "Concepto " + (i + 1), JsfUtil::addErrorMessage);
                     System.out.println("facturaId: " + facturaId.getId() + "lineasConceptoId: " + lineasConcepto.getId());
                     lineasConcepto = null;
                 }

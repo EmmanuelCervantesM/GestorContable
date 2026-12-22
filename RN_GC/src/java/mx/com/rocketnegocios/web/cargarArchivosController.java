@@ -656,8 +656,11 @@ public class cargarArchivosController implements Serializable {
                             personas.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
                             personas.setUltimaFechaActualizacion(new Date());
                             personas.setUsuarioId(usuarioId);
-                            personasFacade.edit(personas);
-                            JsfUtil.addSuccessMessage("Se registró un nuevo " + personas.getTipoPersona() + ": " + personas.getNombre() + " (RFC" + personas.getRfc() + ").");
+                            final RnGcPersonasTbl persona = personas;
+                            guardarSinDetener(() -> {
+                                personasFacade.edit(persona);
+                                JsfUtil.addSuccessMessage("Se registró un nuevo " + persona.getTipoPersona() + ": " + persona.getNombre() + " (RFC " + persona.getRfc() + ").");
+                            }, "Cliente o proveedor " + persona.getRfc(), JsfUtil::addErrorMessage);
                             personas = null;
                         }
                     for (int i = 0; i < lineasConceptos.size(); i++) {
@@ -667,18 +670,23 @@ public class cargarArchivosController implements Serializable {
                         lineasConcepto.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
                         lineasConcepto.setUltimaFechaActualizacion(new Date());
                         lineasConcepto.setCfdisId(CfdiId);
-                        rnGcCfdislineasTblFacade.edit(lineasConcepto);
+                        final RnGcCfdisLineasTbl linea = lineasConcepto;
+                        guardarSinDetener(() -> rnGcCfdislineasTblFacade.edit(linea), "Concepto " + (i + 1) + " del CFDI " + CfdiId.getUuid(), JsfUtil::addErrorMessage);
                         //System.out.println("Linea " + lineasConcepto.getId() + " ! " + lineasConcepto.getClaveProdServ() + " ! " + lineasConcepto.getNoIdentificacion() + " ! " + lineasConcepto.getCantidad() + " ! " + lineasConcepto.getClaveUnidad() + " ! " + lineasConcepto.getUnidad() + " ! " + lineasConcepto.getDescripcion() + " ! " + lineasConcepto.getValorUnit() + " ! " + lineasConcepto.getImporte() + " ! " + lineasConcepto.getBase() + " ! " + lineasConcepto.getImpuesto() + " ! " + lineasConcepto.getTipoFactor() + " ! " + lineasConcepto.getTipoTasa() + " ! " + lineasConcepto.getImporteimpuesto() + " ! " + lineasConcepto.getCfdisId() + " ! " + lineasConcepto.getCreadoPor() + " ! " + lineasConcepto.getFechaCreacion() + " ! " + lineasConcepto.getUltimaActualizacionPor() + " ! " + lineasConcepto.getUltimaFechaActualizacion());
                         lineasConcepto = null;
                         productoServicio = listaProducServicios.get(i);
                         if (usuarioId.getRfc().equals(CfdiId.getRfcEmisor())) {
-                            if (!obtenerProductos(productoServicio.getDescripcion())) {
+                            // El catálogo exige el tipo de impuesto; nómina, pagos y conceptos sin traslado no lo traen.
+                            if (productoServicio.getTipoImpuesto() != null && !obtenerProductos(productoServicio.getDescripcion())) {
                                 productoServicio.setCreadoPor(usuarioFirmado.obtenerIdUsuario());
                                 productoServicio.setFechaCreacion(new Date());
                                 productoServicio.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
                                 productoServicio.setUltimaFechaActualizacion(new Date());
-                                productoServicioFacade.edit(productoServicio);
-                                JsfUtil.addSuccessMessage("Se registró un nuevo " + personas.getTipoPersona() + ": " + personas.getNombre() + " (RFC " + personas.getRfc() + ").");
+                                final RnGcProductserviciosTbl producto = productoServicio;
+                                guardarSinDetener(() -> {
+                                    productoServicioFacade.edit(producto);
+                                    JsfUtil.addSuccessMessage("Se registró un nuevo producto o servicio: " + producto.getDescripcion());
+                                }, "Producto «" + producto.getDescripcion() + "»", JsfUtil::addErrorMessage);
                                 productoServicio = null;
                             }
                         }  
@@ -806,6 +814,19 @@ public class cargarArchivosController implements Serializable {
             }
         }//*/
         return valor;
+    }
+
+    /**
+     * Guarda un registro de la carga. Si no se puede, avisa y deja seguir: el CFDI ya está guardado y
+     * faltan los demás conceptos y su XML.
+     */
+    static void guardarSinDetener(Runnable guardar, String que, java.util.function.Consumer<String> aviso) {
+        try {
+            guardar.run();
+        } catch (javax.ejb.EJBException ex) {
+            Logger.getLogger(cargarArchivosController.class.getName()).log(Level.WARNING, que, ex);
+            aviso.accept(que + ": " + ex.getMessage());
+        }
     }
 
     public boolean obtenerProductos(String descripcion) {

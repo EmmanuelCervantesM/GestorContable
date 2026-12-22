@@ -320,7 +320,7 @@ public class RnGcSolicitudesDescargaSatTblController implements Serializable {
                 .atStartOfDay(ZoneId.systemDefault()).toInstant());
     }
 
-    private static Date finDelDia(Date fecha) {
+    static Date finDelDia(Date fecha) {
         return Date.from(fecha.toInstant().atZone(ZoneId.systemDefault()).toLocalDate()
                 .atTime(23, 59, 59).atZone(ZoneId.systemDefault()).toInstant());
     }
