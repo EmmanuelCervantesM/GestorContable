@@ -1,6 +1,9 @@
 package mx.com.rocketnegocios.util;
 
+import java.util.List;
 import java.util.regex.Pattern;
+import mx.com.rocketnegocios.entities.RnGcCfdisTbl;
+import mx.com.rocketnegocios.entities.RnGcFolioserieTbl;
 import mx.com.rocketnegocios.entities.RnGcTimbresTbl;
 
 /**
@@ -12,7 +15,35 @@ public final class TimbradoUtil {
     private static final Pattern UUID = Pattern.compile(
             "[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}");
 
+    /**
+     * R5: estatus del CFDI que se mandó al PAC y no regresó timbre. Su {@code xmlTrama} es el XML sellado
+     * que se envió; se reenvía ese mismo, sin volver a sellarlo.
+     */
+    public static final String SIN_RESPUESTA = "Sin respuesta PAC"; // cabe en estatus varchar(20)
+
+    /** Estatus del CFDI que quedó sin respuesta y que el PAC rechazó al reenviarlo. */
+    public static final String RECHAZADO = "Rechazado PAC";
+
     private TimbradoUtil() {
+    }
+
+    /** Deja en el CFDI el XML sellado que se envió, para reenviarlo igual. */
+    public static void marcarSinRespuesta(RnGcCfdisTbl cfdi, String xmlSellado, String motivo) {
+        String respuesta = "Sin timbre: " + motivo + ". Se reenviará el mismo XML.";
+        cfdi.setXmlTrama(xmlSellado);
+        cfdi.setEstatus(SIN_RESPUESTA);
+        cfdi.setRespuestaTimbrado(respuesta.length() > 250 ? respuesta.substring(0, 250) : respuesta);
+    }
+
+    /** Indica si el CFDI espera que se reenvíe su XML sellado al PAC. */
+    public static boolean sinRespuesta(RnGcCfdisTbl cfdi) {
+        return cfdi != null && SIN_RESPUESTA.equals(cfdi.getEstatus()) && !esUuid(cfdi.getUuid())
+                && cfdi.getXmlTrama() != null && !cfdi.getXmlTrama().trim().isEmpty();
+    }
+
+    /** R12: primer folio de la lista, o {@code null} si la serie no tiene folio registrado. */
+    public static RnGcFolioserieTbl primerFolio(List<RnGcFolioserieTbl> folios) {
+        return folios == null || folios.isEmpty() ? null : folios.get(0);
     }
 
     /**

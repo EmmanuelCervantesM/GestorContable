@@ -71,6 +71,7 @@ import javax.xml.bind.annotation.XmlTransient;
     , @NamedQuery(name = "RnGcCfdisTbl.findByUltimaFechaActualizacion", query = "SELECT r FROM RnGcCfdisTbl r WHERE r.ultimaFechaActualizacion = :ultimaFechaActualizacion")
     , @NamedQuery(name = "RnGcCfdisTbl.findTipoComprobanteCreadoPor", query = "SELECT r FROM RnGcCfdisTbl r WHERE r.tipoComprobante = :tipoComprobante AND r.creadoPor = :creadoPor")
     , @NamedQuery(name = "RnGcCfdisTbl.findByCfdisComplementos", query = "SELECT r FROM RnGcCfdisTbl r WHERE r.rfcReceptor = :rfcReceptor AND r.saldoInsoluto != 0 AND r.uuid != 'null' AND r.tipoComprobante != 'P' and r.estatus != 'Cancelado'")
+    , @NamedQuery(name = "RnGcCfdisTbl.findParaRelacionar", query = "SELECT r FROM RnGcCfdisTbl r WHERE r.rfcReceptor = :rfcReceptor AND r.uuid IS NOT NULL AND r.tipoComprobante <> 'P' AND (r.estatus IS NULL OR r.estatus <> 'Cancelado') ORDER BY r.fechaExpedicion DESC")
     , @NamedQuery(name = "RnGcCfdisTbl.findByRfcReceptorFecha", query = "SELECT r FROM RnGcCfdisTbl r WHERE r.rfcReceptor = :rfcReceptor and r.fechaExpedicion between :fInicial and :fFinal and r.estatus not in ('Cancelado')")
     , @NamedQuery(name = "RnGcCfdisTbl.findByRfcReceptorPPD", query = "SELECT r FROM RnGcCfdisTbl r WHERE r.rfcReceptor = :rfcReceptor and r.uuid is not null and r.metodoPago = :metodoPago and r.saldoInsoluto > 0")
     , @NamedQuery(name = "RnGcCfdisTbl.findByRfcReceptorCreadoPorGuardado", query = "SELECT r FROM RnGcCfdisTbl r WHERE r.rfcReceptor = :rfcReceptor AND r.creadoPor = :creadoPor AND r.estatus = 'Guardado' order by r.id desc")
@@ -79,9 +80,32 @@ public class RnGcCfdisTbl implements Serializable {
 
     @Column(name = "texto")
     private String texto;
+    /** InformacionGlobal del CFDI global (público en general): c_Periodicidad, c_Meses y año. */
+    @Size(max = 2)
+    @Column(name = "periodicidadGlobal")
+    private String periodicidadGlobal;
+    @Size(max = 2)
+    @Column(name = "mesesGlobal")
+    private String mesesGlobal;
+    @Column(name = "anioGlobal")
+    private Integer anioGlobal;
     @Size(max = 50)
     @Column(name = "estatus")
     private String estatus;
+    /** Estatus de la cancelación que dio el SAT en la última consulta: «Plazo vencido», «En proceso»… */
+    @Size(max = 60)
+    @Column(name = "estatusCancelacion")
+    private String estatusCancelacion;
+    /**
+     * Pago con la cancelación pedida cuyo saldo falta regresar: se regresa cuando el SAT lo da por cancelado.
+     * Los que ya estaban «En proceso» antes de esta columna no la tienen: su saldo se regresó al pedirla.
+     */
+    @Column(name = "saldoPorRegresar")
+    private Boolean saldoPorRegresar;
+    /** Última consulta de estatus al SAT; vacía si nunca se consultó (la primera se cobra). */
+    @Column(name = "fechaConsultaEstatus")
+    @Temporal(TemporalType.TIMESTAMP)
+    private Date fechaConsultaEstatus;
     @JoinColumn(name = "exportacionId", referencedColumnName = "Id")
     @ManyToOne
     private RnGcExportacionTbl exportacionId;
@@ -1012,12 +1036,60 @@ public class RnGcCfdisTbl implements Serializable {
         this.estatus = estatus;
     }
 
+    public String getEstatusCancelacion() {
+        return estatusCancelacion;
+    }
+
+    public void setEstatusCancelacion(String estatusCancelacion) {
+        this.estatusCancelacion = estatusCancelacion;
+    }
+
+    public boolean isSaldoPorRegresar() {
+        return Boolean.TRUE.equals(saldoPorRegresar);
+    }
+
+    public void setSaldoPorRegresar(boolean saldoPorRegresar) {
+        this.saldoPorRegresar = saldoPorRegresar;
+    }
+
+    public Date getFechaConsultaEstatus() {
+        return fechaConsultaEstatus;
+    }
+
+    public void setFechaConsultaEstatus(Date fechaConsultaEstatus) {
+        this.fechaConsultaEstatus = fechaConsultaEstatus;
+    }
+
     public String getTexto() {
         return texto;
     }
 
     public void setTexto(String texto) {
         this.texto = texto;
+    }
+
+    public String getPeriodicidadGlobal() {
+        return periodicidadGlobal;
+    }
+
+    public void setPeriodicidadGlobal(String periodicidadGlobal) {
+        this.periodicidadGlobal = periodicidadGlobal;
+    }
+
+    public String getMesesGlobal() {
+        return mesesGlobal;
+    }
+
+    public void setMesesGlobal(String mesesGlobal) {
+        this.mesesGlobal = mesesGlobal;
+    }
+
+    public Integer getAnioGlobal() {
+        return anioGlobal;
+    }
+
+    public void setAnioGlobal(Integer anioGlobal) {
+        this.anioGlobal = anioGlobal;
     }
 
 }

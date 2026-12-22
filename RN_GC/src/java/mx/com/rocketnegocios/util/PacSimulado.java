@@ -60,6 +60,16 @@ public final class PacSimulado {
         return activo() || ConfigPac.soapPropio() ? null : ConfigPac.cliente();
     }
 
+    /** Si el fallo fue antes de conectar con el PAC: el XML no salió y se puede reintentar. */
+    public static boolean sinConexion(Throwable fallo) {
+        for (Throwable t = fallo; t != null; t = t.getCause()) {
+            if (t instanceof java.net.ConnectException || t instanceof java.net.UnknownHostException) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * Manda el XML sellado al PAC, o al PAC simulado si está activa la propiedad {@value #PROPIEDAD}.
      * Todas las pantallas que timbran pasan por aquí, para que el simulado las cubra a todas.
@@ -74,6 +84,38 @@ public final class PacSimulado {
             return ClienteSoapSefactura.timbrar(ConfigPac.url(), ConfigPac.usuario(), ConfigPac.clave(), xmlSellado);
         }
         return sf.timbrado(sinDeclaracionXml(xmlSellado));
+    }
+
+    /** El XML llegó o pudo llegar al PAC, pero no regresó la respuesta: no se sabe si timbró. */
+    public static final class SinRespuestaException extends Exception {
+
+        SinRespuestaException(Exception causa) {
+            super("el PAC no respondió (" + causa.getMessage() + ")", causa);
+        }
+    }
+
+    /**
+     * R5: pide el timbre y, si el PAC no responde, reenvía una vez el mismo XML sellado. Si ya lo había
+     * timbrado, regresa el mismo timbre y no lo cobra (F1).
+     *
+     * @throws SinRespuestaException si tampoco respondió y el XML pudo haber llegado
+     * @throws Exception la falla de conexión, si es seguro que el XML nunca salió
+     */
+    public static RespuestaTimbrado pedirTimbreConReenvio(Sefactura sf, String xmlSellado) throws Exception {
+        try {
+            return pedirTimbre(sf, xmlSellado);
+        } catch (Exception primera) {
+            Logger.getLogger(PacSimulado.class.getName()).log(Level.WARNING,
+                    "El PAC no respondió; se reenvía el mismo XML sellado", primera);
+            try {
+                return pedirTimbre(sf, xmlSellado);
+            } catch (Exception segunda) {
+                if (sinConexion(primera) && sinConexion(segunda)) {
+                    throw segunda;
+                }
+                throw new SinRespuestaException(segunda);
+            }
+        }
     }
 
     /**
@@ -111,7 +153,7 @@ public final class PacSimulado {
                 return rt;
             case "previo":
                 rt.setXml(conTimbre(xmlSellado));
-                rt.setResultado("CFDI previamente timbrado (SIMULADO)");
+                rt.setResultado("307 - El CFDI contiene un timbre previo (SIMULADO)");
                 return rt;
             default:
                 // Rechazos que SeFactura ya dio en pruebas: el simulado responde igual en vez de timbrar
@@ -144,6 +186,14 @@ public final class PacSimulado {
             default:
                 return acuse(uuid, motivo, folioSustitucion, rfcEmisor, "201");
         }
+    }
+
+    /** Responde como {@code obtenerAcuseCancelacion}: el acuse, o {@code null} si el escenario es {@code error}. */
+    public static String obtenerAcuse(String rfcEmisor, String uuid) throws Exception {
+        if ("sinRespuesta".equals(escenario())) {
+            throw new SocketTimeoutException("SIMULADO: el PAC no respondió en 60 s");
+        }
+        return "error".equals(escenario()) ? null : CancelacionCfdi.limpiarAcuse(acuse(uuid, "", "", rfcEmisor, "201"));
     }
 
     private static String acuse(String uuid, String motivo, String folioSustitucion, String rfcEmisor, String estatus) {
