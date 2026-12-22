@@ -74,7 +74,7 @@ public class RnGcRegimenfiscalTbl implements Serializable {
     private int claveRegimenFiscal;
     @Basic(optional = false)
     @NotNull
-    @Size(min = 1, max = 75)
+    @Size(min = 1, max = 150)
     @Column(name = "descripcion")
     private String descripcion;
     @Column(name = "inicioVigencia")

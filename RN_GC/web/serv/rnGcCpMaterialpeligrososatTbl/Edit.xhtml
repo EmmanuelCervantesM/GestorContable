@@ -38,7 +38,7 @@
                         <p:calendar id="ultimaFechaActualizacion" pattern="MM/dd/yyyy HH:mm:ss" value="#{rnGcCpMaterialpeligrososatTblController.selected.ultimaFechaActualizacion}" title="#{bundle.EditRnGcCpMaterialpeligrososatTblTitle_ultimaFechaActualizacion}"  showOn="button"/>
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcCpMaterialpeligrososatTblController.update}" value="#{bundle.Save}" update="display,:RnGcCpMaterialpeligrososatTblListForm:datalist,:growl" oncomplete="handleSubmit(args, 'RnGcCpMaterialpeligrososatTblEditDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcCpMaterialpeligrososatTblEditDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcCpMaterialpeligrososatTblEditDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

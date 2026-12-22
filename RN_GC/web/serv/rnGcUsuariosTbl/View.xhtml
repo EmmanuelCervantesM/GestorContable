@@ -39,8 +39,6 @@
                             <f:selectItem itemLabel="Activo" itemValue="A" />
                             <f:selectItem itemLabel="Inactivo" itemValue="I" />
                         </p:selectOneMenu>
-                        <h:outputText value="#{bundle.ViewRnGcUsuariosTblLabel_contrasenia}"/>
-                        <h:outputText value="#{rnGcUsuariosTblController.selected.contrasenia}" title="#{bundle.ViewRnGcUsuariosTblTitle_contrasenia}"/>
                         <h:outputText value="#{bundle.ViewRnGcUsuariosTblLabel_fechaContrasenia}"/>
                         <h:outputText value="#{rnGcUsuariosTblController.selected.fechaContrasenia}" title="#{bundle.ViewRnGcUsuariosTblTitle_fechaContrasenia}">
                             <f:convertDateTime pattern="dd/MM/yyyy" />
@@ -54,7 +52,7 @@
                         <h:outputText value="Número de Usuarios"/>
                         <h:outputText value="#{rnGcUsuariosTblController.selected.noUsuarios}" title="Número de Usuarios"/>
                     </p:panelGrid>
-                    <p:commandButton value="#{bundle.Close}" onclick="RnGcUsuariosTblViewDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Close}" type="button" onclick="PF('RnGcUsuariosTblViewDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

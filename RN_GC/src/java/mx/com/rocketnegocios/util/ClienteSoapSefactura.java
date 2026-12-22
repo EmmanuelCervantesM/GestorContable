@@ -22,7 +22,7 @@ import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
 
 /**
- * Timbra en SeFactura sin su kit: arma el SOAP de {@code timbrado(cfdi, usuario, clave)} y lo manda
+ * Timbra en SeFactura sin su kit y recupera acuses de cancelación, que el kit no ofrece. Timbrado: arma el SOAP de {@code timbrado(cfdi, usuario, clave)} y lo manda
  * con un POST. El kit (JAX-WS) escapa {@code <} pero deja {@code >} tal cual dentro de
  * {@code <cfdi>}, y el PAC pidió escaparlo también, como en su ejemplo. Aquí se escapan
  * {@code & < > "} y el CFDI va sin la declaración {@code <?xml ...?>}.
@@ -36,6 +36,8 @@ public final class ClienteSoapSefactura {
 
     /** Ruta del servicio de timbrado, la misma que usa el kit sobre la URL base del PAC. */
     static final String RUTA = "/sefacturapac/TimbradoService";
+    /** Servicio que regresa el acuse de cancelación ya guardado por el PAC, sin costo. */
+    static final String RUTA_ACUSE = "/sefacturapac/RecuperaAcuseCancelacion";
     /** Mismos tiempos que el kit: 60 s para conectar y 60 s para responder. */
     static final int TIEMPO_MS = 60000;
     private static final String NS_SOAP = "http://schemas.xmlsoap.org/soap/envelope/";
@@ -45,10 +47,36 @@ public final class ClienteSoapSefactura {
 
     /** Manda el CFDI sellado al PAC y lee su respuesta. */
     public static RespuestaTimbrado timbrar(String urlBase, String usuario, String clave, String cfdi) throws Exception {
-        String sobre = sobreTimbrado(cfdi, usuario, clave);
+        return leerRespuesta(enviar(urlBase, RUTA, sobreTimbrado(cfdi, usuario, clave)));
+    }
+
+    /**
+     * Acuse del SAT de un CFDI cancelado ({@code obtenerAcuseCancelacion}). El PAC lo entrega de lo que
+     * ya guardó, sin consultar al SAT y sin costo.
+     *
+     * @return el XML del acuse, o {@code null} si el PAC todavía no lo tiene
+     */
+    public static String obtenerAcuse(String urlBase, String usuario, String clave, String rfcEmisor, String uuid) throws Exception {
+        String acuse = texto(retorno(enviar(urlBase, RUTA_ACUSE, sobreAcuse(rfcEmisor, uuid, usuario, clave))), "acuseCancelacion");
+        return CancelacionCfdi.limpiarAcuse(acuse);
+    }
+
+    static String sobreAcuse(String rfcEmisor, String uuid, String usuario, String clave) {
+        return "<soapenv:Envelope xmlns:soapenv=\"" + NS_SOAP + "\">"
+                + "<soapenv:Header/><soapenv:Body>"
+                + "<sef:obtenerAcuseCancelacion xmlns:sef=\"http://sefactura.com\">"
+                + "<rfcEmisor>" + escapar(rfcEmisor) + "</rfcEmisor>"
+                + "<uuid>" + escapar(uuid) + "</uuid>"
+                + "<usuario>" + escapar(usuario) + "</usuario>"
+                + "<clave>" + escapar(clave) + "</clave>"
+                + "</sef:obtenerAcuseCancelacion></soapenv:Body></soapenv:Envelope>";
+    }
+
+    /** Manda el sobre al servicio y regresa la respuesta tal cual. */
+    private static String enviar(String urlBase, String ruta, String sobre) throws Exception {
         String marca = new SimpleDateFormat("yyyyMMdd-HHmmss-SSS").format(new Date());
         guardarLog(marca + "_soapPropio_request.txt", sobre);
-        HttpURLConnection con = (HttpURLConnection) new URL(quitarDiagonalFinal(urlBase) + RUTA).openConnection();
+        HttpURLConnection con = (HttpURLConnection) new URL(quitarDiagonalFinal(urlBase) + ruta).openConnection();
         try {
             con.setConnectTimeout(TIEMPO_MS);
             con.setReadTimeout(TIEMPO_MS);
@@ -68,7 +96,7 @@ public final class ClienteSoapSefactura {
             if (estado >= 400 && !respuesta.contains("Envelope")) {
                 throw new IOException("El PAC respondió HTTP " + estado + ": " + recortar(respuesta));
             }
-            return leerRespuesta(respuesta);
+            return respuesta;
         } finally {
             con.disconnect();
         }
@@ -87,6 +115,18 @@ public final class ClienteSoapSefactura {
 
     /** Lee {@code timbradoResponse/return}; un SOAP Fault se vuelve excepción con su mensaje. */
     public static RespuestaTimbrado leerRespuesta(String soap) throws Exception {
+        Element r = retorno(soap);
+        RespuestaTimbrado rt = new RespuestaTimbrado();
+        rt.setXml(texto(r, "timbre"));
+        rt.setResultado(texto(r, "status"));
+        String codigo = texto(r, "codigo");
+        if (codigo != null && codigo.length() > 0) {
+            rt.setCadenaCodigo(codigo);
+        }
+        return rt;
+    }
+
+    private static Element retorno(String soap) throws Exception {
         DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
         factory.setNamespaceAware(true);
         factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
@@ -100,15 +140,7 @@ public final class ClienteSoapSefactura {
         if (retornos.getLength() == 0) {
             throw new IOException("Respuesta del PAC sin <return>: " + recortar(soap));
         }
-        Element r = (Element) retornos.item(0);
-        RespuestaTimbrado rt = new RespuestaTimbrado();
-        rt.setXml(texto(r, "timbre"));
-        rt.setResultado(texto(r, "status"));
-        String codigo = texto(r, "codigo");
-        if (codigo != null && codigo.length() > 0) {
-            rt.setCadenaCodigo(codigo);
-        }
-        return rt;
+        return (Element) retornos.item(0);
     }
 
     static String escapar(String valor) {

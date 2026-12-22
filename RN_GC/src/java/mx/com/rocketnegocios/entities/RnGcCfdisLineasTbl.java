@@ -78,7 +78,7 @@ public class RnGcCfdisLineasTbl implements Serializable {
     @Basic(optional = false)
     @NotNull
     private String claveProdServ;
-    @Size(max = 25)
+    @Size(max = 45)
     private String noIdentificacion;
     @Basic(optional = false)
     @NotNull

@@ -88,6 +88,9 @@ public class RnGcPersonasTbl implements Serializable {
     private String tipo;
     @Size(max = 45)
     private String pais;
+    /** Registro de identidad fiscal del residente en el extranjero (NumRegIdTrib). */
+    @Size(max = 40)
+    private String numRegIdTrib;
     @Size(max = 45)
     private String estado;
     @Size(max = 45)
@@ -209,6 +212,14 @@ public class RnGcPersonasTbl implements Serializable {
 
     public void setPais(String pais) {
         this.pais = pais;
+    }
+
+    public String getNumRegIdTrib() {
+        return numRegIdTrib;
+    }
+
+    public void setNumRegIdTrib(String numRegIdTrib) {
+        this.numRegIdTrib = numRegIdTrib;
     }
 
     public String getEstado() {

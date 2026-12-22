@@ -51,5 +51,16 @@ public class RnGcDocumentosRelacionadosTblFacade extends AbstractFacade<RnGcDocu
         System.out.println("listaDocumentos: " + listaDocumentos);
         return listaDocumentos;
     }
+
+    /** Deja guardados con el CFDI solo esos documentos: al volver a guardar o al timbrar no se repiten. */
+    public void reemplazar(RnGcCfdisTbl cfdi, List<RnGcDocumentosRelacionadosTbl> documentos) {
+        for (RnGcDocumentosRelacionadosTbl anterior : obtenerDocumentos(cfdi)) {
+            em.remove(anterior);
+        }
+        for (RnGcDocumentosRelacionadosTbl documento : documentos) {
+            documento.setCfdisId(cfdi);
+            em.merge(documento);
+        }
+    }
     
 }

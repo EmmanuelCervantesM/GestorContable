@@ -71,6 +71,13 @@ public class RnGcCpSegurosTbl implements Serializable {
     @Size(max = 45)
     @Column(name = "tipoSeguro")
     private String tipoSeguro;
+    /** Seguro de daños al medio ambiente: la carta porte lo pide con material peligroso. */
+    @Size(max = 50)
+    @Column(name = "aseguradoraMedAmbiente")
+    private String aseguradoraMedAmbiente;
+    @Size(max = 30)
+    @Column(name = "polizaMedAmbiente")
+    private String polizaMedAmbiente;
     @Column(name = "creadoPor")
     private Integer creadoPor;
     @Basic(optional = false)
@@ -112,6 +119,22 @@ public class RnGcCpSegurosTbl implements Serializable {
 
     public void setNombreAseguradora(String nombreAseguradora) {
         this.nombreAseguradora = nombreAseguradora;
+    }
+
+    public String getAseguradoraMedAmbiente() {
+        return aseguradoraMedAmbiente;
+    }
+
+    public void setAseguradoraMedAmbiente(String aseguradoraMedAmbiente) {
+        this.aseguradoraMedAmbiente = aseguradoraMedAmbiente;
+    }
+
+    public String getPolizaMedAmbiente() {
+        return polizaMedAmbiente;
+    }
+
+    public void setPolizaMedAmbiente(String polizaMedAmbiente) {
+        this.polizaMedAmbiente = polizaMedAmbiente;
     }
 
     public String getPoliza() {

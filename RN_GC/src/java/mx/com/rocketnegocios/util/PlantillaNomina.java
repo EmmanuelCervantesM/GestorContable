@@ -81,7 +81,8 @@ public final class PlantillaNomina {
     /**
      * Plantilla prellenada para muchos trabajadores: el encabezado de la cuenta (D2, D3), el de la
      * nómina anterior (D4, D6, D11, D12; sin fechas) y, desde la fila 17, cada trabajador. Cada
-     * percepción va en su fila con el No. empleado y el nombre (A a J); deducciones (K a N), otros
+     * percepción va en su fila con el No. empleado y el nombre (A a J) y, si es de horas extra, sus días,
+     * tipo y número de horas (Z a AB); deducciones (K a N), otros
      * pagos (P a S) e incapacidades (U a X) van en sus listas, seguidas desde la fila 17, que es como
      * las lee la carga. Un trabajador sin percepciones lleva solo A a D. Las claves se escriben con el
      * mismo texto de las listas desplegables («1 - Sueldos, ...»), tomado de las hojas de catálogo.
@@ -123,6 +124,12 @@ public final class PlantillaNomina {
                         numero(row, 8, l.getTotalExento());
                         if (!conPercepcion) {
                             numero(row, 9, r.montoRecursoPropio);
+                        }
+                        if (l.getTipoHorasId() != null) {
+                            numero(row, HorasExtraNomina.COLUMNA_DIAS, l.getDiasHorasExtra() == null ? null : new BigDecimal(l.getDiasHorasExtra()));
+                            texto(row, HorasExtraNomina.COLUMNA_TIPO, clave(Collections.<Integer, String>emptyMap(),
+                                    l.getTipoHorasId().getCveTipoHoras(), l.getTipoHorasId().getDescripcion()));
+                            numero(row, HorasExtraNomina.COLUMNA_HORAS, l.getHorasExtra() == null ? null : new BigDecimal(l.getHorasExtra()));
                         }
                         conPercepcion = true;
                     } else if (l.getDeduccionId() != null) {

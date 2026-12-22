@@ -40,7 +40,7 @@
                         </p:selectOneMenu>
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcCatalogosconceptosTblController.create}" value="#{bundle.Save}" update="display,:RnGcCatalogosconceptosTblListForm:datalist,:growl" oncomplete="handleSubmit(args,'RnGcCatalogosconceptosTblCreateDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcCatalogosconceptosTblCreateDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcCatalogosconceptosTblCreateDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

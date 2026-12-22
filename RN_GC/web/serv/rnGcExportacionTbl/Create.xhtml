@@ -32,7 +32,7 @@
                         <p:calendar id="ultimaFechaActualizacion" pattern="MM/dd/yyyy HH:mm:ss" value="#{rnGcExportacionTblController.selected.ultimaFechaActualizacion}" title="#{bundle.EditRnGcExportacionTblTitle_ultimaFechaActualizacion}" required="true" requiredMessage="#{bundle.EditRnGcExportacionTblRequiredMessage_ultimaFechaActualizacion}" showOn="button"/>
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcExportacionTblController.create}" value="#{bundle.Save}" update="display,:RnGcExportacionTblListForm:datalist,:growl" oncomplete="handleSubmit(args,'RnGcExportacionTblCreateDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcExportacionTblCreateDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcExportacionTblCreateDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

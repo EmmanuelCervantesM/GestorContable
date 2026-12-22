@@ -16,6 +16,14 @@ public class NumeroALetra {
     public NumeroALetra() {
     }
 
+    /** En moneda extranjera el importe no son pesos: «Mil pesos 00/100 M. N.» queda «Mil 00/100 USD». */
+    static String enMoneda(String letra, String moneda) {
+        if (letra == null || moneda == null || "MXN".equals(moneda) || "XXX".equals(moneda)) {
+            return letra;
+        }
+        return letra.replaceFirst("(?i)pesos (\\d{1,2}/100) M\\. N\\.$", "$1 " + moneda);
+    }
+
     public String Convertir(String numero, boolean mayusculas) {
         String literal = "";
         String parte_decimal;

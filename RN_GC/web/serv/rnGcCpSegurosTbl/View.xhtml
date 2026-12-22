@@ -28,8 +28,12 @@
                         </h:outputText>
                         <h:outputText value="#{bundle.ViewRnGcCpSegurosTblLabel_tipoSeguro}"/>
                         <h:outputText value="#{rnGcCpSegurosTblController.selected.tipoSeguro}" title="#{bundle.ViewRnGcCpSegurosTblTitle_tipoSeguro}"/>
+                        <h:outputText value="#{bundle.ViewRnGcCpSegurosTblLabel_aseguradoraMedAmbiente}"/>
+                        <h:outputText value="#{rnGcCpSegurosTblController.selected.aseguradoraMedAmbiente}" title="#{bundle.ViewRnGcCpSegurosTblTitle_aseguradoraMedAmbiente}"/>
+                        <h:outputText value="#{bundle.ViewRnGcCpSegurosTblLabel_polizaMedAmbiente}"/>
+                        <h:outputText value="#{rnGcCpSegurosTblController.selected.polizaMedAmbiente}" title="#{bundle.ViewRnGcCpSegurosTblTitle_polizaMedAmbiente}"/>
                     </p:panelGrid>
-                    <p:commandButton value="#{bundle.Close}" onclick="RnGcCpSegurosTblViewDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Close}" type="button" onclick="PF('RnGcCpSegurosTblViewDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

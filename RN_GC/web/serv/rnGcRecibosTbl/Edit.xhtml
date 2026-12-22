@@ -41,7 +41,7 @@
                         </p:selectOneMenu>
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcRecibosTblController.update}" value="#{bundle.Save}" update="display,:RnGcRecibosTblListForm:datalist,:growl" oncomplete="handleSubmit(args, 'RnGcRecibosTblEditDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcRecibosTblEditDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcRecibosTblEditDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

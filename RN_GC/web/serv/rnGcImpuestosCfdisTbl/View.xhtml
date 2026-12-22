@@ -31,7 +31,7 @@
                         <h:outputText value="#{bundle.ViewRnGcImpuestosCfdisTblLabel_impuestosLocalesId}"/>
                         <h:outputText value="#{rnGcImpuestosCfdisTblController.selected.impuestosLocalesId}" title="#{bundle.ViewRnGcImpuestosCfdisTblTitle_impuestosLocalesId}"/>
                     </p:panelGrid>
-                    <p:commandButton value="#{bundle.Close}" onclick="RnGcImpuestosCfdisTblViewDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Close}" type="button" onclick="PF('RnGcImpuestosCfdisTblViewDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

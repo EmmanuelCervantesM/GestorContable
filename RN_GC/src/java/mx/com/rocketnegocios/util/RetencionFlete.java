@@ -11,7 +11,8 @@ import mx.com.rocketnegocios.entities.RnGcCfdisLineasTbl;
  * <ul>
  * <li>IVA 4%: lo retiene la persona moral que recibe el servicio de autotransporte terrestre de bienes,
  * lo preste una persona física o una moral (art. 1-A, fr. II, inc. c) LIVA). Entre personas físicas no
- * hay retención.</li>
+ * hay retención. Tampoco con RFC genérico: al facturarle a un residente en el extranjero no se retiene, y el
+ * público en general no es una persona moral identificada.</li>
  * <li>ISR 1.25%: además, cuando el transportista es persona física del RESICO (régimen 626 con RFC de 13
  * caracteres) y paga una persona moral (art. 113-J LISR). El 626 también existe para personas morales.</li>
  * </ul>
@@ -65,7 +66,7 @@ public final class RetencionFlete {
      */
     public static List<Sugerencia> sugerir(boolean esFlete, String tipoPersonaReceptor, String rfcReceptor,
             String regimenEmisor, String rfcEmisor, String objetoImp) {
-        if (!esFlete || !esPersonaMoral(tipoPersonaReceptor, rfcReceptor)) {
+        if (!esFlete || RfcGenerico.es(rfcReceptor) || !esPersonaMoral(tipoPersonaReceptor, rfcReceptor)) {
             return Collections.emptyList();
         }
         String objeto = objetoImp == null || objetoImp.trim().isEmpty() ? "02" : objetoImp.trim();

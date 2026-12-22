@@ -21,7 +21,7 @@
                         <h:outputText value="#{bundle.ViewRnGcTipoListaNegraTblLabel_folioPublicacion}"/>
                         <h:outputText value="#{rnGcTipoListaNegraTblController.selected.folioPublicacion}" title="#{bundle.ViewRnGcTipoListaNegraTblTitle_folioPublicacion}"/>
                     </p:panelGrid>
-                    <p:commandButton value="#{bundle.Close}" onclick="RnGcTipoListaNegraTblViewDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Close}" type="button" onclick="PF('RnGcTipoListaNegraTblViewDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

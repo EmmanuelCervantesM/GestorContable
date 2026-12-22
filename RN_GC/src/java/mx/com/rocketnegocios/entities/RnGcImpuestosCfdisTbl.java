@@ -20,6 +20,7 @@ import javax.persistence.NamedQuery;
 import javax.persistence.Table;
 import javax.persistence.Temporal;
 import javax.persistence.TemporalType;
+import javax.persistence.Transient;
 import javax.validation.constraints.NotNull;
 import javax.xml.bind.annotation.XmlRootElement;
 
@@ -72,6 +73,9 @@ public class RnGcImpuestosCfdisTbl implements Serializable {
     @JoinColumn(name = "impuestosLocales_Id", referencedColumnName = "Id")
     @ManyToOne(optional = false)
     private RnGcImpuestosLocalesTbl impuestosLocalesId;
+    /** Importe del concepto con el que se calculó este impuesto; no se guarda. */
+    @Transient
+    private Double importeConcepto;
 
     public RnGcImpuestosCfdisTbl() {
     }
@@ -86,6 +90,23 @@ public class RnGcImpuestosCfdisTbl implements Serializable {
         this.fechaCreacion = fechaCreacion;
         this.ultimaActualizacionPor = ultimaActualizacionPor;
         this.ultimaFechaActualizacion = ultimaFechaActualizacion;
+    }
+
+    /** Liga el impuesto a su concepto y recuerda el importe que tenía, para ajustarlo si el concepto cambia. */
+    public void ligarA(RnGcCfdisLineasTbl linea) {
+        this.cfdisLineasId = linea;
+        this.importeConcepto = linea == null ? null : linea.getImporte();
+    }
+
+    /** Si cambió el importe del concepto, el impuesto cambia en la misma proporción. Regresa si hubo cambio. */
+    public boolean ajustarA(RnGcCfdisLineasTbl linea) {
+        double nuevo = linea.getImporte();
+        if (importe == null || importeConcepto == null || importeConcepto <= 0 || nuevo == importeConcepto) {
+            return false;
+        }
+        importe = importe * nuevo / importeConcepto;
+        importeConcepto = nuevo;
+        return true;
     }
 
     public Integer getId() {

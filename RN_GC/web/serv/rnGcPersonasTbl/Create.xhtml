@@ -26,7 +26,7 @@
                         <p:inputText id="edad" value="#{rnGcPersonasTblController.selected.edad}" title="#{bundle.CreateRnGcPersonasTblTitle_edad}" required="true" requiredMessage="#{bundle.CreateRnGcPersonasTblRequiredMessage_edad}"/>                        
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcPersonasTblController.create}" value="#{bundle.Save}" update="display,:RnGcPersonasTblListForm:datalist,:growl" oncomplete="handleSubmit(args,'RnGcPersonasTblCreateDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcPersonasTblCreateDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcPersonasTblCreateDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

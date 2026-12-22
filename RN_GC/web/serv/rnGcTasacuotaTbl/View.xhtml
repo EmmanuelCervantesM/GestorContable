@@ -31,7 +31,7 @@
                         <h:outputText value="#{bundle.ViewRnGcTasacuotaTblLabel_fechaFinVigencia}"/>
                         <h:outputText value="#{rnGcTasacuotaTblController.selected.fechaFinVigencia}" title="#{bundle.ViewRnGcTasacuotaTblTitle_fechaFinVigencia}"/>
                     </p:panelGrid>
-                    <p:commandButton value="#{bundle.Close}" onclick="RnGcTasacuotaTblViewDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Close}" type="button" onclick="PF('RnGcTasacuotaTblViewDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

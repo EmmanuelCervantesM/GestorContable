@@ -24,7 +24,7 @@
                         <p:calendar id="fechaFin" pattern="dd/MM/yyyy" value="#{rnGcTimbresTblController.selected.fechaFin}" title="#{bundle.EditRnGcTimbresTblTitle_fechaFin}"  showOn="button"/>                        
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcTimbresTblController.update}" value="#{bundle.Save}" update="display,:RnGcTimbresTblListForm:datalist,:growl" oncomplete="handleSubmit(args, 'RnGcTimbresTblEditDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcTimbresTblEditDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcTimbresTblEditDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

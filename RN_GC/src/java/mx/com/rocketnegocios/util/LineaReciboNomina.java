@@ -23,6 +23,9 @@ public final class LineaReciboNomina {
         nueva.setTotalGravado(original.getTotalGravado());
         nueva.setTotalExento(original.getTotalExento());
         nueva.setDiasIncapacidad(original.getDiasIncapacidad());
+        nueva.setDiasHorasExtra(original.getDiasHorasExtra());
+        nueva.setHorasExtra(original.getHorasExtra());
+        nueva.setTipoHorasId(original.getTipoHorasId());
         nueva.setPercepcionId(original.getPercepcionId());
         nueva.setDeduccionId(original.getDeduccionId());
         nueva.setTipoIncapacidadId(original.getTipoIncapacidadId());

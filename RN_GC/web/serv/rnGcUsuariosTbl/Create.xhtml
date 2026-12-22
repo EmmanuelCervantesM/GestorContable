@@ -64,7 +64,7 @@
                         <p:outputLabel id="tipoUsuario2" value="No se ha definido un tipo de usuario" rendered="#{rnGcUsuariosTblController.buscarUsuario() == null}"/>
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcUsuariosTblController.create()}" value="#{bundle.Save}" update="display, :RnGcUsuariosTblListForm:datalist,:growl" oncomplete="handleSubmit(args,'RnGcUsuariosTblCreateDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcUsuariosTblCreateDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcUsuariosTblCreateDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

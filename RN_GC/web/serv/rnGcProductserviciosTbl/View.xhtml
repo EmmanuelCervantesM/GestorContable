@@ -32,6 +32,8 @@
                         <h:outputText value="#{rnGcProductserviciosTblController.selected.objetoImpId.descripcion}" title="Objeto impuesto"/>
                         <h:outputText value="Es flete"/>
                         <h:outputText value="#{rnGcProductserviciosTblController.selected.esFlete ? 'Sí' : 'No'}"/>
+                        <h:outputText value="Peso por unidad (kg)"/>
+                        <h:outputText value="#{rnGcProductserviciosTblController.selected.peso}"/>
                         <h:outputText value="Tipo de Impuesto"/>
                         <h:outputText value="#{rnGcProductserviciosTblController.selected.tipoImpuesto}" title="#{bundle.ViewRnGcProductserviciosTblTitle_tipoImpuesto}"/>
                         <h:outputText value="Impuesto"/>
@@ -40,8 +42,14 @@
                         <h:outputText value="#{rnGcProductserviciosTblController.selected.tipofactor}" title="#{bundle.ViewRnGcProductserviciosTblTitle_tipofactor}"/>
                         <h:outputText value="Tipo de Tasa"/>
                         <h:outputText value="#{rnGcProductserviciosTblController.selected.tipoTasa}%" title="#{bundle.ViewRnGcProductserviciosTblTitle_tipoTasa}"/>
+                        <h:outputText value="Material peligroso"/>
+                        <h:outputText value="#{rnGcProductserviciosTblController.selected.materialPeligroso ? 'Sí' : 'No'}"/>
+                        <h:outputText value="Clave de material peligroso"/>
+                        <h:outputText value="#{rnGcProductserviciosTblController.selected.materialPeligrosoId.clave} #{rnGcProductserviciosTblController.selected.materialPeligrosoId.descripcion}"/>
+                        <h:outputText value="Embalaje"/>
+                        <h:outputText value="#{rnGcProductserviciosTblController.selected.embalajeId.clave} #{rnGcProductserviciosTblController.selected.embalajeId.descripcion}"/>
                     </p:panelGrid>
-                    <p:commandButton value="#{bundle.Close}" onclick="RnGcProductserviciosTblViewDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Close}" type="button" onclick="PF('RnGcProductserviciosTblViewDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

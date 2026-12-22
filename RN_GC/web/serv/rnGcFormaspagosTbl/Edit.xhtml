@@ -42,7 +42,7 @@
                         <p:calendar id="fechaFinVigencia" pattern="dd/MM/yyyy" value="#{rnGcFormaspagosTblController.selected.fechaFinVigencia}" title="#{bundle.EditRnGcFormaspagosTblTitle_fechaFinVigencia}" required="true" requiredMessage="#{bundle.EditRnGcFormaspagosTblRequiredMessage_fechaFinVigencia}" showOn="button"/>
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcFormaspagosTblController.update}" value="#{bundle.Save}" update="display,:RnGcFormaspagosTblListForm:datalist,:growl" oncomplete="handleSubmit(args, 'RnGcFormaspagosTblEditDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcFormaspagosTblEditDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcFormaspagosTblEditDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

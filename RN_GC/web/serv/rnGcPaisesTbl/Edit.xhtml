@@ -26,7 +26,7 @@
                         <p:inputText id="agrupaciones" value="#{rnGcPaisesTblController.selected.agrupaciones}" title="#{bundle.EditRnGcPaisesTblTitle_agrupaciones}" />
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcPaisesTblController.update}" value="#{bundle.Save}" update="display,:RnGcPaisesTblListForm:datalist,:growl" oncomplete="handleSubmit(args, 'RnGcPaisesTblEditDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcPaisesTblEditDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcPaisesTblEditDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

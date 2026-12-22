@@ -32,7 +32,7 @@
                         <p:inputText id="versionCatalogo" value="#{rnGcMunicipiosTblController.selected.versionCatalogo}" title="#{bundle.EditRnGcMunicipiosTblTitle_versionCatalogo}" />
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcMunicipiosTblController.update}" value="#{bundle.Save}" update="display,:RnGcMunicipiosTblListForm:datalist,:growl" oncomplete="handleSubmit(args, 'RnGcMunicipiosTblEditDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcMunicipiosTblEditDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcMunicipiosTblEditDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

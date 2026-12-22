@@ -30,6 +30,20 @@
     <h:body>
         <f:event type="preRenderView" listener="#{rnGcPeriodoContableTblController.revisarCambioDeMes}" />
 
+        <!-- Un campo obligatorio trae el mismo texto como resumen y como detalle: el aviso lo muestra una vez. -->
+        <script>
+            //<![CDATA[
+            (function () {
+                var mostrar = PrimeFaces.widget.Growl.prototype.renderMessage;
+                PrimeFaces.widget.Growl.prototype.renderMessage = function (aviso) {
+                    if (aviso.detail === aviso.summary) {
+                        aviso.detail = '';
+                    }
+                    mostrar.call(this, aviso);
+                };
+            })();
+            //]]>
+        </script>
         <p:growl id="growl" life="10000" showDetail="true"/>
 
         <!-- CTR-12 (B1): alerta de listas negras al iniciar sesión (una vez por sesión). -->
@@ -137,7 +151,7 @@
                             <tr>
                                 <td style="width: 20%;">
                                     <h:panelGrid columns="2" cellpadding="10">
-                                        <h:form>
+                                        <h:form id="formTimbres">
                                             <p:outputLabel style="font-weight: 900" value="Timbres Restantes:" for="totalTimbres" />
                                             <h:outputText id="totalTimbres"
                                                           value="#{facturarContoller.obtenerTotalTimbresVigentes()}"

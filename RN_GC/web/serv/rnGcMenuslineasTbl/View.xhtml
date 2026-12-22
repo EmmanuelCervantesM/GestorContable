@@ -19,7 +19,7 @@
                         <h:outputText value="#{bundle.ViewRnGcMenuslineasTblLabel_menuId}"/>
                         <h:outputText value="#{rnGcMenuslineasTblController.selected.menuId.menuNombre}" title="#{bundle.ViewRnGcMenuslineasTblTitle_menuId}"/>
                     </p:panelGrid>
-                    <p:commandButton value="#{bundle.Close}" onclick="RnGcMenuslineasTblViewDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Close}" type="button" onclick="PF('RnGcMenuslineasTblViewDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

@@ -113,6 +113,8 @@ import mx.com.rocketnegocios.entities.RnGcTimbresTbl;
 import mx.com.rocketnegocios.entities.RnGcTrabajadoresTbl;
 import mx.com.rocketnegocios.entities.RnGcUsuariosTbl;
 import mx.com.rocketnegocios.util.CancelacionCfdi;
+import mx.com.rocketnegocios.util.HorasExtraNomina;
+import mx.com.rocketnegocios.util.SustitucionNomina;
 import mx.com.rocketnegocios.util.TimbradoUtil;
 import mx.com.rocketnegocios.util.SerieComprobante;
 import mx.com.rocketnegocios.util.FichaTrabajador;
@@ -121,6 +123,7 @@ import mx.com.rocketnegocios.util.HorarioRecibo;
 import mx.com.rocketnegocios.util.BusquedaTrabajador;
 import mx.com.rocketnegocios.util.LeyendasRecibo;
 import mx.com.rocketnegocios.util.LineasConcepto;
+import mx.com.rocketnegocios.util.ImagenesImpreso;
 import mx.com.rocketnegocios.util.RespuestaPac;
 import mx.com.rocketnegocios.util.SeparacionIndemnizacionNomina;
 import mx.com.rocketnegocios.util.SubsidioEmpleoNomina;
@@ -226,6 +229,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
     /** Valor del último sueldo mensual antes de editar, para Cancelar. */
     private java.math.BigDecimal ultimoSueldoOriginal;
     private java.math.BigDecimal montoRecursoPropioOriginal;
+    private String uuidSustituyeOriginal;
     private Integer numAnosServicioOriginal;
     private java.math.BigDecimal ingresoAcumulableOriginal;
     private java.math.BigDecimal ingresoNoAcumulableOriginal;
@@ -265,12 +269,10 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
     private boolean pdfPendiente = false;
     /** CTR-15.8: aviso del exento de la indemnización (más de 90 UMA por año), o {@code null}. */
     private String avisoIndemnizacion;
-    /** F1: el PAC regresó un timbre que ya tenía («CFDI previamente timbrado»); no se cobra otra vez. */
-    private boolean timbrePrevio = false;
     /** R5: estatus del recibo cuyo XML sellado se mandó al PAC sin obtener el timbre. */
     static final String ESTATUS_PENDIENTE_PAC = "P";
     /** R5: estatus del CFDI que guarda el XML sellado enviado, para reenviarlo igual. */
-    static final String CFDI_SIN_RESPUESTA = "Sin respuesta PAC"; // cabe en estatus varchar(20)
+    static final String CFDI_SIN_RESPUESTA = TimbradoUtil.SIN_RESPUESTA;
     /** A1: errores de esquema del último XML que no se mandó al PAC; null si no hubo. */
     private String errorXsd = null;
     /** Recibo que se va a cancelar, con el motivo y el UUID que lo sustituye (solo con 01). */
@@ -724,6 +726,23 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
         otrosPagosEliminadas.clear();
     }
 
+    /** Revisa el UUID del recibo que se sustituye y lo deja como está guardado en su CFDI. */
+    private boolean revisarReciboQueSustituye() {
+        if (selected == null) {
+            return true;
+        }
+        String uuid = selected.getUuidSustituye() == null ? "" : selected.getUuidSustituye().trim();
+        RnGcCfdisTbl anterior = uuid.isEmpty() ? null : cfdisFacade.obtenerPorUuid(uuid);
+        String error = SustitucionNomina.revisar(uuid, anterior, usuarioFirmado.obtenerIdUsuario(),
+                selected.getTrabajadorId() == null ? null : selected.getTrabajadorId().getRfc());
+        if (error != null) {
+            JsfUtil.addErrorMessage(error);
+            return false;
+        }
+        selected.setUuidSustituye(anterior == null ? null : anterior.getUuid());
+        return true;
+    }
+
     public void cancelarCambiosPercepcionesDeducciones() {
         this.listaPercepciones = percepcionesOriginal != null ? new ArrayList<>(percepcionesOriginal) : new ArrayList<>();
         this.listaDeducciones = deduccionesOriginal != null ? new ArrayList<>(deduccionesOriginal) : new ArrayList<>();
@@ -732,6 +751,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
         if (selected != null) {
             selected.setUltimoSueldoMensOrd(ultimoSueldoOriginal);
             selected.setMontoRecursoPropio(montoRecursoPropioOriginal);
+            selected.setUuidSustituye(uuidSustituyeOriginal);
             selected.setNumAnosServicio(numAnosServicioOriginal);
             selected.setIngresoAcumulable(ingresoAcumulableOriginal);
             selected.setIngresoNoAcumulable(ingresoNoAcumulableOriginal);
@@ -799,6 +819,10 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
 
 // Guardar cambios
     public void guardarLineasEditadas() {
+        if (!revisarReciboQueSustituye()) {
+            FacesContext.getCurrentInstance().validationFailed(); // el diálogo sigue abierto
+            return;
+        }
         // Las filas guardadas que se quitaron en el diálogo se borran de la BD.
         for (List<RnGcNomSolicitudesLineasTbl> eliminadas : Arrays.asList(percepcionesEliminadas,
                 deduccionesEliminadas, incapacidadEliminadas, otrosPagosEliminadas)) {
@@ -807,8 +831,13 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             }
             eliminadas.clear();
         }
+        boolean faltanHoras = false;
         for (RnGcNomSolicitudesLineasTbl p : listaPercepciones) {
+            faltanHoras |= HorasExtraNomina.limpiarOFaltan(p);
             solicitudLineasFacade.edit(p);
+        }
+        if (faltanHoras) {
+            JsfUtil.addWarningMessage("A la percepción 019 le faltan los días, el tipo o el número de horas extra; sin ellos no se puede timbrar.");
         }
         for (RnGcNomSolicitudesLineasTbl d : listaDeducciones) {
             solicitudLineasFacade.edit(d);
@@ -845,6 +874,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
         // Aquí y no en prepararEdicion...: el actionListener del lápiz corre antes que este action.
         ultimoSueldoOriginal = selected != null ? selected.getUltimoSueldoMensOrd() : null;
         montoRecursoPropioOriginal = selected != null ? selected.getMontoRecursoPropio() : null;
+        uuidSustituyeOriginal = selected != null ? selected.getUuidSustituye() : null;
         numAnosServicioOriginal = selected != null ? selected.getNumAnosServicio() : null;
         ingresoAcumulableOriginal = selected != null ? selected.getIngresoAcumulable() : null;
         ingresoNoAcumulableOriginal = selected != null ? selected.getIngresoNoAcumulable() : null;
@@ -1182,9 +1212,13 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
         }
         cfdisId = liga.getCfdiId();
         trabajadorCfdi = liga;
-        File enviado = new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Archivos/xmlTemp.xml"));
-        Files.write(enviado.toPath(), cfdisId.getXmlTrama().getBytes(StandardCharsets.UTF_8));
-        return timbra(enviado.getPath(), cadenaOriginalDe(enviado), soliTrabajador);
+        File enviado = ImagenesImpreso.temporal(".xml");
+        try {
+            Files.write(enviado.toPath(), cfdisId.getXmlTrama().getBytes(StandardCharsets.UTF_8));
+            return timbra(enviado.getPath(), cadenaOriginalDe(enviado), soliTrabajador);
+        } finally {
+            ImagenesImpreso.borrar(enviado);
+        }
     }
 
     /** Cadena original del XML con la hoja del SAT (la misma que se usa al sellar). */
@@ -1431,9 +1465,11 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                     if (avisoIndemnizacion != null) {
                         errores.add(nombreTrabajador(soliTrabajador) + ": se timbró, pero " + avisoIndemnizacion);
                     }
-                    // R15: un timbre menos por recibo timbrado; F1: el reenvío ya timbrado no se cobra.
+                    // R15: un timbre menos por recibo timbrado. También al recuperar uno pendiente («307 - El CFDI
+                    // contiene un timbre previo»): el PAC cobró el primer envío y reembolsa el repetido, y el
+                    // sistema no descontó nada mientras el recibo estuvo pendiente.
                     RnGcTimbresTbl timbreCuenta = timbre != null && !timbre.isEmpty() ? timbre.get(0) : null;
-                    if (TimbradoUtil.descontarSiTimbro(timbreCuenta, !timbrePrevio)) {
+                    if (TimbradoUtil.descontarSiTimbro(timbreCuenta, true)) {
                         timbresFacade.edit(timbreCuenta);
                     }
                     if (cfdisId.getUuid() != null) {
@@ -1556,17 +1592,12 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                 selected == null || selected.getTrabajadorId() == null ? null : selected.getTrabajadorId().getSalarioBase());
     }
 
-    /** Manda el XML sellado al PAC o al simulado (ver {@link mx.com.rocketnegocios.util.PacSimulado#pedirTimbre}). */
-    private static RespuestaTimbrado pedirTimbre(Sefactura sf, String xmlSellado) throws Exception {
-        return mx.com.rocketnegocios.util.PacSimulado.pedirTimbre(sf, xmlSellado);
-    }
-
     /** Sube en uno el folio de la serie del CFDI actual, si tiene serie y folio. */
     private void avanzarFolio() {
         if (cfdisId.getFolio() == null || SerieComprobante.efectiva(cfdisId.getSerie()) == null) {
             return;
         }
-        RnGcFolioserieTbl folioSerieLocal = obtenerFolioPorUsuarioSerie(cfdisId.getSerie()).get(0);
+        RnGcFolioserieTbl folioSerieLocal = TimbradoUtil.primerFolio(obtenerFolioPorUsuarioSerie(cfdisId.getSerie()));
         if (folioSerieLocal != null && folioSerieLocal.getFolio() != null) {
             folioSerieLocal.setFolio(folioSerieLocal.getFolio() + 1);
             folioSerieLocal.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
@@ -1610,6 +1641,15 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
     /** Texto de la confirmación que se muestra al pulsar «Facturar», antes de mandar al PAC. */
     public String getConfirmarAntesDeTimbrar() {
         return TimbradoUtil.CONFIRMAR_ANTES_DE_TIMBRAR;
+    }
+
+    /** «Facturar»: sin recibos marcados avisa de una vez, antes de pedir la confirmación. */
+    public void revisarMarcados() {
+        if (hayRecibosMarcados(seleccionados)) {
+            org.primefaces.PrimeFaces.current().ajax().addCallbackParam("continuar", true);
+        } else {
+            JsfUtil.addErrorMessage(SIN_RECIBOS_MARCADOS);
+        }
     }
 
     /**
@@ -2099,6 +2139,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             rootElement.setAttributeNode(lugarExp);
 
             System.out.println("Datos del emisor");
+            SustitucionNomina.agregar(doc, rootElement, solicitudTrabajador.getUuidSustituye());
             //Nodo emisor
             Element emisor = doc.createElement("cfdi:Emisor");
             rootElement.appendChild(emisor);
@@ -2431,6 +2472,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                 Attr imporGravado = doc.createAttribute("ImporteGravado");
                 imporGravado.setValue(String.valueOf(percepcion.getTotalGravado().doubleValue()));
                 percep.setAttributeNode(imporGravado);
+                HorasExtraNomina.agregar(doc, percep, percepcion);
             }
             SeparacionIndemnizacionNomina.agregar(doc, percepciones, separacion);
 
@@ -2533,7 +2575,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             System.out.println("Probando2");
 
             DOMSource source = new DOMSource(doc);
-            tempFile = new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Archivos/xmlTemp.xml"));//Inicio calcula cadena original
+            tempFile = ImagenesImpreso.temporal(".xml");//Inicio calcula cadena original
             System.out.println("Probando3");
 
             StreamResult sourceXML = new StreamResult(tempFile);
@@ -2589,6 +2631,8 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
 
         } catch (Exception ex) {
             System.err.println("Ocurrio un error en la creacion del XML: " + ex.getLocalizedMessage());
+        } finally {
+            ImagenesImpreso.borrar(tempFile);
         }
 
         return valor;
@@ -2602,7 +2646,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
         leerCfdi(xmlAc);
 
         boolean valorModifica = false;
-        File tempFile = new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Archivos/xmlTemp.xml"));
+        File tempFile = xmlAc;
 
         // 🔹 Primero generamos una copia limpia del XML sin sello/certificado
         Transformer transformer = TransformerFactory.newInstance().newTransformer();
@@ -2666,23 +2710,18 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
         leerCfdi(new File(nombre));
         boolean valorTimbra = false;
         pdfPendiente = false;
-        timbrePrevio = false;
         errorXsd = null;
         try {
             System.out.println("PARTE 1");
-            FileInputStream fis = new FileInputStream(new java.io.File(nombre));
-            ByteArrayOutputStream baos = new ByteArrayOutputStream();
-            int cuantos = 0;
-            byte[] bytes = new byte[10000];
-            File xmltimbrado = new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Archivos/xmlTimbrado.xml"));
-            while ((cuantos = fis.read(bytes, 0, bytes.length)) >= 0) {
-                baos.write(bytes, 0, cuantos);
-            }
-            bytes = baos.toByteArray();
-            baos.close();
-            String xml = new String(bytes, "UTF-8");
+            String xml = new String(Files.readAllBytes(new File(nombre).toPath()), StandardCharsets.UTF_8);
             System.out.println("PARTE 2");
             // A1: si el XML no cumple los XSD del SAT, no se manda al PAC ni se gasta un timbre.
+            List<String> erroresFechas = ReglasNomina.fechasInvertidas(xml);
+            if (!erroresFechas.isEmpty()) {
+                errorXsd = ReglasNomina.resumen(erroresFechas, 1000);
+                cfdisId.setRespuestaTimbrado(ReglasNomina.resumen(erroresFechas, 250));
+                return false;
+            }
             List<String> erroresXsd = ValidadorXsd.revisar(xml);
             if (!erroresXsd.isEmpty()) {
                 errorXsd = ValidadorXsd.resumen(erroresXsd, 1000);
@@ -2700,27 +2739,19 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             Sefactura sf = mx.com.rocketnegocios.util.PacSimulado.clienteParaTimbrar(); // URL y credenciales: ConfigPac; null con el PAC simulado
             System.out.println("PARTE 222");
             System.out.println("resultadoEmma: " + sf);
-            // R5: si el PAC no responde, se reenvía una vez el mismo XML sellado (F1: si ya lo había
-            // timbrado, regresa el mismo timbre y no lo cobra). Si sigue sin responder, se guarda
-            // ese XML para reenviarlo igual en el siguiente intento, sin volver a sellar.
+            // R5: si el PAC no responde, se reenvía una vez el mismo XML sellado. Si sigue sin responder, se
+            // guarda ese XML para reenviarlo igual en el siguiente intento, sin volver a sellar.
             RespuestaTimbrado rt;
             try {
-                rt = pedirTimbre(sf, xml);
+                rt = mx.com.rocketnegocios.util.PacSimulado.pedirTimbreConReenvio(sf, xml);
             } catch (Exception sinRespuesta) {
-                Logger.getLogger(RnGcNomSolicitudTrabajadorTblController.class.getName()).log(Level.WARNING,
-                        "El PAC no respondió; se reenvía el mismo XML sellado", sinRespuesta);
-                try {
-                    rt = pedirTimbre(sf, xml);
-                } catch (Exception otraVez) {
-                    guardarPendiente(solicitudTrabajador, xml, "el PAC no respondió (" + otraVez.getMessage() + ")");
-                    return false;
-                }
+                guardarPendiente(solicitudTrabajador, xml, "el PAC no respondió (" + sinRespuesta.getMessage() + ")");
+                return false;
             }
             System.out.println("PARTE 22");
             System.out.println("resultado: " + rt.getResultado());
             // R8: solo cuenta como timbrado si regresa un TimbreFiscalDigital con UUID válido.
             RespuestaPac.Timbre timbre = RespuestaPac.leer(rt.getXml());
-            timbrePrevio = timbre != null && RespuestaPac.esPreviamenteTimbrado(rt.getResultado());
             if (timbre == null && rt.getResultado() != null && rt.getResultado().length() > 0) {
                 System.out.println("Error al generar timbrado: " + rt.getResultado());
                 // Un solo mensaje por recibo, con el nombre del trabajador y la respuesta del PAC.
@@ -2739,9 +2770,6 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                 String rfcProvCertif = " ";
                 cfdisId.setXmlTrama(xmlTimbrado);
                 System.out.println("ProbandoT");
-                FileOutputStream fos = new FileOutputStream(xmltimbrado);
-                fos.write(xmlTimbrado.getBytes("UTF-8"));
-                fos.close();
                 // R3: si el PAC no manda el QR, se arma con los datos del CFDI.
                 byte[] codQR = RespuestaPac.qr(rt.getCadenaCodigo(), timbre);
                 archivo.setArchivoQR(codQR);
@@ -2837,7 +2865,6 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
 
     public String crearSello(String xml) throws Exception {
         String xml1 = xml.replace("FILTRO ACEITE", "Filtro Aceite");
-        System.out.println("cfdisId: " + cfdisId.getCertificados_Id().getLlavePrivada() + " ! " + cfdisId.getCertificados_Id().getContraseniaLlavePrivada().toCharArray());
         PKCS8Key pkcs8 = new PKCS8Key(cfdisId.getCertificados_Id().getLlavePrivada(), cfdisId.getCertificados_Id().getContraseniaLlavePrivada().toCharArray());
         KeyFactory privateKeyFact = KeyFactory.getInstance("RSA");
         PKCS8EncodedKeySpec pkcs8Encoded = new PKCS8EncodedKeySpec(pkcs8.getDecryptedBytes());
@@ -2904,33 +2931,13 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
     }
 
     public void crearPDF(String selloSAT, String noCertSAT, String fechaTimbrado, String Uuid, String selloCFDI, byte[] codigoQR, String cadenaOrig, String rfcProvCertif, RnGcNomSolicitudTrabajadorTbl soliTrsbajador) throws JRException, IOException, ParseException {
-        System.out.println("Generando PDF");
-        FileOutputStream fos = new FileOutputStream(new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/images/qr.png")));
-        fos.write(codigoQR);
-        fos.close();
-        fos = new FileOutputStream(new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/images/responsivo.png")));
-        fos.write(obtenerImagen());
-        fos.close();
-        System.out.println("Generando PDF - Parte 1");
-        String imagenLogo = FacesContext.getCurrentInstance()
-                .getExternalContext()
-                .getRealPath("/resources/images/responsivo.png");//*/
-        String imagenqr = FacesContext.getCurrentInstance()
-                .getExternalContext()
-                .getRealPath("/resources/images/qr.png");
-
-        System.out.println("==== INICIO crearPDF ====");
-
-        FacesContext context = FacesContext.getCurrentInstance();
-        String basePath = context.getExternalContext().getRealPath("/resources/images/");
-
-        System.out.println("Ruta base images: " + basePath);
-
-        if (basePath == null) {
-            System.out.println("ERROR: basePath es NULL. El servidor no puede resolver la ruta.");
-            return;
+        try (ImagenesImpreso imagenes = new ImagenesImpreso(obtenerImagen(), codigoQR)) {
+            crearPDF(selloSAT, noCertSAT, fechaTimbrado, Uuid, selloCFDI, imagenes, rfcProvCertif, soliTrsbajador);
         }
+    }
 
+    private void crearPDF(String selloSAT, String noCertSAT, String fechaTimbrado, String Uuid, String selloCFDI, ImagenesImpreso imagenes, String rfcProvCertif, RnGcNomSolicitudTrabajadorTbl soliTrsbajador) throws JRException, IOException, ParseException {
+        System.out.println("Generando PDF");
         tipoContrato = new RnGcNomTipocontratoTbl();
         estado = new RnGcNomEstadosTbl();
         listaPercepciones = new ArrayList<>();
@@ -2961,8 +2968,8 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
         parametros.put("Folio_Fiscal", cfdisId.getFolio());
         parametros.put("CodigoPostal", String.format("%05d", cfdisId.getLugarExpedicion())); // 06060, no 6060
         parametros.put("FechaHora_Emision", new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss").format(cfdisId.getFechaExpedicion()));
-        parametros.put("QR", imagenqr);
-        parametros.put("Logo", imagenLogo);
+        parametros.put("QR", imagenes.getQr());
+        parametros.put("Logo", imagenes.getLogo());
         System.out.println("Generando PDF - Parte 4");
         if (cfdisId.getClaveRegimenFiscal() != null) {
             switch (cfdisId.getClaveRegimenFiscal()) {
@@ -2973,7 +2980,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                     parametros.put("RegimenFiscal", "603 - Personas Morales con Fines no Lucrativos");
                     break;
                 case "605":
-                    parametros.put("RegimenFiscal", "605 - Sueldo y Salarios e Ingresos Asimilados a Salarios");
+                    parametros.put("RegimenFiscal", "605 - Sueldos y Salarios e Ingresos Asimilados a Salarios");
                     break;
                 case "606":
                     parametros.put("RegimenFiscal", "606 - Arrendamiento");
@@ -3042,6 +3049,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
         parametros.put("moneda", "MXN - Peso Mexicano");
         parametros.put("listaPercepciones", listaPercepciones);
         parametros.put("listaDeducciones", deduccionesPdf);
+        parametros.put("otrosPagos", SubsidioEmpleoNomina.textoRecibo(otrosPagosPdf, listaDeducciones));
         parametros.put("valorUnitario", subtotalPdf);
         parametros.put("importe", subtotalPdf);
         parametros.put("descuento", descuentoPdf);
@@ -3078,7 +3086,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
         parametros.put("rfcProvCertif", rfcProvCertif);
         parametros.put("noCertificadoSAT", noCertSAT);
         parametros.put("fechaCertificacion", fechaTimbrado);
-        parametros.put("cadenaOriginal", cadenaOrig);
+        RespuestaPac.ponerEnReporte(parametros, cfdisId.getXmlTrama());
         parametros.put("sello_CFDI", selloCFDI);
         parametros.put("sello_SAT", selloSAT);
         // El PDF lleva solo los datos del trabajador que trae el XML timbrado (Antigüedad incluida)
@@ -3092,18 +3100,6 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
             if (!jasper.exists()) {
                 System.err.println("El archivo .jasper no existe en: " + jasper.getAbsolutePath());
                 return;
-            }
-
-            // Intentar guardar QR
-            String imagenQRPath = FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/images/qr.png");
-            try {
-                FileOutputStream fosQR = new FileOutputStream(imagenQRPath);
-                fosQR.write(codigoQR);
-                fosQR.close();
-                parametros.put("QR", imagenqr);
-            } catch (Exception exQR) {
-                System.err.println("Advertencia: No se pudo guardar o leer la imagen QR, se usará valor vacío.");
-                parametros.put("QR", null); // O usa "" si el .jasper lo permite
             }
 
             JasperPrint jasperPrint = JasperFillManager.fillReport(jasper.getPath(), parametros, new JREmptyDataSource());
@@ -3132,24 +3128,11 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
 
     public void descargarVistaPrevia() {
         System.out.println("Inicando vista previa");
-        try {
+        try (ImagenesImpreso imagenes = new ImagenesImpreso(obtenerImagen(), null)) {
             if (seleccionados != null && !seleccionados.isEmpty() && seleccionados.size() > 0) {
                 System.out.println("Entro al if");
                 cfdisId.setClaveRegimenFiscal(cfdisId2.getClaveRegimenFiscal());
                 cfdisId.setLugarExpedicion(cfdisId2.getLugarExpedicion());
-                FileOutputStream fos = new FileOutputStream(new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/images/responsivo.png")));
-                fos.write(obtenerImagen());
-                fos.close();
-                String imagenLogo = FacesContext.getCurrentInstance()
-                        .getExternalContext()
-                        .getRealPath("/resources/images/responsivo.png");//*/
-                String imagenqr = FacesContext.getCurrentInstance()
-                        .getExternalContext()
-                        .getRealPath("/resources/images/qr_ejemplo.png");
-
-                System.out.println("Ruta de imagenes");
-                System.out.println("Ruta 1 " + imagenLogo);
-                System.out.println("Ruta 2 " + imagenqr);
                 List<byte[]> pdfs = new ArrayList<>();
                 System.out.println("Parte 2");
                 for (RnGcNomSolicitudTrabajadorTbl soliTrabajador : seleccionados) {
@@ -3188,8 +3171,8 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                     parametros.put("Folio_Fiscal", cfdisId.getFolio());
                     parametros.put("CodigoPostal", String.format("%05d", cfdisId.getLugarExpedicion())); // 06060, no 6060
                     parametros.put("FechaHora_Emision", new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss").format(cfdisId.getFechaExpedicion()));
-                    parametros.put("QR", imagenqr);
-                    parametros.put("Logo", imagenLogo);
+                    parametros.put("QR", null); // sin timbre no hay QR
+                    parametros.put("Logo", imagenes.getLogo());
                     System.out.println("Parte Media 1");
                     if (cfdisId.getClaveRegimenFiscal() != null) {
                         switch (cfdisId.getClaveRegimenFiscal()) {
@@ -3200,7 +3183,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                                 parametros.put("RegimenFiscal", "603 - Personas Morales con Fines no Lucrativos");
                                 break;
                             case "605":
-                                parametros.put("RegimenFiscal", "605 - Sueldo y Salarios e Ingresos Asimilados a Salarios");
+                                parametros.put("RegimenFiscal", "605 - Sueldos y Salarios e Ingresos Asimilados a Salarios");
                                 break;
                             case "606":
                                 parametros.put("RegimenFiscal", "606 - Arrendamiento");
@@ -3268,7 +3251,11 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                     parametros.put("moneda", "MXN - Peso Mexicano");
                     System.out.println("Parte Media 109");
                     parametros.put("listaPercepciones", listaPercepciones);
-                    parametros.put("listaDeducciones", listaDeducciones);
+                    // Igual que el recibo timbrado: el ISR ya con el subsidio restado, para que cuadre con el total.
+                    List<RnGcNomSolicitudesLineasTbl> otrosPagosPdf = solicitudLineasFacade.obtenerOtrosPagosConTipoRegistro(soliTrabajador.getId());
+                    parametros.put("listaDeducciones", SubsidioEmpleoNomina.deducciones(listaDeducciones,
+                            SubsidioEmpleoNomina.subsidioCausado(otrosPagosPdf)));
+                    parametros.put("otrosPagos", SubsidioEmpleoNomina.textoRecibo(otrosPagosPdf, listaDeducciones));
                     System.out.println("Parte Media 11");
                     parametros.put("valorUnitario", soliTrabajador.getTotalPercepciones());
                     parametros.put("importe", soliTrabajador.getTotalPercepciones());
@@ -3365,8 +3352,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
         if (imagenId == null) {
             imagenId = imagenesFacade.obtenerImagenPorRFC("ADMINISTRADOR");
         }
-        System.out.println("Imagen: " + imagenId.getNombreImagen() + imagenId.getRfc());
-        return imagenId.getFoto();
+        return imagenId == null ? null : imagenId.getFoto(); // sin logo, el impreso deja el espacio en blanco
     }
 
     public String importeLetra(BigDecimal importeNeto) {
@@ -3670,16 +3656,20 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
         seleccionados = new ArrayList<>();
         solicitudCancelar = null;
         JsfUtil.addSuccessMessage(resultado.getMensaje());
-        if (resultado.getAcuseXml() != null) {
-            try {
-                acuseCancelacionFacade.guardar(cfdiCancela, motivoCancelacion, folio, resultado.getCodigo(),
-                        resultado.getAcuseXml(), usuarioFirmado.obtenerIdUsuario());
-            } catch (Exception ex) {
-                System.out.println("No se guardo el acuse de cancelacion de " + cfdiCancela.getUuid() + ": " + ex);
-                JsfUtil.addErrorMessage("El recibo se canceló, pero no se guardó el acuse del SAT.");
-            }
-            enviarAcuseCancelacion(solicitudTrabajador, cfdiCancela.getUuid(), motivoCancelacion,
-                    resultado.getAcuseXml().getBytes(StandardCharsets.UTF_8), usuarioId);
+        // Con 202 la respuesta no trae el acuse: se pide aparte.
+        String acuseXml = resultado.getAcuseXml() != null ? resultado.getAcuseXml()
+                : CancelacionCfdi.recuperarAcuse(rfcEmisor, cfdiCancela.getUuid());
+        DescargaAcuse.guardar(acuseCancelacionFacade, cfdiCancela, motivoCancelacion, folio, resultado.getCodigo(),
+                certificado.getNumeroCertificado(), acuseXml, usuarioFirmado.obtenerIdUsuario());
+        if (acuseXml == null) {
+            JsfUtil.addWarningMessage(CancelacionCfdi.SIN_ACUSE);
+        } else {
+            mx.com.rocketnegocios.entities.RnGcAcusesCancelacionTbl acuse = new mx.com.rocketnegocios.entities.RnGcAcusesCancelacionTbl();
+            acuse.setMotivo(motivoCancelacion);
+            acuse.setFolioSustitucion(folio);
+            acuse.setNumeroCertificado(certificado.getNumeroCertificado());
+            acuse.setAcuseXml(acuseXml.getBytes(StandardCharsets.UTF_8));
+            enviarAcuseCancelacion(solicitudTrabajador, cfdiCancela, acuse, usuarioId);
             // La página descarga el acuse en cuanto termina la cancelación
             reciboConAcuse = solicitudTrabajador;
             org.primefaces.PrimeFaces.current().ajax().addCallbackParam("acuseListo", true);
@@ -3700,8 +3690,9 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
      * Manda el acuse de cancelación al correo del trabajador, como el recibo timbrado. Si falla,
      * la cancelación ya quedó registrada; solo se avisa.
      */
-    private void enviarAcuseCancelacion(RnGcNomSolicitudTrabajadorTbl solicitudTrabajador, String uuid, String motivo,
-            byte[] acuseXml, RnGcUsuariosTbl emisor) {
+    private void enviarAcuseCancelacion(RnGcNomSolicitudTrabajadorTbl solicitudTrabajador, RnGcCfdisTbl cfdi,
+            mx.com.rocketnegocios.entities.RnGcAcusesCancelacionTbl acuse, RnGcUsuariosTbl emisor) {
+        String uuid = cfdi.getUuid();
         String correo = solicitudTrabajador.getTrabajadorId() == null ? null : solicitudTrabajador.getTrabajadorId().getEmail1();
         if (correo == null || correo.trim().isEmpty()) {
             JsfUtil.addErrorMessage("El trabajador no tiene correo; el acuse de cancelación no se envió.");
@@ -3709,11 +3700,16 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
         }
         String nombreNomina = solicitudTrabajador.getSolicitudId().getPeriodoNominaId().getNominaId().getNombreNomina();
         String nombreEmisor = emisor != null ? emisor.getNombreCompleto() : null;
-        String texto = CancelacionCfdi.textoCorreoAcuse(nombreNomina, uuid, motivo) + "\n\n" + ServicioCorreo.leyendaCfdi(nombreEmisor);
+        String texto = CancelacionCfdi.textoCorreoAcuse(nombreNomina, uuid, acuse.getMotivo()) + "\n\n" + ServicioCorreo.leyendaCfdi(nombreEmisor);
+        List<ServicioCorreo.Adjunto> adjuntos = new ArrayList<>();
+        adjuntos.add(new ServicioCorreo.Adjunto(CancelacionCfdi.nombreArchivoAcuse(uuid), "text/xml", acuse.getAcuseXml()));
+        byte[] pdf = DescargaAcuse.pdf(acuse, cfdi, imagenesFacade);
+        if (pdf != null) {
+            adjuntos.add(new ServicioCorreo.Adjunto(CancelacionCfdi.nombreArchivoAcusePdf(uuid), "application/pdf", pdf));
+        }
         try {
             servicioCorreo.enviarConAdjuntos(Collections.singletonList(correo.trim()), nombreEmisor,
-                    CancelacionCfdi.asuntoCorreoAcuse(nombreNomina), texto,
-                    Collections.singletonList(new ServicioCorreo.Adjunto(CancelacionCfdi.nombreArchivoAcuse(uuid), "text/xml", acuseXml)));
+                    CancelacionCfdi.asuntoCorreoAcuse(nombreNomina), texto, adjuntos);
             JsfUtil.addSuccessMessage("Acuse de cancelación enviado al correo " + correo.trim());
         } catch (MessagingException | RuntimeException ex) {
             Logger.getLogger(RnGcNomSolicitudTrabajadorTblController.class.getName()).log(Level.WARNING,
@@ -3722,18 +3718,27 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
         }
     }
 
-    /** Descarga el XML del acuse de cancelación del SAT guardado para el recibo. */
+    /** Descarga el PDF del acuse de cancelación del recibo. */
     public void descargarAcuseCancelacion(RnGcNomSolicitudTrabajadorTbl solicitudTrabajador) {
+        descargarAcuse(solicitudTrabajador, true);
+    }
+
+    /** Descarga el XML del acuse, que es el que trae el sello del SAT. */
+    public void descargarAcuseXml(RnGcNomSolicitudTrabajadorTbl solicitudTrabajador) {
+        descargarAcuse(solicitudTrabajador, false);
+    }
+
+    private void descargarAcuse(RnGcNomSolicitudTrabajadorTbl solicitudTrabajador, boolean pdf) {
         downLoadFileAcuse = null;
         RnGcNomTrabajadorCfdisTbl trabajadorCFDI = trabajadorCfdiFacade.obtenerXSoliTrabajdor(solicitudTrabajador);
         RnGcCfdisTbl cfdi = trabajadorCFDI == null ? null : trabajadorCFDI.getCfdiId();
-        mx.com.rocketnegocios.entities.RnGcAcusesCancelacionTbl acuse = acuseCancelacionFacade.obtenerPorCfdi(cfdi);
-        if (acuse == null || acuse.getAcuseXml() == null) {
-            JsfUtil.addErrorMessage("El recibo no tiene acuse de cancelación guardado.");
-            return;
+        String rfcEmisor = cfdi != null && cfdi.getRfcEmisor() != null ? cfdi.getRfcEmisor()
+                : usuarioFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario()).getRfc();
+        mx.com.rocketnegocios.entities.RnGcAcusesCancelacionTbl acuse = DescargaAcuse.obtener(acuseCancelacionFacade, cfdi,
+                rfcEmisor, usuarioFirmado.obtenerIdUsuario());
+        if (acuse != null) {
+            downLoadFileAcuse = pdf ? DescargaAcuse.archivoPdf(acuse, cfdi, imagenesFacade) : DescargaAcuse.archivoXml(acuse, cfdi);
         }
-        downLoadFileAcuse = new DefaultStreamedContent(new ByteArrayInputStream(acuse.getAcuseXml()),
-                "application/xml", CancelacionCfdi.nombreArchivoAcuse(cfdi.getUuid()));
     }
 
     public StreamedContent getDownLoadFileAcuse() {

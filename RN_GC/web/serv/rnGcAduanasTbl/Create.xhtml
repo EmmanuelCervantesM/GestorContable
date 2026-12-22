@@ -22,7 +22,7 @@
                         <p:calendar id="fechaFinVigencia" pattern="dd/MM/yyyy" value="#{rnGcAduanasTblController.selected.fechaFinVigencia}" title="#{bundle.EditRnGcAduanasTblTitle_fechaFinVigencia}" required="true" requiredMessage="#{bundle.EditRnGcAduanasTblRequiredMessage_fechaFinVigencia}" showOn="button"/>
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcAduanasTblController.create}" value="#{bundle.Save}" update="display,:RnGcAduanasTblListForm:datalist,:growl" oncomplete="handleSubmit(args,'RnGcAduanasTblCreateDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcAduanasTblCreateDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcAduanasTblCreateDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

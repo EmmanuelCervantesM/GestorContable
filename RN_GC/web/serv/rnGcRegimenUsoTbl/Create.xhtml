@@ -41,7 +41,7 @@
                         
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcRegimenUsoTblController.crearRelaciones}" value="#{bundle.Save}" update="display,:RnGcRegimenUsoTblListForm:datalist,:growl" oncomplete="handleSubmit(args,'RnGcRegimenUsoTblCreateDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcRegimenUsoTblCreateDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcRegimenUsoTblCreateDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

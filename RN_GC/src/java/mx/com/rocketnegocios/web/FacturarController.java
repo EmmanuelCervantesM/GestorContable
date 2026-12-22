@@ -3,6 +3,10 @@ package mx.com.rocketnegocios.web;
 import com.sefactura.pac.client.RespuestaTimbrado;
 import com.sefactura.pac.client.Sefactura;
 //import com.sun.javafx.binding.StringFormatter;
+import mx.com.rocketnegocios.util.FacturaGlobal;
+import mx.com.rocketnegocios.util.Pedimento;
+import mx.com.rocketnegocios.util.PlazoPago;
+import mx.com.rocketnegocios.util.RfcGenerico;
 import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -82,9 +86,13 @@ import javax.xml.transform.Result;
 import javax.xml.transform.Source;
 import mx.com.rocketnegocios.beans.RnGcArchivosTblFacade;
 import mx.com.rocketnegocios.beans.ServicioCorreo;
+import mx.com.rocketnegocios.util.ImagenesImpreso;
 import mx.com.rocketnegocios.util.PacSimulado;
+import mx.com.rocketnegocios.util.PagoPdf;
 import mx.com.rocketnegocios.util.RespuestaPac;
 import mx.com.rocketnegocios.util.TimbradoUtil;
+import mx.com.rocketnegocios.util.CartaPortePdf;
+import mx.com.rocketnegocios.util.CartaPorteXml;
 import mx.com.rocketnegocios.util.ValidadorXsd;
 import mx.com.rocketnegocios.beans.RnGcCertificadosTblFacade;
 import mx.com.rocketnegocios.entities.RnGcArchivosTbl;
@@ -102,6 +110,7 @@ import mx.com.rocketnegocios.beans.RnGcCatalogosusosTblFacade;
 import mx.com.rocketnegocios.beans.RnGcComplementosFacade;
 import mx.com.rocketnegocios.beans.RnGcCpCartaPorteTblFacade;
 import mx.com.rocketnegocios.beans.RnGcCpOrigendestinoTblFacade;
+import mx.com.rocketnegocios.beans.RnGcCodigospostalesTblFacade;
 import mx.com.rocketnegocios.beans.RnGcCpProductosDestinosTblFacade;
 import mx.com.rocketnegocios.beans.RnGcCpUnidadesParteTransporteTblFacade;
 import mx.com.rocketnegocios.beans.RnGcDireccionesTblFacade;
@@ -157,12 +166,15 @@ import mx.com.rocketnegocios.entities.RnGcDatosalumnoTbl;
 import java.io.InputStreamReader;
 import java.io.FileInputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 import javax.annotation.PostConstruct;
 import javax.xml.transform.OutputKeys;
 import mx.com.rocketnegocios.beans.RnGcPeriodosTblFacade;
 import mx.com.rocketnegocios.entities.RnGcPeriodosTbl;
 import org.primefaces.PrimeFaces;
 import mx.com.rocketnegocios.util.listanegra.CoincidenciaListaNegra;
+import mx.com.rocketnegocios.util.TipoCambioBanxico;
 
 @SessionScoped
 @Named("facturarContoller")
@@ -299,7 +311,16 @@ public class FacturarController implements Serializable {
     private RnGcComplementosFacade ComplementosFacade;
 
     @EJB
+    private mx.com.rocketnegocios.beans.RnGcMesesTblFacade mesesFacade;
+
+    @EJB
+    private mx.com.rocketnegocios.beans.RnGcPeriodicidadTblFacade periodicidadFacade;
+
+    @EJB
     private RnGcCpProductosDestinosTblFacade productoDestinoFacade;
+
+    @EJB
+    private RnGcCodigospostalesTblFacade codigosPostalesFacade;
     
     @EJB 
     private RnGcPeriodosTblFacade periodosFacade;
@@ -321,6 +342,9 @@ public class FacturarController implements Serializable {
     private RnGcArchivosTbl archivo = new RnGcArchivosTbl();
     /** R1: el último timbrado salió bien, pero no se pudo generar su PDF. */
     private boolean pdfPendiente = false;
+    /** El XML salió al PAC y no hubo respuesta que se pudiera leer: no se sabe si quedó timbrado. */
+    private boolean respuestaPacIncierta;
+    private List<FacesMessage> avisosTimbrado = new ArrayList<>();
     private RnGcCertificadosTbl certificado;
     private List<RnGcFolioserieTbl> itemsFolio;
     private RnGcFolioserieTbl folio;
@@ -333,8 +357,16 @@ public class FacturarController implements Serializable {
     private RnGcCfdisLineasTbl lineasSelected;
     private List<RnGcCfdisTbl> listaCfdis = null;
     private List<RnGcCfdisTbl> listaCfdisSeleccion = null;
+    private List<TipoCambioBanxico.Opcion> opcionesTipoCambio = new ArrayList<>();
+    private String tipoCambioPropuesto; // el que propuso Banxico para el pago, para no pisar uno escrito a mano
+    private static final String USO_DEVOLUCIONES = "G02";
+    private static final String FORMA_PAGO_NOVACION = "23";
+    private static final String RELACION_NOTA_CREDITO = "1"; // en el catálogo local las claves van sin cero
+    private String rfcDelUso; // receptor para el que se puso el uso de CFDI
     private RnGcCfdisTbl cfdiUuid = null;
     private List<RnGcCfdisTbl> listaCfdisRelacionados;
+    /** Resultado de «Buscar Factura Guardada» y «Plantilla»; aparte, para no mezclarlo con los relacionados. */
+    private List<RnGcCfdisTbl> facturasEncontradas;
     private List<RnGcCfdisTbl> listaComplemntosPago;
     private RnGcCfdisTbl cfdiRelacionado;
     private RnGcCfdisTbl cfdi2;
@@ -424,6 +456,11 @@ public class FacturarController implements Serializable {
     }
 
     public List<RnGcFormaspagosTbl> getFormasPago() {
+        if (formasPago == null || formasPago.isEmpty()) { // factura plantilla: el método ya viene elegido
+            formasPago = cfdisId != null && "PPD".equals(cfdisId.getMetodoPago())
+                    ? new ArrayList<>(java.util.Collections.singletonList(formaPagoFacade.obtenerFormaPagoXClave("99")))
+                    : formaPagoFacade.findAll();
+        }
         return formasPago;
     }
 
@@ -484,15 +521,12 @@ public class FacturarController implements Serializable {
 
     public void confirmarCartaPorte() {
         cartaPorte.setTransporteInter("No");
-        double peso = 0;
-        double mercancia = 0;
         double distancia = 0;
-        for (RnGcCfdisLineasTbl prod : cfdisLineas) {
-            peso += prod.getPesoUnitario();
-            mercancia++;
-        }
-        cartaPorte.setTotalMercancia(mercancia);
-        cartaPorte.setPesoBrutoTotal(peso);
+        List<RnGcCfdisLineasTbl> mercancias = new ArrayList<>(listaprod1);
+        mercancias.addAll(listaprod2);
+        mercancias.addAll(listaprod3);
+        cartaPorte.setTotalMercancia((double) mercancias.size());
+        cartaPorte.setPesoBrutoTotal(MercanciaCartaPorte.pesoTotal(mercancias));
         cartaPorte.setUnidadPeso("KGM");
         Random r = new Random();
         String n = "";
@@ -534,7 +568,7 @@ public class FacturarController implements Serializable {
             destinos.add(origenDestino);
             distancia = variable;
         }
-        cartaPorte.setTotalDistancia(String.valueOf(distancia));
+        cartaPorte.setTotalDistancia(String.valueOf(redondear(distancia))); // TotalDistRec admite 2 decimales
         confirmacion = true;
     }
 
@@ -643,24 +677,24 @@ public class FacturarController implements Serializable {
                     listaprod2.add(productosSelec.get(i));
                     listaprod.remove(productosSelec.get(i));
                 }
-            } else {
-                if (productoSelecto != null) {
-                    RnGcCfdisLineasTbl prodLinea = new RnGcCfdisLineasTbl();
-                    prodLinea.setId((int) (Math.random() * 100) + 1);
-                    prodLinea.setClaveProdServ(productoSelecto.getClaveProductServ());
-                    prodLinea.setNoIdentificacion(productoSelecto.getNoIdentificacion());
-                    prodLinea.setClaveUnidad(productoSelecto.getClaveUnidad());
-                    prodLinea.setUnidad(productoSelecto.getUnidad());
-                    prodLinea.setDescripcion(productoSelecto.getDescripcion());
-                    prodLinea.setPesoUnitario(productoSelecto.getPeso());
-                    prodLinea.setProductoId(productoSelecto);
-                    prodLinea.setPeligroso(productoSelecto.getPeligroso());
-                    prodLinea.setCantidad(cantidadProd);
-                    prodLinea.setImpuesto4("2");
-                    listaprod2.add(prodLinea);
-                }
-                productoSelecto = null;
             }
+        } else {
+            if (productoSelecto != null) {
+                RnGcCfdisLineasTbl prodLinea = new RnGcCfdisLineasTbl();
+                prodLinea.setId((int) (Math.random() * 100) + 1);
+                prodLinea.setClaveProdServ(productoSelecto.getClaveProductServ());
+                prodLinea.setNoIdentificacion(productoSelecto.getNoIdentificacion());
+                prodLinea.setClaveUnidad(productoSelecto.getClaveUnidad());
+                prodLinea.setUnidad(productoSelecto.getUnidad());
+                prodLinea.setDescripcion(productoSelecto.getDescripcion());
+                prodLinea.setPesoUnitario(productoSelecto.getPeso());
+                prodLinea.setProductoId(productoSelecto);
+                prodLinea.setPeligroso(productoSelecto.getPeligroso());
+                prodLinea.setCantidad(cantidadProd);
+                prodLinea.setImpuesto4("2");
+                listaprod2.add(prodLinea);
+            }
+            productoSelecto = null;
         }
     }
 
@@ -1242,6 +1276,10 @@ public class FacturarController implements Serializable {
         this.lineasSelected = lineasSelected;
     }
 
+    public List<RnGcCfdisTbl> getFacturasEncontradas() {
+        return facturasEncontradas;
+    }
+
     public List<RnGcCfdisTbl> getListaCfdisRelacionados() {
         if (listaCfdisRelacionados == null) {
             this.listaCfdisRelacionados = new ArrayList<>();
@@ -1366,6 +1404,21 @@ public class FacturarController implements Serializable {
         return personas;
     }
 
+    /**
+     * Clave del país del receptor. Los clientes lo guardan como «USA» o como «USA - Estados Unidos»; la lista de
+     * los diálogos usa la clave, y sin igualarlos mostraba México y lo guardaba al actualizar el cliente.
+     */
+    public String getPaisReceptor() {
+        String clave = RfcGenerico.clavePais(getPersonas().getPais());
+        return clave.isEmpty() ? null : clave;
+    }
+
+    public void setPaisReceptor(String clave) {
+        if (clave != null && !clave.equals(getPaisReceptor())) {
+            getPersonas().setPais(clave);
+        }
+    }
+
     public RnGcProductserviciosTbl getProducServicio() {
         if (producServicio == null) {
             this.producServicio = new RnGcProductserviciosTbl();
@@ -1443,40 +1496,335 @@ public class FacturarController implements Serializable {
         }
     }
 
+    /** Parcialidad del pago capturado; se asigna al agregar la factura, no al mostrarla. */
     public int calcularParcialidad() {
-        int parcial = 0;
-        if (cfdiRelacionado != null) {
-            if (cfdiRelacionado.getNumeroParcialidad() != null) {
-                cfdiRelacionado.setNumeroParcialidad(cfdiRelacionado.getNumeroParcialidad() + 1);
-            } else {
-                cfdiRelacionado.setNumeroParcialidad(1);
-            }
-
-            parcial = cfdiRelacionado.getNumeroParcialidad();
-        }
-        return parcial;
+        return cfdiRelacionado == null || cfdiRelacionado.getNumeroParcialidad() == null ? 0 : cfdiRelacionado.getNumeroParcialidad();
     }
 
+    /** Valores iniciales de «Datos de la Factura»; al volver a abrirlo se conserva lo que ya se eligió. */
     public void iniciarFactura() {
         System.out.print("----------------- inicializar factura -------------------------");
         if (cfdisId != null) {
-            cfdisId.setTipoComprobante("I");
+            formasPago = null; // se vuelve a llenar según el método de pago
+            cfdisId.setTipoComprobante(valorOInicial(cfdisId.getTipoComprobante(), "I"));
             if (cfdisId.getExportacionId() == null) {
                 cfdisId.setExportacionId(exportacionFacade.obtenerUnValor());
             }
 
             cfdisId.setClaveRegimenFiscal(String.valueOf(listaUsuarios.get(0).getRegimenId().getClaveRegimenFiscal()));
-            cfdisId.setUsoCfdi(String.valueOf(personas.getUsocfdiId().getCUsoCFDI()));
+            // El uso inicial es el del cliente; el elegido se conserva mientras no cambie el receptor
+            if (!java.util.Objects.equals(rfcDelUso, personas.getRfc())) {
+                cfdisId.setUsoCfdi(null);
+                rfcDelUso = personas.getRfc();
+            }
+            if (RfcGenerico.es(personas.getRfc())) {
+                cfdisId.setUsoCfdi(valorOInicial(cfdisId.getUsoCfdi(), RfcGenerico.USO));
+            }
+            cfdisId.setUsoCfdi(valorOInicial(cfdisId.getUsoCfdi(), String.valueOf(personas.getUsocfdiId().getCUsoCFDI())));
             RnGcMonedasTbl moneda = monedaFacade.obtenerMoneda();
-            cfdisId.setMoneda(moneda.getCMoneda());
-            cfdisId.setLugarExpedicion(listaUsuarios.get(0).getCodigoPostal());
+            cfdisId.setMoneda("XXX".equals(cfdisId.getMoneda()) ? moneda.getCMoneda() // la dejó un traslado
+                    : valorOInicial(cfdisId.getMoneda(), moneda.getCMoneda()));
+            opcionesTipoCambio = opcionesDe(cfdisId.getMoneda(), fechaDeFactura()); // el tipo de cambio ya puesto no se toca
+            cfdisId.setLugarExpedicion(lugarInicial(cfdisId.getLugarExpedicion(), codigosPostalesUsuario(),
+                    listaUsuarios.get(0).getCodigoPostal()));
             // CTR-13 punto 7: al timbrar solo se ofrecen CSD vigentes/Activos; un FIEL nunca se usa aquí.
-            List<RnGcCertificadosTbl> csdActivos = certificadosTbl.obtenerCertificadosCsdActivosDeUsuario(listaUsuarios.get(0));
-            if (csdActivos != null && !csdActivos.isEmpty()) {
-                cfdisId.setCertificados_Id(csdActivos.get(0));
+            RnGcCertificadosTbl csd = certificadoInicial(cfdisId.getCertificados_Id(), RnGcCertificadosTblController.delRfc(
+                    certificadosTbl.obtenerCertificadosCsdActivosDeUsuario(listaUsuarios.get(0)), listaUsuarios.get(0).getRfc()));
+            if (csd != null) {
+                cfdisId.setCertificados_Id(csd);
             } else {
                 JsfUtil.addErrorMessage("El usuario no tiene un certificado CSD vigente y Activo para timbrar");
             }
+            proponerDatosGlobales();
+        }
+    }
+
+    /** Ingreso a público en general: lleva InformacionGlobal. */
+    public boolean isFacturaGlobal() {
+        return cfdisId != null && personas != null && FacturaGlobal.es(cfdisId.getTipoComprobante(), personas.getRfc());
+    }
+
+    /** Propone los datos de InformacionGlobal, y los quita si la factura dejó de ser global. */
+    private void proponerDatosGlobales() {
+        if (isFacturaGlobal()) {
+            FacturaGlobal.proponer(cfdisId, fechaLocal(fechaDeFactura()));
+            cfdisId.setCondicionPago(null); // CondicionesDePago no debe existir en la global
+        } else {
+            cfdisId.setPeriodicidadGlobal(null);
+            cfdisId.setMesesGlobal(null);
+            cfdisId.setAnioGlobal(null);
+        }
+    }
+
+    /** Al cambiar la periodicidad, el mes pasa a su bimestre o al revés. */
+    public void elegirPeriodicidadGlobal() {
+        FacturaGlobal.proponer(cfdisId, fechaLocal(fechaDeFactura()));
+    }
+
+    /** Meses de c_Meses que admite la periodicidad elegida. */
+    public List<mx.com.rocketnegocios.entities.RnGcMesesTbl> mesesGlobales() {
+        List<mx.com.rocketnegocios.entities.RnGcMesesTbl> meses = new ArrayList<>();
+        for (mx.com.rocketnegocios.entities.RnGcMesesTbl mes : mesesFacade.findAll()) {
+            if (FacturaGlobal.mesesCorresponden(cfdisId.getPeriodicidadGlobal(), mes.getCMeses())) {
+                meses.add(mes);
+            }
+        }
+        return meses;
+    }
+
+    public List<Integer> aniosGlobales() {
+        return FacturaGlobal.anios(fechaLocal(fechaDeFactura()).getYear());
+    }
+
+    private static java.time.LocalDate fechaLocal(Date fecha) {
+        return java.time.Instant.ofEpochMilli(fecha.getTime()).atZone(java.time.ZoneId.systemDefault()).toLocalDate();
+    }
+
+    private String nombreReceptorSat() {
+        return RfcGenerico.nombre(personas.getRfc(), personas.getNombre());
+    }
+
+    private String codigoPostalReceptorSat() {
+        return RfcGenerico.codigoPostal(personas.getRfc(), personas.getcodigoPostal(), cfdisId.getLugarExpedicion());
+    }
+
+    private String regimenReceptorSat() {
+        return RfcGenerico.regimen(personas.getRfc(), personas.getRegimenFiscalId() == null ? null
+                : String.valueOf(personas.getRegimenFiscalId().getClaveRegimenFiscal()));
+    }
+
+    /** Régimen del receptor con su descripción, el mismo que lleva el XML. */
+    private String regimenReceptorImpreso() {
+        String clave = regimenReceptorSat();
+        for (RnGcRegimenfiscalTbl regimen : regimenFacade.findAll()) {
+            if (String.valueOf(regimen.getClaveRegimenFiscal()).equals(clave)) {
+                return clave + " - " + regimen.getDescripcion();
+            }
+        }
+        return clave;
+    }
+
+    /** Atributos del nodo Receptor; con RFC genérico los fija el SAT y no el registro del cliente. */
+    void ponerReceptor(Element receptor) {
+        String rfc = personas.getRfc();
+        receptor.setAttribute("Rfc", rfc);
+        receptor.setAttribute("Nombre", nombreReceptorSat());
+        receptor.setAttribute("UsoCFDI", cfdisId.getUsoCfdi());
+        receptor.setAttribute("RegimenFiscalReceptor", regimenReceptorSat());
+        receptor.setAttribute("DomicilioFiscalReceptor", codigoPostalReceptorSat());
+        String residencia = RfcGenerico.residenciaFiscal(rfc, personas.getPais());
+        String registro = RfcGenerico.registroTributario(rfc, personas.getNumRegIdTrib());
+        if (residencia != null) {
+            receptor.setAttribute("ResidenciaFiscal", residencia);
+        }
+        if (registro != null) {
+            receptor.setAttribute("NumRegIdTrib", registro);
+        }
+    }
+
+    /** Nodo InformacionGlobal, antes de CfdiRelacionados (cfdv40.xsd); solo en la factura global. */
+    void ponerInformacionGlobal(Element comprobante) {
+        if (!isFacturaGlobal()) {
+            return;
+        }
+        Element global = comprobante.getOwnerDocument().createElement("cfdi:InformacionGlobal");
+        global.setAttribute("Periodicidad", cfdisId.getPeriodicidadGlobal());
+        global.setAttribute("Meses", cfdisId.getMesesGlobal());
+        global.setAttribute("Año", String.valueOf(cfdisId.getAnioGlobal()));
+        comprobante.appendChild(global);
+    }
+
+    /** Nodo InformacionAduanera del concepto, antes de CuentaPredial y ComplementoConcepto (cfdv40.xsd). */
+    static void ponerPedimento(Element concepto, RnGcCfdisLineasTbl linea) {
+        String pedimento = Pedimento.normalizar(linea.getNoPedimento());
+        if (pedimento != null) {
+            Element aduana = concepto.getOwnerDocument().createElement("cfdi:InformacionAduanera");
+            aduana.setAttribute("NumeroPedimento", pedimento);
+            concepto.appendChild(aduana);
+        }
+    }
+
+    /** Texto del impreso, con los datos de la global o del residente en el extranjero que lleva el XML. */
+    private void ponerTextoImpreso(Map<String, Object> parametros) {
+        List<String> textos = new ArrayList<>();
+        if (isFacturaGlobal() && cfdisId.getPeriodicidadGlobal() != null) {
+            textos.add("Información global: periodicidad " + cfdisId.getPeriodicidadGlobal() + " - " + descripcionPeriodicidad()
+                    + ", meses " + cfdisId.getMesesGlobal() + " - " + descripcionMeses() + ", año " + cfdisId.getAnioGlobal() + ".");
+        }
+        String residencia = RfcGenerico.residenciaFiscal(personas.getRfc(), personas.getPais());
+        if (residencia != null) {
+            String registro = RfcGenerico.registroTributario(personas.getRfc(), personas.getNumRegIdTrib());
+            textos.add("Residencia fiscal: " + residencia + (registro == null ? "." : ", registro fiscal: " + registro + "."));
+        }
+        if (cfdisId.getTexto() != null && !cfdisId.getTexto().isEmpty()) {
+            textos.add(cfdisId.getTexto());
+        }
+        if (!textos.isEmpty()) {
+            parametros.put("texto", String.join(" ", textos));
+        }
+    }
+
+    private String descripcionPeriodicidad() {
+        for (mx.com.rocketnegocios.entities.RnGcPeriodicidadTbl periodicidad : periodicidadFacade.findAll()) {
+            if (cfdisId.getPeriodicidadGlobal().equals(periodicidad.getCPeriodicidad())) {
+                return periodicidad.getDescripcion();
+            }
+        }
+        return "";
+    }
+
+    private String descripcionMeses() {
+        for (mx.com.rocketnegocios.entities.RnGcMesesTbl mes : mesesFacade.findAll()) {
+            if (mes.getCMeses().equals(cfdisId.getMesesGlobal())) {
+                return mes.getDescripcion();
+            }
+        }
+        return "";
+    }
+
+    /**
+     * Al elegir la moneda de la factura propone su tipo de cambio. El usuario puede elegir la otra opción o
+     * escribirlo. Si no se conoce queda vacío: con el 1 de los pesos se timbraría un importe equivocado.
+     */
+    public void elegirMoneda() {
+        String moneda = cfdisId.getMoneda();
+        opcionesTipoCambio = opcionesDe(moneda, fechaDeFactura());
+        cfdisId.setTipoCambio(esExtranjera(moneda) ? primeraOpcion(moneda, opcionesTipoCambio) : Double.valueOf(1));
+    }
+
+    public void usarTipoCambio(TipoCambioBanxico.Opcion opcion) {
+        cfdisId.setTipoCambio(opcion.getValor());
+    }
+
+    /** Al elegir la moneda del pago propone el tipo de cambio de la fecha de pago. */
+    public void elegirMonedaPago() {
+        String moneda = cfdisId.getMonedaP();
+        opcionesTipoCambio = opcionesDe(moneda, cfdisId.getFechaPago());
+        Double tipoCambio = esExtranjera(moneda) ? primeraOpcion(moneda, opcionesTipoCambio) : null;
+        tipoCambioPropuesto = tipoCambio == null ? null : String.valueOf(tipoCambio);
+        cfdisId.setTipoCambioP(tipoCambioPropuesto);
+    }
+
+    public void usarTipoCambioPago(TipoCambioBanxico.Opcion opcion) {
+        tipoCambioPropuesto = String.valueOf(opcion.getValor());
+        cfdisId.setTipoCambioP(tipoCambioPropuesto);
+    }
+
+    /** Con otra fecha de pago cambian las opciones, pero no lo que el usuario escribió. */
+    public void elegirFechaPago() {
+        if (propuestaSinEditar(cfdisId.getTipoCambioP(), tipoCambioPropuesto)) {
+            elegirMonedaPago();
+        } else {
+            opcionesTipoCambio = opcionesDe(cfdisId.getMonedaP(), cfdisId.getFechaPago());
+        }
+        String aviso = cfdisId.getFechaPago() == null ? null
+                : PlazoPago.aviso(fechaLocal(cfdisId.getFechaPago()), java.time.LocalDate.now());
+        if (aviso != null) {
+            JsfUtil.addWarningMessage(aviso);
+        }
+    }
+
+    /** Tipos de cambio de Banxico que se ofrecen debajo del campo; vacía si la moneda no es dólar. */
+    public List<TipoCambioBanxico.Opcion> getOpcionesTipoCambio() {
+        return opcionesTipoCambio;
+    }
+
+    static boolean propuestaSinEditar(String actual, String propuesto) {
+        return actual == null || actual.trim().isEmpty() || actual.trim().equals(propuesto);
+    }
+
+    private static boolean esExtranjera(String moneda) {
+        return moneda != null && !moneda.trim().isEmpty() && !"MXN".equals(moneda) && !"XXX".equals(moneda);
+    }
+
+    private static List<TipoCambioBanxico.Opcion> opcionesDe(String moneda, Date fecha) {
+        return "USD".equals(moneda) ? TipoCambioBanxico.dolar(fecha) : new ArrayList<TipoCambioBanxico.Opcion>();
+    }
+
+    private static Double primeraOpcion(String moneda, List<TipoCambioBanxico.Opcion> opciones) {
+        if (opciones.isEmpty()) {
+            JsfUtil.addErrorMessage("Escriba el tipo de cambio de " + moneda + ": no se pudo obtener del Banco de México");
+            return null;
+        }
+        return opciones.get(0).getValor();
+    }
+
+    private Date fechaDeFactura() {
+        try {
+            return cfdisId.getFechaExpedicion();
+        } catch (ParseException ex) {
+            return new Date();
+        }
+    }
+
+    /** El certificado elegido si sigue entre los disponibles; si no, el primero de ellos o {@code null}. */
+    static RnGcCertificadosTbl certificadoInicial(RnGcCertificadosTbl elegido, List<RnGcCertificadosTbl> disponibles) {
+        if (elegido != null && disponibles.contains(elegido)) {
+            return elegido;
+        }
+        return disponibles.isEmpty() ? null : disponibles.get(0);
+    }
+
+    /** El lugar de expedición elegido si es un domicilio de la cuenta («CP - nombre»); si no, el domicilio fiscal. */
+    static int lugarInicial(int elegido, List<String> domicilios, int domicilioFiscal) {
+        String codigoPostal = String.format("%05d", elegido);
+        for (String domicilio : domicilios) {
+            if (elegido > 0 && domicilio.startsWith(codigoPostal)) {
+                return elegido;
+            }
+        }
+        return domicilioFiscal;
+    }
+
+    static String valorOInicial(String elegido, String inicial) {
+        return elegido == null || elegido.trim().isEmpty() ? inicial : elegido;
+    }
+
+    /**
+     * Guarda el traslado con lo mismo que lleva su XML: receptor = emisor, moneda XXX y uso S01. La cancelación
+     * manda al SAT el receptor y el total guardados (manual de SeFactura v4, cancelacion_40).
+     */
+    void datosDeTraslado() {
+        cfdisId.setRfcReceptor(cfdisId.getRfcEmisor());
+        cfdisId.setNombreReceptor(cfdisId.getNombreEmisor());
+        cfdisId.setMoneda("XXX");
+        cfdisId.setUsoCfdi("S01");
+    }
+
+    /** Con tipo T (traslado) no deben existir FormaPago ni MetodoPago (instructivo de Carta Porte 3.1, CFDI de traslado, 1). */
+    public void elegirTipoComprobante() {
+        if ("T".equals(cfdisId.getTipoComprobante())) {
+            cfdisId.setFormaPago(null);
+            cfdisId.setMetodoPago(null);
+            cfdisId.setCondicionPago(null);
+        }
+        proponerDatosDeEgreso("E".equals(cfdisId.getTipoComprobante()));
+        proponerDatosGlobales();
+    }
+
+    /**
+     * El egreso ampara devoluciones, descuentos o bonificaciones: se propone el uso G02 (Anexo 20, guía de llenado,
+     * apéndice 5) y la relación 01, nota de crédito. Las dos se pueden cambiar; al dejar el egreso se quitan si
+     * siguen como se propusieron.
+     */
+    private void proponerDatosDeEgreso(boolean egreso) {
+        boolean sinRelacion = cfdisId.getTipoRelacion() == null || cfdisId.getTipoRelacion().isEmpty();
+        if (egreso) {
+            for (RnGcRegimenUsoTbl uso : usosRegimen()) {
+                if (USO_DEVOLUCIONES.equals(uso.getUsocfdiId().getCUsoCFDI())) {
+                    cfdisId.setUsoCfdi(USO_DEVOLUCIONES);
+                }
+            }
+            if (sinRelacion) {
+                cfdisId.setTipoRelacion(RELACION_NOTA_CREDITO);
+            }
+            return;
+        }
+        if (USO_DEVOLUCIONES.equals(cfdisId.getUsoCfdi()) && personas != null && personas.getUsocfdiId() != null) {
+            cfdisId.setUsoCfdi(personas.getUsocfdiId().getCUsoCFDI());
+        }
+        if (RELACION_NOTA_CREDITO.equals(cfdisId.getTipoRelacion()) && getListaCfdisRelacionados().isEmpty()) {
+            cfdisId.setTipoRelacion(null);
         }
     }
 
@@ -1521,8 +1869,8 @@ public class FacturarController implements Serializable {
             od.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
             od.setFechaCreacion(new Date());
             od.setUltimaFechaActualizacion(new Date());
-            //origenFacade.refreshFromDB(destinos.get(i));
-            origenFacade.edit(od);
+            // con su id: si no, al ligar los productos se guardaría otra vez el mismo destino
+            destinos.set(i, origenFacade.refreshFromDB(od));
             if (i == 0) {
                 for (RnGcCfdisLineasTbl prod : listaprod1) {
                     produtoDestino(destinos.get(i), prod.getProductoId());
@@ -1541,18 +1889,55 @@ public class FacturarController implements Serializable {
         }
     }
 
-    public void createFactura() throws Exception {
+    /**
+     * El bean es de sesión y al terminar limpia la captura. Es {@code synchronized}, igual que
+     * {@link #buscarCliente()}: si en otra página se elige receptor antes de que termine, espera su
+     * turno; si no, esta limpieza lo borraría y el PDF saldría con el receptor equivocado.
+     */
+    public synchronized void createFactura() throws Exception {
         System.out.println("createFactura");
         persist(PersistAction.CREATE, ResourceBundle.getBundle("/Bundle").getString("RnGcCfdisTblCreated"));
     }
 
+    /** Deja la pantalla lista para otra factura. */
+    private void limpiarTrasTimbrar() {
+        recuperarComplemento(null);
+        producServicio = new RnGcProductserviciosTbl();
+        lineas = new RnGcCfdisLineasTbl();
+        personas = new RnGcPersonasTbl();
+        firmas = new RnGcFirmasTbl();
+        cfdisLineas = new ArrayList<>();
+        itemsFactura = new ArrayList<>();
+        cfdisId = new RnGcCfdisTbl();
+        listaCfdisRelacionados = new ArrayList<>();
+        listaCfdis = new ArrayList<>();
+        listaImpuestosCfdis = new ArrayList<>();
+        listaImpuestosCfdisXLinea = new ArrayList<>();
+        timbres = new ArrayList<>();
+        desconfirmarCartaPorte();
+    }
+
+    /**
+     * El timbrado responde con el ZIP, no con la página, y los avisos se perderían. La página los pide
+     * al terminar la descarga, junto con los timbres restantes.
+     */
+    public void mostrarAvisosTimbrado() {
+        for (FacesMessage aviso : avisosTimbrado) {
+            FacesContext.getCurrentInstance().addMessage(null, aviso);
+        }
+        avisosTimbrado = new ArrayList<>();
+    }
+
     private void persist(PersistAction persistAction, String successMessage) throws Exception {
+        avisosTimbrado = new ArrayList<>();
+        respuestaPacIncierta = false;
         if (cfdisId != null && personas != null) {
             setEmbeddableKeysExist();
             try {
                 if (persistAction != PersistAction.DELETE) {
                     // CTR-08.6: antes de consultar timbres y sin pasar por la rama de error, que limpia toda la captura.
                     List<String> erroresCfdi = erroresReglasCfdi();
+                    erroresCfdi.addAll(erroresCartaPorte());
                     if (!erroresCfdi.isEmpty()) {
                         JsfUtil.addErrorMessages(erroresCfdi);
                         // El bean es de sesión: un zip de la factura anterior taparía estos mensajes con una descarga vacía.
@@ -1577,7 +1962,11 @@ public class FacturarController implements Serializable {
                                 downLoadFile3 = null;
                                 return;
                             }
-                            if (validarCertificadoParaTimbrado() && crearXML()) {
+                            boolean timbro = validarCertificadoParaTimbrado() && crearXML();
+                            // R5: sin respuesta del PAC se guarda todo igual, menos el timbre, el archivo y el
+                            // correo: el folio y los saldos ya van en el XML enviado, que se reenvía después.
+                            boolean sinRespuesta = !timbro && respuestaPacIncierta;
+                            if (timbro || sinRespuesta) {
                                 try {
                                     System.out.println("Timbrado Correctamente");
                                     if (cfdisId.getEstatus().equals("Guardado")) {
@@ -1589,61 +1978,23 @@ public class FacturarController implements Serializable {
                                         cfdisId = cfdisFacade.refreshFromDB(cfdisId);
                                         System.out.println("El cfdi id en refresh es: " + cfdisId.getId());
                                     }
+                                    // El PAC ya cobró: el timbre se descuenta antes de los guardados secundarios,
+                                    // para que un fallo en ellos no lo deje sin descontar.
+                                    if (TimbradoUtil.descontarSiTimbro(timbres.get(0), timbro)) {
+                                        timbresFacade.edit(timbres.get(0));
+                                    }
                                     if ((cfdisId.getTipoComprobante().equals("T") || cfdisId.getTipoComprobante().equals("I")) && confirmacion) {
                                         System.out.println("Entro a carta porte");
                                         crearCartaPorte();
                                     }
-                                    System.out.println("cfdisId - Archivo");
-                                    archivo.setCfdiId(cfdisId);
-                                    System.out.println("El cfdi id despues de la operacion es: " + archivo.getCfdiId());
-                                    System.out.println("El archivo id antes de la operacion es: " + archivo.getId());
-                                    System.out.println("-------------- // Entro a insertar el archivo // ------------");
-                                    archivo = archivosFacade.refreshFromDB(archivo);
-                                    System.out.println("-------------- // Fin de insertar el archivo // ------------");
-                                    System.out.println("-------------- // El id del archivo es:  // ------------    " + archivo.getId());
-
-                                    if (complementoSeleccionado != null && !complementoSeleccionado.isEmpty()) {
-                                        System.out.println("-------------- // Entro a insertar el los datos del complemento escolar // ------------");
-                                        complementoE.setCfdiId(cfdisId);
-                                        if (complementoSeleccionado.equals("educativo")) {
-                                            complementoE.setComplementoEscuela(true);
-                                            complementoE.setNombreAlumno(nombreAlumno);
-                                            complementoE.setAutRVOE(autRVOE);
-                                            complementoE.setCurp(curp);
-                                            complementoE.setNivelEducativo(nivelEducativo);
-                                            complementoE.setRfcPago(rfcPago);
-                                        } else if (complementoSeleccionado.equals("arrendamiento")) {
-                                            complementoE.setComplementoEscuela(false);
-                                            complementoE.setNombreAlumno(cuentaPredial);
-                                            complementoE.setAutRVOE("");
-                                            complementoE.setCurp("");
-                                            complementoE.setNivelEducativo("");
-                                            complementoE.setRfcPago("");
-                                        }
-                                        complementoE.setComplementoSeleccionado(complementoSeleccionado);
-                                        complementoE = ComplementosFacade.refreshFromDB(complementoE);
-                                        System.out.println("-------------- // Fin de insertar el complemento // ------------");
-                                        System.out.println("-------------- // El id del complemento es:  // ------------    " + complementoE.getPkId());
+                                    if (timbro) {
+                                        archivo.setCfdiId(cfdisId);
+                                        archivo = archivosFacade.refreshFromDB(archivo);
                                     }
 
-                                    System.out.println("Documentos Relacionados");
-                                    if (listaCfdisRelacionados != null && listaCfdisRelacionados.size() > 0) {
-                                        System.out.println("Entro a Documentos Relacionados");
-                                        for (int i = 0; i < listaCfdisRelacionados.size(); i++) {
-                                            RnGcDocumentosRelacionadosTbl docRelacionados = new RnGcDocumentosRelacionadosTbl();
-                                            docRelacionados.setIdDocumento(listaCfdisRelacionados.get(i).getUuid());
-                                            docRelacionados.setSerie(listaCfdisRelacionados.get(i).getSerie());
-                                            docRelacionados.setFolio(String.valueOf(listaCfdisRelacionados.get(i).getFolio()));
-                                            docRelacionados.setMoneda(listaCfdisRelacionados.get(i).getMoneda());
-                                            docRelacionados.setMetodoPago(listaCfdisRelacionados.get(i).getMetodoPago());
-                                            docRelacionados.setCreadoPor(usuarioFirmado.obtenerIdUsuario());
-                                            docRelacionados.setFechaCreacion(new Date());
-                                            docRelacionados.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
-                                            docRelacionados.setUltimaFechaActualizacion(new Date());
-                                            docRelacionados.setCfdisId(cfdisId);
-                                            docRelacionados = docsRelacionadosFacade.refreshFromDB(docRelacionados);
-                                        }
-                                    }
+                                    guardarComplemento();
+
+                                    guardarRelacionados();
 
                                     if (crearFirmas()) {
                                         firmas.setCfdiId(cfdisId);
@@ -1674,7 +2025,7 @@ public class FacturarController implements Serializable {
                                             }
                                             pagoRelacionadoLocal.setMetodoPago(cfdi.getMetodoPago());
                                             pagoRelacionadoLocal.setNumeroParcialidad(cfdi.getNumeroParcialidad());
-                                            pagoRelacionadoLocal.setImportePagado(cfdi.getSaldoPagado());
+                                            pagoRelacionadoLocal.setImportePagado(pagoRelacionadoLocal.getImporteSaldoAnterior() - cfdi.getSaldoInsoluto()); // lo de esta parcialidad, no lo acumulado
                                             pagoRelacionadoLocal.setImporteInsoluto(cfdi.getSaldoInsoluto());
                                             pagoRelacionadoLocal.setCreadoPor(usuarioFirmado.obtenerIdUsuario());
                                             pagoRelacionadoLocal.setFechaCreacion(new Date());
@@ -1691,11 +2042,16 @@ public class FacturarController implements Serializable {
                                     saldoIinsoluto = 0.0;
                                     System.out.println("Folio");
                                     if (cfdisId.getSerie() != null && cfdisId.getFolio() != null) {
-                                        folio = obtenerFolioPorUsuarioSerieCert(cfdisId.getSerie(), cfdisId.getCertificados_Id()).get(0);
-                                        folio.setFolio(folio.getFolio() + 1);
-                                        folio.setUltimaFechaActualizacion(new Date());
-                                        folioSerieFacade.edit(folio);
-                                        itemsFolio.clear();
+                                        // R12: ya timbrado, una serie sin folio registrado no debe cortar el guardado.
+                                        RnGcFolioserieTbl registrado = TimbradoUtil.primerFolio(
+                                                obtenerFolioPorUsuarioSerieCert(cfdisId.getSerie(), cfdisId.getCertificados_Id()));
+                                        if (registrado != null) {
+                                            folio = registrado;
+                                            folio.setFolio(folio.getFolio() + 1);
+                                            folio.setUltimaFechaActualizacion(new Date());
+                                            folioSerieFacade.edit(folio);
+                                            itemsFolio.clear();
+                                        }
                                     }
                                     System.out.println("Lineas");
                                     if (cfdisId.getTipoComprobante().equals("I") || cfdisId.getTipoComprobante().equals("E")
@@ -1711,122 +2067,57 @@ public class FacturarController implements Serializable {
                                         System.out.println("-------------- // Entro a editar linea // ------------ID: " + cfdisLineas.get(i).getId() + " || fechaCreacion: " + cfdisLineas.get(i).getFechaCreacion() + " || UltimafechaActualizacion:" + cfdisLineas.get(i).getUltimaFechaActualizacion());
                                         cfdisLineas.get(i).setFechaCreacion(new Date());
                                         cfdisLineas.get(i).setUltimaFechaActualizacion(new Date());
-                                        lineasCfdisFacade.edit(cfdisLineas.get(i));
+                                        guardarConcepto(i);
                                     }
+                                    lineasCfdisFacade.quitarEliminados(cfdisId, cfdisLineas);
+                                    guardarImpuestosLocales();
                                     System.out.println("Lineas2");
-                                    timbres.get(0).setTimbresUsados(timbres.get(0).getTimbresUsados() + 1);
-                                    timbres.get(0).setTimbresRestantes(timbres.get(0).getTimbresRestantes() - 1);
-                                    timbresFacade.edit(timbres.get(0));
-                                    System.out.println("timbres");
+                                    if (sinRespuesta) {
+                                        downLoadFile3 = null;
+                                        limpiarTrasTimbrar();
+                                        JsfUtil.addErrorMessage(SIN_RESPUESTA_GUARDADO);
+                                        return;
+                                    }
                                     enviarCorreo(archivo);
-                                    producServicio = new RnGcProductserviciosTbl();
-                                    lineas = new RnGcCfdisLineasTbl();
-                                    personas = new RnGcPersonasTbl();
-                                    firmas = new RnGcFirmasTbl();
-                                    cfdisLineas = new ArrayList<>();
-                                    itemsFactura = new ArrayList<>();
-                                    cfdisId = new RnGcCfdisTbl();
-                                    listaCfdisRelacionados = new ArrayList<>();
-                                    listaCfdis = new ArrayList<>();
-                                    listaImpuestosCfdis = new ArrayList<>();
-                                    listaImpuestosCfdisXLinea = new ArrayList<>();
-                                    timbres = new ArrayList<>();
-                                    desconfirmarCartaPorte();
+                                    limpiarTrasTimbrar();
                                     System.out.println("Inicializar");
                                     JsfUtil.addSuccessMessage("Timbrado correctamente");
                                     if (pdfPendiente) {
                                         JsfUtil.addErrorMessage("La factura se timbró, pero no se pudo generar su PDF. No la vuelva a timbrar.");
                                     }
+                                    avisosTimbrado = new ArrayList<>(FacesContext.getCurrentInstance().getMessageList(null));
                                 } catch (Exception ex) {
                                     ex.printStackTrace();
-                                    producServicio = new RnGcProductserviciosTbl();
-                                    lineas = new RnGcCfdisLineasTbl();
-                                    personas = new RnGcPersonasTbl();
-                                    firmas = new RnGcFirmasTbl();
-                                    cfdisLineas = new ArrayList<>();
-                                    itemsFactura = new ArrayList<>();
                                     String uuidTimbrado = cfdisId.getUuid();
                                     if (TimbradoUtil.esUuid(uuidTimbrado)) {
                                         // R6: el PAC ya timbró. No se borra el folio (ya va en el XML timbrado);
                                         // se vuelve a guardar lo esencial y se avisa con un mensaje propio.
                                         guardarTimbradoTrasError(uuidTimbrado);
+                                    } else if (sinRespuesta) {
+                                        guardarSinRespuestaTrasError();
                                     } else {
                                         cfdisId.setFolio(null);
                                         cfdisId = cfdisFacade.refreshFromDB(cfdisId);
                                     }
-                                    cfdisId = new RnGcCfdisTbl();
-                                    listaCfdisRelacionados = new ArrayList<>();
-                                    listaCfdis = new ArrayList<>();
-                                    listaImpuestosCfdis = new ArrayList<>();
-                                    listaImpuestosCfdisXLinea = new ArrayList<>();
-                                    desconfirmarCartaPorte();
-                                    if (!TimbradoUtil.esUuid(uuidTimbrado)) {
+                                    limpiarTrasTimbrar();
+                                    if (!TimbradoUtil.esUuid(uuidTimbrado) && !sinRespuesta) {
                                         JsfUtil.addErrorMessage("Error al intentar el timbrado1");
                                     }
                                 }
                             } else {
-                                try {
-                                    // CTR-13 punto 8: intento fallido (certificado equivocado o error de timbrado)
-                                    // no debe consumir un timbre; antes se descontaba aquí incorrectamente.
-                                    JsfUtil.addErrorMessage("Error al intentar el timbrado2");
-                                    System.out.println(cfdisId.getRespuestaTimbrado());
-                                    producServicio = new RnGcProductserviciosTbl();
-                                    lineas = new RnGcCfdisLineasTbl();
-                                    personas = new RnGcPersonasTbl();
-                                    firmas = new RnGcFirmasTbl();
-                                    cfdisLineas = new ArrayList<>();
-                                    itemsFactura = new ArrayList<>();
-                                    cfdisId = new RnGcCfdisTbl();
-                                    listaCfdisRelacionados = new ArrayList<>();;
-                                    listaCfdis = new ArrayList<>();
-                                    listaImpuestosCfdis = new ArrayList<>();
-                                    listaImpuestosCfdisXLinea = new ArrayList<>();
-                                    timbres = new ArrayList<>();
-                                    desconfirmarCartaPorte();
-                                } catch (Exception ex) {
-                                    JsfUtil.addErrorMessage("Error al intentar el timbrado de la factura3");
-                                    producServicio = new RnGcProductserviciosTbl();
-                                    lineas = new RnGcCfdisLineasTbl();
-                                    personas = new RnGcPersonasTbl();
-                                    firmas = new RnGcFirmasTbl();
-                                    cfdisLineas = new ArrayList<>();
-                                    itemsFactura = new ArrayList<>();
-                                    cfdisId = new RnGcCfdisTbl();
-                                    listaCfdisRelacionados = new ArrayList<>();
-                                    listaCfdis = new ArrayList<>();
-                                    listaImpuestosCfdis = new ArrayList<>();
-                                    listaImpuestosCfdisXLinea = new ArrayList<>();
-                                    timbres = new ArrayList<>();
-                                    desconfirmarCartaPorte();
-                                }
+                                // CTR-13 punto 8: intento fallido (certificado equivocado o error de timbrado)
+                                // no debe consumir un timbre; antes se descontaba aquí incorrectamente.
+                                System.out.println(cfdisId.getRespuestaTimbrado());
+                                downLoadFile3 = null;
+                                JsfUtil.addErrorMessage("No se timbró. La captura se conserva: corrija el dato y vuelva a facturar.");
                             }
                         } else {
-                            JsfUtil.addErrorMessage("Los timbres que tenia asignados se han terminado");
-                            producServicio = new RnGcProductserviciosTbl();
-                            lineas = new RnGcCfdisLineasTbl();
-                            personas = new RnGcPersonasTbl();
-                            firmas = new RnGcFirmasTbl();
-                            cfdisLineas = new ArrayList<>();
-                            itemsFactura = new ArrayList<>();
-                            cfdisId = new RnGcCfdisTbl();
-                            listaCfdisRelacionados = new ArrayList<>();;
-                            listaCfdis = new ArrayList<>();
-                            timbres = new ArrayList<>();
-                            desconfirmarCartaPorte();
+                            JsfUtil.addErrorMessage("Los timbres que tenía asignados se han terminado. La captura se conserva.");
+                            downLoadFile3 = null;
                         }
                     } else {
-                        JsfUtil.addErrorMessage("Los timbres que tenia asignados se han terminado");
-                        producServicio = new RnGcProductserviciosTbl();
-                        lineas = new RnGcCfdisLineasTbl();
-                        personas = new RnGcPersonasTbl();
-                        firmas = new RnGcFirmasTbl();
-                        cfdisLineas = new ArrayList<>();
-                        itemsFactura = new ArrayList<>();
-                        cfdisId = new RnGcCfdisTbl();
-                        listaCfdisRelacionados = new ArrayList<>();;
-                        listaCfdis = new ArrayList<>();
-                        timbres = new ArrayList<>();
-                        desconfirmarCartaPorte();
+                        JsfUtil.addErrorMessage("Los timbres que tenía asignados se han terminado. La captura se conserva.");
+                        downLoadFile3 = null;
                     }
                 } else {
                     cfdisFacade.remove(cfdisId);
@@ -1857,7 +2148,7 @@ public class FacturarController implements Serializable {
         cfdisId.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
         cfdisId.setUltimaFechaActualizacion(new Date());
         cfdisId.setRfcReceptor(personas.getRfc());
-        cfdisId.setNombreReceptor(personas.getNombre());
+        cfdisId.setNombreReceptor(nombreReceptorSat());
         cfdisId.setCantidadPagada(0.0);
         archivo.setCreadoPor(usuarioFirmado.obtenerIdUsuario());
         archivo.setFechaCreacion(new Date());
@@ -1918,7 +2209,7 @@ public class FacturarController implements Serializable {
             producServicioFacade.edit(producServicio);
         }*/
         System.out.println("lineas: " + lineas.getId() + " | " + lineas);
-        cfdisLineas.add(lineas);
+        getCfdisLineas().add(lineas);
         lineas = new RnGcCfdisLineasTbl();
         selectedLinea = null;
         producServicio2 = null;
@@ -2364,27 +2655,24 @@ public class FacturarController implements Serializable {
     }
 
     public String retenidosLocales() {
-        Double retenidoLocal = 0.0;
-        if (listaImpuestosCfdis != null) {
-            for (int i = 0; i < listaImpuestosCfdis.size(); i++) {
-                if (listaImpuestosCfdis.get(i).getImpuestosLocalesId().getTipoimpuestoId().getTipoImpuesto().equals("Retención")) {
-                    retenidoLocal += listaImpuestosCfdis.get(i).getImporte();
-                }
-            }
-        }
-        return new DecimalFormat("0.00").format(retenidoLocal);
+        return new DecimalFormat("0.00").format(sumaLocales(listaImpuestosCfdis, "Retención"));
     }
 
     public String trasladosLocales() {
-        Double trasladoLocal = 0.0;
-        if (listaImpuestosCfdis != null) {
-            for (int i = 0; i < listaImpuestosCfdis.size(); i++) {
-                if (listaImpuestosCfdis.get(i).getImpuestosLocalesId().getTipoimpuestoId().getTipoImpuesto().equals("Traslado")) {
-                    trasladoLocal += listaImpuestosCfdis.get(i).getImporte();
+        return new DecimalFormat("0.00").format(sumaLocales(listaImpuestosCfdis, "Traslado"));
+    }
+
+    /** Suma de los impuestos locales de ese tipo («Traslado» o «Retención»). */
+    static double sumaLocales(List<RnGcImpuestosCfdisTbl> locales, String tipo) {
+        double suma = 0;
+        if (locales != null) {
+            for (RnGcImpuestosCfdisTbl local : locales) {
+                if (tipo.equals(local.getImpuestosLocalesId().getTipoimpuestoId().getTipoImpuesto())) {
+                    suma += local.getImporte();
                 }
             }
         }
-        return new DecimalFormat("0.00").format(trasladoLocal);
+        return suma;
     }
 
     public String calcularDescuento() {
@@ -2402,12 +2690,23 @@ public class FacturarController implements Serializable {
     public Double calcularTotal() {
         Double total = 0.0;
         total = Double.parseDouble(calcularSubtotal()) + Double.parseDouble(trasladadoISR()) + Double.parseDouble(trasladadoIva()) + Double.parseDouble(trasladadoIEPS()) + Double.parseDouble(trasladosLocales()) - Double.parseDouble(retenidosISR()) - Double.parseDouble(retenidosIva()) - Double.parseDouble(retenidosIEPS()) - Double.parseDouble(calcularDescuento()) - Double.parseDouble(retenidosLocales());
+        if ("T".equals(cfdisId.getTipoComprobante())) {
+            total = 0.0; // en el traslado, SubTotal y Total son cero (estándar de Carta Porte 3.1, 8.A)
+        }
         cfdisId.setImporte(total);
         cfdisId.setSaldoInsoluto(total);
         cfdisId.setSaldoPagado(0.0);
         cfdisId.setSaldoPagar(0.0);
         System.out.println("Total: " + total);
         return total;
+    }
+
+    /** Moneda y tipo de cambio para el PDF; {@code null} en pesos o sin moneda (XXX), donde no hacen falta. */
+    static String monedaTexto(String moneda, Double tipoCambio) {
+        if (moneda == null || "MXN".equals(moneda) || "XXX".equals(moneda)) {
+            return null;
+        }
+        return "Moneda: " + moneda + (tipoCambio == null ? "" : "     Tipo de cambio: " + tipoCambio);
     }
 
     public String importeLetra() {
@@ -2419,7 +2718,7 @@ public class FacturarController implements Serializable {
         String restLtrs = letra.substring(letra.length() - 5, letra.length());
         firstLtr = firstLtr.toUpperCase();
         secondLtrs = secondLtrs.toLowerCase();
-        String res = firstLtr + secondLtrs + restLtrs;
+        String res = NumeroALetra.enMoneda(firstLtr + secondLtrs + restLtrs, cfdisId.getMoneda());
         cfdisId.setImporteLetra(res);
         return res;
     }
@@ -2639,11 +2938,292 @@ public class FacturarController implements Serializable {
      * capturado aquí se guarda antes y se regresa después, aunque falle. El resultado queda en
      * {@code datos.cfdi} (UUID, XML, respuesta del PAC) y en {@code datos.archivo} (XML, QR y PDF).
      */
-    public boolean timbrarDesdeOtraPantalla(DatosCfdi datos) throws Exception {
+    public synchronized boolean timbrarDesdeOtraPantalla(DatosCfdi datos) throws Exception {
         if (!esCsd(datos.cfdi)) {
             datos.cfdi.setRespuestaTimbrado(CERTIFICADO_NO_CSD);
             return false;
         }
+        return conDatosDe(datos, () -> {
+            // Mismas revisiones que al facturar aquí; así un rechazo seguro no gasta timbre.
+            String impedimento = impedimentoParaTimbrar();
+            if (impedimento != null) {
+                datos.cfdi.setRespuestaTimbrado(impedimento);
+                return false;
+            }
+            if ("I".equals(cfdisId.getTipoComprobante()) || "E".equals(cfdisId.getTipoComprobante())) {
+                importeLetra(); // si se corrigieron conceptos, el guardado es el del total anterior
+            }
+            return crearXML();
+        });
+    }
+
+    /** Pone en el CFDI de otra pantalla su total, el saldo y el importe con letra, con el mismo cálculo que va al XML. */
+    public synchronized void ponerTotal(DatosCfdi datos) {
+        try {
+            conDatosDe(datos, () -> {
+                importeLetra();
+                return true;
+            });
+        } catch (RuntimeException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
+    /**
+     * R5: reenvía al PAC el XML sellado de un CFDI que quedó sin respuesta, sin volver a armarlo ni a
+     * sellarlo: si ya estaba timbrado, el PAC regresa el mismo timbre. Para el PDF, los impuestos locales
+     * se leen de ese XML y el complemento escolar o de arrendamiento, de lo que se guardó con el CFDI.
+     */
+    public synchronized ResultadoReenvio reenviarSinRespuesta(DatosCfdi datos) throws Exception {
+        ResultadoReenvio resultado = new ResultadoReenvio();
+        String xmlSellado = datos.cfdi.getXmlTrama();
+        datos.impuestosLocales = impuestosLocalesDelXml(xmlSellado);
+        RnGcComplementos complemento = complementoDe(datos.cfdi);
+        String[] capturados = {nombreAlumno, curp, nivelEducativo, autRVOE, rfcPago, cuentaPredial};
+        try {
+            resultado.timbro = conDatosDe(datos, () -> {
+                File enviado = ImagenesImpreso.temporal(".xml");
+                try {
+                    Files.write(enviado.toPath(), xmlSellado.getBytes(StandardCharsets.UTF_8));
+                    ponerComplementoGuardado(complemento);
+                    boolean timbro = timbra(enviado.getPath(), null);
+                    resultado.sinRespuesta = respuestaPacIncierta;
+                    resultado.sinPdf = pdfPendiente;
+                    return timbro;
+                } finally {
+                    ImagenesImpreso.borrar(enviado);
+                }
+            });
+        } finally {
+            nombreAlumno = capturados[0];
+            curp = capturados[1];
+            nivelEducativo = capturados[2];
+            autRVOE = capturados[3];
+            rfcPago = capturados[4];
+            cuentaPredial = capturados[5];
+        }
+        return resultado;
+    }
+
+    /**
+     * Guarda el complemento elegido con su CFDI. El registro es de un solo CFDI: el de otro no se reutiliza, y si a
+     * la factura guardada se le quitó el complemento, se borra el suyo.
+     */
+    private void guardarComplemento() {
+        boolean esDeEsteCfdi = complementoE.getPkId() != null && cfdisId.equals(complementoE.getCfdiId());
+        if (complementoSeleccionado == null || complementoSeleccionado.isEmpty()) {
+            if (esDeEsteCfdi) {
+                ComplementosFacade.remove(complementoE);
+                complementoE = new RnGcComplementos();
+            }
+            return;
+        }
+        if (!esDeEsteCfdi) {
+            complementoE = new RnGcComplementos();
+        }
+        boolean educativo = "educativo".equals(complementoSeleccionado);
+        complementoE.setCfdiId(cfdisId);
+        complementoE.setComplementoSeleccionado(complementoSeleccionado);
+        complementoE.setComplementoEscuela(educativo);
+        if (educativo) {
+            complementoE.setNombreAlumno(nombreAlumno);
+            complementoE.setAutRVOE(autRVOE);
+            complementoE.setCurp(curp);
+            complementoE.setNivelEducativo(nivelEducativo);
+            complementoE.setRfcPago(rfcPago);
+        } else {
+            complementoE.setNombreAlumno("arrendamiento".equals(complementoSeleccionado) ? cuentaPredial : "");
+            complementoE.setAutRVOE("");
+            complementoE.setCurp("");
+            complementoE.setNivelEducativo("");
+            complementoE.setRfcPago("");
+        }
+        complementoE = ComplementosFacade.refreshFromDB(complementoE);
+    }
+
+    /** Guarda el concepto con su CFDI; sus impuestos locales quedan ligados al registro guardado. */
+    private void guardarConcepto(int i) {
+        RnGcCfdisLineasTbl capturado = cfdisLineas.get(i);
+        RnGcCfdisLineasTbl guardado = lineasCfdisFacade.refreshFromDB(capturado);
+        for (RnGcImpuestosCfdisTbl local : getListaImpuestosCfdis()) {
+            if (capturado.equals(local.getCfdisLineasId())) {
+                local.setCfdisLineasId(guardado);
+            }
+        }
+        cfdisLineas.set(i, guardado);
+    }
+
+    private void guardarImpuestosLocales() {
+        impCfdisFacade.reemplazar(cfdisId, getListaImpuestosCfdis(), usuarioFirmado.obtenerIdUsuario());
+    }
+
+    private void guardarRelacionados() {
+        List<RnGcDocumentosRelacionadosTbl> documentos = new ArrayList<>();
+        for (RnGcCfdisTbl relacionado : getListaCfdisRelacionados()) {
+            RnGcDocumentosRelacionadosTbl documento = new RnGcDocumentosRelacionadosTbl(null, usuarioFirmado.obtenerIdUsuario(),
+                    new Date(), usuarioFirmado.obtenerIdUsuario(), new Date());
+            documento.setIdDocumento(relacionado.getUuid());
+            documento.setSerie(relacionado.getSerie());
+            documento.setFolio(relacionado.getFolio() == null ? null : relacionado.getFolio().toString());
+            documento.setMoneda(relacionado.getMoneda());
+            documento.setMetodoPago(relacionado.getMetodoPago());
+            documentos.add(documento);
+        }
+        docsRelacionadosFacade.reemplazar(cfdisId, documentos);
+    }
+
+    /** CFDI relacionados que se guardaron con la factura. */
+    private List<RnGcCfdisTbl> relacionadosDe(RnGcCfdisTbl cfdi) {
+        List<RnGcCfdisTbl> relacionados = new ArrayList<>();
+        for (RnGcDocumentosRelacionadosTbl documento : docsRelacionadosFacade.obtenerDocumentos(cfdi)) {
+            RnGcCfdisTbl relacionado = cfdisFacade.obtenerPorUuid(documento.getIdDocumento());
+            relacionados.add(relacionado == null ? soloConUuid(documento) : relacionado);
+        }
+        return relacionados;
+    }
+
+    /** El relacionado ya no está en el sistema: al XML solo va su UUID, así que no se pierde la relación. */
+    static RnGcCfdisTbl soloConUuid(RnGcDocumentosRelacionadosTbl documento) {
+        RnGcCfdisTbl relacionado = new RnGcCfdisTbl();
+        relacionado.setId(-documento.getId()); // para elegirlo en la tabla sin confundirlo con otro CFDI
+        relacionado.setUuid(documento.getIdDocumento());
+        relacionado.setSerie(documento.getSerie());
+        return relacionado;
+    }
+
+    /**
+     * Impuestos locales de la factura que sirve de plantilla, ligados a los conceptos nuevos (en el mismo orden).
+     * Las timbradas antes de que se guardaran con el concepto solo los tienen en su XML.
+     */
+    private List<RnGcImpuestosCfdisTbl> localesDePlantilla(RnGcCfdisTbl plantilla, List<RnGcCfdisLineasTbl> originales,
+            List<RnGcCfdisLineasTbl> nuevas) {
+        List<RnGcImpuestosCfdisTbl> guardados = impCfdisFacade.deCfdi(plantilla);
+        if (!guardados.isEmpty()) {
+            return copiarLocales(guardados, originales, nuevas);
+        }
+        if (nuevas.isEmpty() || plantilla.getXmlTrama() == null || !plantilla.getXmlTrama().contains("implocal")) {
+            return new ArrayList<>();
+        }
+        try {
+            List<RnGcImpuestosCfdisTbl> leidos = impuestosLocalesDelXml(plantilla.getXmlTrama());
+            for (RnGcImpuestosCfdisTbl leido : leidos) {
+                RnGcImpuestosLocalesTbl impuesto = leido.getImpuestosLocalesId();
+                leido.setImpuestosLocalesId(impCfdisFacade.completar(impuesto,
+                        tasaLocalEnPorcentaje(impuesto.getTasaCuota()), usuarioFirmado.obtenerIdUsuario()));
+                leido.setId((int) (Math.random() * 999999999));
+                leido.ligarA(conceptoDelLocal(leido, nuevas));
+            }
+            return leidos;
+        } catch (Exception ex) {
+            Logger.getLogger(FacturarController.class.getName()).log(Level.WARNING, "Impuestos locales de la plantilla " + plantilla.getId(), ex);
+            JsfUtil.addErrorMessage("No se pudieron recuperar los impuestos locales de la plantilla; agréguelos en el concepto.");
+            return new ArrayList<>();
+        }
+    }
+
+    static List<RnGcImpuestosCfdisTbl> copiarLocales(List<RnGcImpuestosCfdisTbl> guardados, List<RnGcCfdisLineasTbl> originales,
+            List<RnGcCfdisLineasTbl> nuevas) {
+        List<RnGcImpuestosCfdisTbl> copias = new ArrayList<>();
+        for (RnGcImpuestosCfdisTbl guardado : guardados) {
+            RnGcImpuestosCfdisTbl copia = new RnGcImpuestosCfdisTbl((int) (Math.random() * 999999999));
+            copia.setImpuestosLocalesId(guardado.getImpuestosLocalesId());
+            copia.setImporte(guardado.getImporte());
+            copia.ligarA(nuevas.get(originales.indexOf(guardado.getCfdisLineasId())));
+            copias.add(copia);
+        }
+        return copias;
+    }
+
+    /** El XML no dice de qué concepto es el impuesto local: es el que da ese importe con su tasa o, si ninguno, el primero. */
+    static RnGcCfdisLineasTbl conceptoDelLocal(RnGcImpuestosCfdisTbl local, List<RnGcCfdisLineasTbl> conceptos) {
+        double tasa = Double.parseDouble(tasaLocalEnPorcentaje(local.getImpuestosLocalesId().getTasaCuota())) / 100;
+        for (RnGcCfdisLineasTbl concepto : conceptos) {
+            if (Math.abs(concepto.getImporte() * tasa - local.getImporte()) < 0.01) {
+                return concepto;
+            }
+        }
+        return conceptos.get(0);
+    }
+
+    /** Deja elegido el complemento de la factura recuperada, o ninguno si no lleva: no queda el de la anterior. */
+    void recuperarComplemento(RnGcComplementos guardado) {
+        complementoE = new RnGcComplementos();
+        complementoSeleccionado = "";
+        nombreAlumno = null;
+        curp = null;
+        nivelEducativo = null;
+        autRVOE = null;
+        rfcPago = null;
+        cuentaPredial = null;
+        ponerComplementoGuardado(guardado);
+        onComplementoChange();
+    }
+
+    private RnGcComplementos complementoDe(RnGcCfdisTbl cfdi) {
+        List<RnGcComplementos> guardados = ComplementosFacade.obtenerXcfdiID(cfdi);
+        return guardados == null || guardados.isEmpty() ? null : guardados.get(0);
+    }
+
+    /** Complemento escolar o de arrendamiento guardado con el CFDI; la cuenta predial se guarda en el nombre del alumno. */
+    void ponerComplementoGuardado(RnGcComplementos complemento) {
+        if (complemento == null) {
+            return;
+        }
+        complementoSeleccionado = complemento.getComplementoSeleccionado();
+        if ("arrendamiento".equals(complementoSeleccionado)) {
+            cuentaPredial = complemento.getNombreAlumno();
+            return;
+        }
+        nombreAlumno = complemento.getNombreAlumno();
+        curp = complemento.getCurp();
+        nivelEducativo = complemento.getNivelEducativo();
+        autRVOE = complemento.getAutRVOE();
+        rfcPago = complemento.getRfcPago();
+    }
+
+    /** Impuestos locales de un CFDI ya sellado (complemento implocal 1.0), para los totales de su impreso. */
+    static List<RnGcImpuestosCfdisTbl> impuestosLocalesDelXml(String xml) throws Exception {
+        DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+        factory.setNamespaceAware(true);
+        factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+        Document doc = factory.newDocumentBuilder().parse(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)));
+        List<RnGcImpuestosCfdisTbl> impuestos = new ArrayList<>();
+        agregarLocales(impuestos, doc, "RetencionesLocales", "ImpLocRetenido", "TasadeRetencion", "Retención");
+        agregarLocales(impuestos, doc, "TrasladosLocales", "ImpLocTrasladado", "TasadeTraslado", "Traslado");
+        return impuestos;
+    }
+
+    private static void agregarLocales(List<RnGcImpuestosCfdisTbl> impuestos, Document doc, String nodo, String atributoNombre,
+            String atributoTasa, String tipo) {
+        org.w3c.dom.NodeList nodos = doc.getElementsByTagNameNS("http://www.sat.gob.mx/implocal", nodo);
+        for (int i = 0; i < nodos.getLength(); i++) {
+            Element local = (Element) nodos.item(i);
+            mx.com.rocketnegocios.entities.RnGcTipoimpuestoTbl tipoImpuesto = new mx.com.rocketnegocios.entities.RnGcTipoimpuestoTbl();
+            tipoImpuesto.setTipoImpuesto(tipo);
+            RnGcImpuestosLocalesTbl impuesto = new RnGcImpuestosLocalesTbl();
+            impuesto.setNombreImpuesto(local.getAttribute(atributoNombre));
+            impuesto.setTipoimpuestoId(tipoImpuesto);
+            if (!local.getAttribute(atributoTasa).isEmpty()) { // en el XML va en porcentaje y aquí se captura como fracción
+                impuesto.setTasaCuota(new BigDecimal(local.getAttribute(atributoTasa)).movePointLeft(2).doubleValue());
+            }
+            RnGcImpuestosCfdisTbl importe = new RnGcImpuestosCfdisTbl();
+            importe.setImpuestosLocalesId(impuesto);
+            importe.setImporte(Double.valueOf(local.getAttribute("Importe")));
+            impuestos.add(importe);
+        }
+    }
+
+    /** Resultado de {@link #reenviarSinRespuesta}: si no timbró ni quedó sin respuesta, el PAC no lo aceptó. */
+    public static class ResultadoReenvio {
+        public boolean timbro;
+        public boolean sinRespuesta;
+        public boolean sinPdf;
+    }
+
+    /** Pone los datos en esta pantalla mientras corre la acción y al final regresa lo que había. */
+    private boolean conDatosDe(DatosCfdi datos, java.util.concurrent.Callable<Boolean> accion) throws Exception {
         RnGcCfdisTbl cfdisIdAntes = cfdisId;
         List<RnGcCfdisLineasTbl> cfdisLineasAntes = cfdisLineas;
         List<RnGcCfdisLineasTbl> itemsFacturaAntes = itemsFactura;
@@ -2659,6 +3239,7 @@ public class FacturarController implements Serializable {
         String tipoCartaPorteAntes = tipoCartaPorte;
         boolean confirmacionAntes = confirmacion;
         boolean pdfPendienteAntes = pdfPendiente;
+        boolean respuestaPacInciertaAntes = respuestaPacIncierta;
         StreamedContent downLoadFile2Antes = downLoadFile2;
         StreamedContent downLoadFile3Antes = downLoadFile3;
         try {
@@ -2677,7 +3258,7 @@ public class FacturarController implements Serializable {
             complementoSeleccionado = null;
             tipoCartaPorte = null;
             confirmacion = false;
-            return crearXML();
+            return accion.call();
         } finally {
             cfdisId = cfdisIdAntes;
             cfdisLineas = cfdisLineasAntes;
@@ -2694,16 +3275,32 @@ public class FacturarController implements Serializable {
             tipoCartaPorte = tipoCartaPorteAntes;
             confirmacion = confirmacionAntes;
             pdfPendiente = pdfPendienteAntes;
+            respuestaPacIncierta = respuestaPacInciertaAntes;
             downLoadFile2 = downLoadFile2Antes;
             downLoadFile3 = downLoadFile3Antes;
         }
     }
 
     // CTR-08.6: reglas que se pueden revisar sin el PAC; solo Ingreso y Egreso.
-    private List<String> erroresReglasCfdi() {
+    List<String> erroresReglasCfdi() {
         List<String> errores = new ArrayList<>();
+        if (!"P".equals(cfdisId.getTipoComprobante()) && getCfdisLineas().isEmpty()) { // Anexo 20: al menos un concepto
+            errores.add("Agregue al menos un concepto antes de timbrar");
+        }
+        if ("P".equals(cfdisId.getTipoComprobante())) {
+            boolean conTipo = cfdisId.getTipoRelacion() != null && !cfdisId.getTipoRelacion().isEmpty();
+            if (conTipo == getListaCfdisRelacionados().isEmpty()) { // el XML omitiría la relación sin avisar
+                errores.add("Para sustituir un pago elija el tipo de relación 04 y agregue el pago que se sustituye");
+            }
+            agregarErroresReceptorGenerico(errores);
+        }
         if (!"I".equals(cfdisId.getTipoComprobante()) && !"E".equals(cfdisId.getTipoComprobante())) {
             return errores;
+        }
+        if ("E".equals(cfdisId.getTipoComprobante()) && !relacionDeEgresoCompleta()) {
+            errores.add("Una nota de crédito (Egreso) debe relacionarse con su factura: elija el tipo de relación "
+                    + "y agregue el CFDI relacionado en «Datos de la Factura». Solo el descuento a ventas futuras "
+                    + "va sin relación, con forma de pago 23 (Novación)");
         }
         String formaPago = cfdisId.getFormaPago();
         if ("PPD".equals(cfdisId.getMetodoPago()) && !"99".equals(formaPago)) { // CFDI40105
@@ -2720,8 +3317,13 @@ public class FacturarController implements Serializable {
         if (personas.getNombre() == null || personas.getNombre().trim().isEmpty()) {
             errores.add("El receptor no tiene nombre");
         }
-        if (personas.getcodigoPostal() == null || !personas.getcodigoPostal().matches("\\d{5}")) {
+        String codigoPostal = codigoPostalReceptorSat();
+        if (codigoPostal == null || !codigoPostal.matches("\\d{5}")) {
             errores.add("El código postal del receptor debe tener 5 dígitos");
+        }
+        agregarErroresReceptorGenerico(errores);
+        if (isFacturaGlobal()) {
+            errores.addAll(FacturaGlobal.errores(cfdisId, cfdisLineas, fechaLocal(fechaDeFactura()).getYear()));
         }
         for (int i = 0; i < cfdisLineas.size(); i++) {
             RnGcCfdisLineasTbl linea = cfdisLineas.get(i);
@@ -2735,8 +3337,133 @@ public class FacturarController implements Serializable {
             if ("07".equals(objetoImpDeLinea(linea)) && !trasladaIeps(linea)) { // CFDI140227
                 errores.add(concepto + "el objeto de impuesto 07 requiere un traslado de IEPS");
             }
+            String errorPedimento = Pedimento.error(linea.getNoPedimento());
+            if (errorPedimento != null) { // CFDI40194
+                errores.add(concepto + errorPedimento);
+            }
         }
         return errores;
+    }
+
+    private void agregarErroresReceptorGenerico(List<String> errores) {
+        if (personas == null || !RfcGenerico.es(personas.getRfc())) {
+            return;
+        }
+        if ("I".equals(cfdisId.getTipoComprobante()) && !RfcGenerico.USO.equals(cfdisId.getUsoCfdi())) {
+            errores.add("Con el RFC genérico " + personas.getRfc() + " el uso de la factura es S01 (Sin efectos fiscales)");
+        }
+        errores.addAll(RfcGenerico.erroresExtranjero(personas.getRfc(), personas.getNombre(), personas.getPais(),
+                personas.getNumRegIdTrib()));
+    }
+
+    /**
+     * El egreso se relaciona con su ingreso; solo el descuento a ventas futuras se emite sin relación, con forma de
+     * pago 23 (Anexo 20, guía de llenado, apéndice 5). El tipo de relación queda libre: el de un anticipo lleva 07
+     * (apéndice 6).
+     */
+    private boolean relacionDeEgresoCompleta() {
+        if (getListaCfdisRelacionados().isEmpty()) {
+            return FORMA_PAGO_NOVACION.equals(cfdisId.getFormaPago());
+        }
+        return cfdisId.getTipoRelacion() != null && !cfdisId.getTipoRelacion().isEmpty();
+    }
+
+    /** Primera regla que no cumple un ingreso o egreso, o el bloqueo por lista negra; null si se puede timbrar. */
+    String impedimentoParaTimbrar() {
+        if (!"I".equals(cfdisId.getTipoComprobante()) && !"E".equals(cfdisId.getTipoComprobante())) {
+            return null;
+        }
+        List<String> errores = erroresReglasCfdi();
+        return errores.isEmpty() ? bloqueoListaNegra() : errores.get(0);
+    }
+
+    private void agregarErrorCodigoPostal(List<String> errores, String lugar, String pais, String codigoPostal,
+            String estado, String municipio) {
+        if (!"MEX".equals(pais)) {
+            return;
+        }
+        String error = MercanciaCartaPorte.errorCodigoPostal(lugar, codigoPostal, estado, municipio,
+                codigosPostalesFacade.buscarporCodigo(codigoPostal));
+        if (error != null) {
+            errores.add(error);
+        }
+    }
+
+    /** La unidad de la carta porte necesita su peso: sin él no se puede armar PesoBrutoVehicular. */
+    private List<String> erroresCartaPorte() {
+        List<String> errores = new ArrayList<>();
+        boolean llevaCartaPorte = confirmacion
+                && ("T".equals(cfdisId.getTipoComprobante()) || "I".equals(cfdisId.getTipoComprobante()));
+        if (llevaCartaPorte && cartaPorte != null && cartaPorte.getUnidadId() != null) {
+            String error = MercanciaCartaPorte.errorPesoVehicular(cartaPorte.getUnidadId().getPesoVehicular());
+            if (error != null) {
+                errores.add(error);
+            }
+            String errorRemolque = MercanciaCartaPorte.errorRemolque(cartaPorte.getUnidadId());
+            if (errorRemolque != null) {
+                errores.add(errorRemolque);
+            }
+            String errorPropietario = MercanciaCartaPorte.errorPropietario(cartaPorte.getUnidadId(), cfdisId.getRfcEmisor());
+            if (errorPropietario != null) {
+                errores.add(errorPropietario);
+            }
+            List<RnGcCfdisLineasTbl> mercancias = new ArrayList<>(listaprod1);
+            mercancias.addAll(listaprod2);
+            mercancias.addAll(listaprod3);
+            for (RnGcCfdisLineasTbl mercancia : mercancias) {
+                String errorPeligroso = mercancia.getProductoId() == null ? null
+                        : MercanciaCartaPorte.errorMaterialPeligroso(mercancia.getProductoId());
+                if (errorPeligroso != null) {
+                    errores.add(errorPeligroso);
+                }
+            }
+            agregarErrorCodigoPostal(errores, "origen", cartaPorte.getClavePais(), cartaPorte.getCodPostal(),
+                    cartaPorte.getClaveEstado(), cartaPorte.getClaveMunicipio());
+            for (int i = 0; i < destinos.size(); i++) {
+                RnGcCpOrigendestinoTbl destino = destinos.get(i);
+                agregarErrorCodigoPostal(errores, "destino " + (i + 1), destino.getClavePais(), destino.getCodPostal(),
+                        destino.getClaveEstado(), destino.getClaveMunicipio());
+            }
+            String errorSeguro = MercanciaCartaPorte.errorSeguroAmbiental(cartaPorte.getUnidadId(), mercancias);
+            if (errorSeguro != null) {
+                errores.add(errorSeguro);
+            }
+        }
+        if (llevaCartaPorte && cartaPorte != null && cartaPorte.getConductorId() != null) {
+            String error = MercanciaCartaPorte.errorOperador(cartaPorte.getConductorId().getClaveFigura(),
+                    cartaPorte.getConductorId().getNumeroLicencia());
+            if (error != null) {
+                errores.add(error);
+            }
+        }
+        if (llevaCartaPorte && "I".equals(cfdisId.getTipoComprobante()) && "Traslado".equals(tipoCartaPorte)) {
+            // si no, se timbrarían dos CFDI: el traslado y el ingreso
+            errores.add("La carta porte de una factura de ingreso debe ser «Carta Porte Ingreso»; "
+                    + "para un traslado elija el tipo de comprobante T");
+        }
+        if (llevaCartaPorte && "I".equals(cfdisId.getTipoComprobante())) {
+            List<String> claves = new ArrayList<>();
+            for (RnGcCfdisLineasTbl linea : cfdisLineas) {
+                claves.add(linea.getClaveProdServ());
+            }
+            String errorFlete = MercanciaCartaPorte.errorServicioIngreso(claves);
+            if (errorFlete != null) {
+                errores.add(errorFlete);
+            }
+        }
+        return errores;
+    }
+
+    /**
+     * La cuenta predial es la del inmueble que ampara el concepto (Anexo 20, guía de llenado, nodo CuentaPredial): con
+     * claves del grupo 801315, arrendamiento, solo va en esos conceptos. Si ninguno la usa, va en todos.
+     */
+    static boolean llevaCuentaPredial(RnGcCfdisLineasTbl linea, List<RnGcCfdisLineasTbl> lineas) {
+        return esArrendamiento(linea) || lineas.stream().noneMatch(FacturarController::esArrendamiento);
+    }
+
+    private static boolean esArrendamiento(RnGcCfdisLineasTbl linea) {
+        return linea.getClaveProdServ() != null && linea.getClaveProdServ().startsWith("801315");
     }
 
     private boolean trasladaIeps(RnGcCfdisLineasTbl linea) {
@@ -2821,7 +3548,6 @@ public class FacturarController implements Serializable {
 
     public String crearSello(String xml) throws Exception {
         String xml1 = xml.replace("FILTRO ACEITE", "Filtro Aceite");
-        System.out.println("cfdisId: " + cfdisId.getCertificados_Id().getLlavePrivada() + " ! " + cfdisId.getCertificados_Id().getContraseniaLlavePrivada().toCharArray());
         PKCS8Key pkcs8 = new PKCS8Key(cfdisId.getCertificados_Id().getLlavePrivada(), cfdisId.getCertificados_Id().getContraseniaLlavePrivada().toCharArray());
         KeyFactory privateKeyFact = KeyFactory.getInstance("RSA");
         PKCS8EncodedKeySpec pkcs8Encoded = new PKCS8EncodedKeySpec(pkcs8.getDecryptedBytes());
@@ -2846,7 +3572,7 @@ public class FacturarController implements Serializable {
         Document doc = builder.parse(xmlAc);
         leerCfdi(xmlAc);
         boolean valorModifica = false;
-        File tempFile = new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Archivos/xmlTemp.xml"));
+        File tempFile = xmlAc;
         NodeList items = doc.getElementsByTagName("cfdi:Comprobante");
         for (int i = 0; i < items.getLength(); i++) {
             Element element = (Element) items.item(i);
@@ -2857,8 +3583,6 @@ public class FacturarController implements Serializable {
             element.setAttribute("Certificado", crearCertificado());
             //}
         }
-        leerCfdi(xmlAc);
-        leerCfdi(tempFile);
         Transformer transformer = TransformerFactory.newInstance().newTransformer();
 
         // Forzar UTF-8 (Muy importante)
@@ -2876,23 +3600,20 @@ public class FacturarController implements Serializable {
         return valorModifica;
     }
 
+    /**
+     * Manda al PAC el XML sellado del archivo. Solo cuenta como timbrado si regresa un
+     * TimbreFiscalDigital con UUID válido (R8). Si no hubo respuesta, o llegó sin error y sin timbre
+     * (R17), no se sabe si timbró: el XML enviado queda en el CFDI con estatus
+     * {@link TimbradoUtil#SIN_RESPUESTA} para reenviarlo igual (R5).
+     */
     public boolean timbra(String nombre, String cadOriginal) {
-        System.out.println("nombre: " + nombre + " | cadOriginal: " + cadOriginal);
-        leerCfdi(new File(nombre));
         boolean valorTimbra = false;
         pdfPendiente = false;
+        respuestaPacIncierta = false;
+        String xml = null;
         try {
-            FileInputStream fis = new FileInputStream(new java.io.File(nombre));
-            ByteArrayOutputStream baos = new ByteArrayOutputStream();
-            int cuantos = 0;
-            byte[] bytes = new byte[10000];
-            File xmltimbrado = new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Archivos/xmlTimbrado.xml"));
-            while ((cuantos = fis.read(bytes, 0, bytes.length)) >= 0) {
-                baos.write(bytes, 0, cuantos);
-            }
-            bytes = baos.toByteArray();
-            baos.close();
-            String xml = new String(bytes, "UTF-8");
+            xml = new String(Files.readAllBytes(Paths.get(nombre)), StandardCharsets.UTF_8);
+            cfdisId.setXmlTrama(xml);
             // A1: si el XML no cumple los XSD del SAT, no se manda al PAC ni se gasta un timbre.
             List<String> erroresXsd = ValidadorXsd.revisar(xml);
             if (!erroresXsd.isEmpty()) {
@@ -2900,101 +3621,64 @@ public class FacturarController implements Serializable {
                 cfdisId.setRespuestaTimbrado(ValidadorXsd.resumen(erroresXsd, 250));
                 return false;
             }
-            //Sefactura sf = new Sefactura("http://pruebas.sefactura.com.mx:3014", "VICA840114RZ41", "VICA840114RZ41"); //Desarrollo
-            //Sefactura sf = new Sefactura("http://www.jonima.com.mx:3014", "VICA840114RZ41", "VICA840114RZ41"); //Desarrollo Emmanuel
             Sefactura sf = PacSimulado.clienteParaTimbrar(); // URL y credenciales: ConfigPac; null con el PAC simulado
-            System.out.println("resultadoEmma: " + sf);
-            RespuestaTimbrado rt = PacSimulado.pedirTimbre(sf, xml);
-            System.out.println("xmlTimbrado: " + rt.getXml());
-            System.out.println("resultado: " + rt.getResultado());
-            if (rt.getResultado() != null && rt.getResultado().length() > 0) {
+            RespuestaTimbrado rt = PacSimulado.pedirTimbreConReenvio(sf, xml);
+            String xmlTimbrado = rt.getXml();
+            RespuestaPac.Timbre timbre = RespuestaPac.leer(xmlTimbrado);
+            if (timbre == null && rt.getResultado() != null && !rt.getResultado().trim().isEmpty()) {
                 System.out.println("Error al generar timbrado: " + rt.getResultado());
                 JsfUtil.addErrorMessage("Error " + rt.getResultado());
                 cfdisId.setRespuestaTimbrado(rt.getResultado());
+            } else if (timbre == null) {
+                dejarSinRespuesta(xml, "el PAC respondió sin TimbreFiscalDigital");
             } else {
-                String selloSAT = " ";
-                String noCertSAT = " ";
-                String fechaTimbrado = " ";
-                String Uuid = " ";
-                String selloCFDI = " ";
-                String xmlTimbrado = rt.getXml();
-                String rfcProvCertif = " ";
+                System.out.println("xmlTimbrado: " + xmlTimbrado);
                 cfdisId.setXmlTrama(xmlTimbrado);
-                System.out.println("ProbandoT");
-                FileOutputStream fos = new FileOutputStream(xmltimbrado);
-                fos.write(xmlTimbrado.getBytes("UTF-8"));
-                fos.close();
-                // Si el PAC no manda el QR (o es el simulado), se arma con los datos del CFDI.
-                byte[] codQR = RespuestaPac.qr(rt.getCadenaCodigo(), RespuestaPac.leer(xmlTimbrado));
-                System.out.println("ProbandoT2");
-                archivo.setArchivoQR(codQR);
-                byte[] xmlTimbradoB = new byte[(int) xmltimbrado.length()];
-                fis = new FileInputStream(xmltimbrado);
-                fis.read(xmlTimbradoB);
-                fis.close();
-                System.out.println("ProbandoT3");
-                DocumentBuilderFactory docFactory = DocumentBuilderFactory.newInstance();//obtener datos de XML Timbrado para  PDF
-                DocumentBuilder builder = docFactory.newDocumentBuilder();
-                Document doc = builder.parse(xmltimbrado);
-                NodeList items = doc.getElementsByTagName("tfd:TimbreFiscalDigital");
-                System.out.println("ProbandoT4");
-                for (int i = 0; i < items.getLength(); i++) {
-                    Element element = (Element) items.item(0);
-                    selloSAT = element.getAttribute("SelloSAT");
-                    noCertSAT = element.getAttribute("NoCertificadoSAT");
-                    fechaTimbrado = element.getAttribute("FechaTimbrado");
-                    Uuid = element.getAttribute("UUID");
-                    selloCFDI = element.getAttribute("SelloCFD");
-                    rfcProvCertif = element.getAttribute("RfcProvCertif");
-                    System.out.println("Probando5");
-                }
-                cfdisId.setUuid(Uuid);
-                archivo.setArchivoXml(xmlTimbradoB);
+                cfdisId.setUuid(timbre.getUuid());
                 cfdisId.setEstatus("Timbrado");
                 cfdisId.setRespuestaTimbrado("Timbrado de forma correcta");
-                System.out.println(noCertSAT + " | " + fechaTimbrado + " | " + Uuid + " | " + selloCFDI + " | " + selloSAT + " | " + rfcProvCertif);
-                // R1: el PAC ya timbró; si falla el PDF, el CFDI se guarda igual y se avisa.
+                archivo.setArchivoXml(xmlTimbrado.getBytes(StandardCharsets.UTF_8));
+                // R1: el PAC ya timbró; si falla el QR o el PDF, el CFDI se guarda igual y se avisa.
                 valorTimbra = true;
                 try {
-                    if (cfdisId.getTipoComprobante().equals("E") || cfdisId.getTipoComprobante().equals("I")) {
-                        crearPDF(selloSAT, noCertSAT, fechaTimbrado, Uuid, selloCFDI, codQR, cadOriginal, rfcProvCertif);
+                    // Si el PAC no manda el QR (o es el simulado), se arma con los datos del CFDI.
+                    byte[] codQR = RespuestaPac.qr(rt.getCadenaCodigo(), timbre);
+                    archivo.setArchivoQR(codQR);
+                    if (!"P".equals(cfdisId.getTipoComprobante())) {
+                        crearPDF(timbre.getSelloSat(), timbre.getNoCertificadoSat(), timbre.getFechaTimbrado(), timbre.getUuid(),
+                                timbre.getSelloCfd(), codQR, cadOriginal, timbre.getRfcProvCertif());
                     } else {
-                        crearPDFPago(selloSAT, noCertSAT, fechaTimbrado, Uuid, selloCFDI, codQR, cadOriginal, rfcProvCertif);
+                        crearPDFPago(timbre.getSelloSat(), timbre.getNoCertificadoSat(), timbre.getFechaTimbrado(), timbre.getUuid(),
+                                timbre.getSelloCfd(), codQR, cadOriginal, timbre.getRfcProvCertif());
                     }
                 } catch (Exception ePdf) {
                     pdfPendiente = true;
                     Logger.getLogger(FacturarController.class.getName()).log(Level.SEVERE,
-                            "CFDI timbrado con UUID " + Uuid + ", pero no se pudo generar el PDF", ePdf);
+                            "CFDI timbrado con UUID " + timbre.getUuid() + ", pero no se pudo generar el PDF", ePdf);
                 }
-                System.out.println("ProbandoT6");
-                //crearArchivo(xmltimbrado);
-                System.out.println("Ya termine ");
             }
+        } catch (PacSimulado.SinRespuestaException e) {
+            dejarSinRespuesta(xml, e.getMessage());
         } catch (Exception e) {
-            System.out.println("ERROR: " + e.getLocalizedMessage());
-            e.printStackTrace();
+            Logger.getLogger(FacturarController.class.getName()).log(Level.SEVERE, "No se pudo timbrar el CFDI", e);
+            if (!valorTimbra) {
+                cfdisId.setRespuestaTimbrado(SIN_ENVIAR);
+            }
         }
         return valorTimbra;
     }
 
-    public void crearArchivo(File xmlTimbrado) {
-        try {
-            DocumentBuilderFactory docFactory = DocumentBuilderFactory.newInstance();
-            DocumentBuilder builder = docFactory.newDocumentBuilder();
-            Document doc = builder.parse(xmlTimbrado);
-            NodeList items = doc.getElementsByTagName("tfd:TimbreFiscalDigital");
-            for (int i = 0; i < items.getLength(); i++) {
-                Element element = (Element) items.item(i);
-                String selloSAT = element.getAttribute("SelloSAT");
-                String noCertSAT = element.getAttribute("NoCertificadoSAT");
-                String fechaTimbrado = element.getAttribute("FechaTimbrado");
-                String Uuid = element.getAttribute("UUID");
-                String selloCFDI = element.getAttribute("SelloCFD");
-                cfdisId.setUuid(element.getAttribute("UUID"));
-            }
-        } catch (Exception ex) {
-            System.out.println("Error al esribir");
-        }
+    /** El XML queda también en el log, por si no se puede guardar el CFDI. */
+    private void dejarSinRespuesta(String xmlSellado, String motivo) {
+        respuestaPacIncierta = true;
+        TimbradoUtil.marcarSinRespuesta(cfdisId, xmlSellado, motivo);
+        Logger.getLogger(FacturarController.class.getName()).log(Level.SEVERE,
+                "CFDI sin timbre ({0}). XML sellado enviado: {1}", new Object[]{motivo, xmlSellado});
+    }
+
+    /** Imágenes de un impreso con el logo del emisor y, si se da, su código QR. */
+    private ImagenesImpreso imagenes(byte[] codigoQR) throws IOException {
+        return new ImagenesImpreso(obtenerImagen(), codigoQR);
     }
 
     public void vistaPreviaPDF() throws Exception {
@@ -3010,7 +3694,7 @@ public class FacturarController implements Serializable {
     }
 
     public void verPdfPago() {
-        try {
+        try (ImagenesImpreso imagenes = imagenes(null)) { // sin timbre no hay QR
             System.out.println("ENTRO A VISUALIZAR LA FACURA PREVIA Pago");
             RnGcUsuariosTbl usuario = new RnGcUsuariosTbl();
             usuario = usuariosFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario());
@@ -3020,23 +3704,12 @@ public class FacturarController implements Serializable {
             System.out.println("RFCEmisor: " + cfdisId.getRfcEmisor());
             System.out.println("UsoCFDI: " + cfdisId.getUsoCfdi());
             System.out.println("RegimenFiscal: " + cfdisId.getClaveRegimenFiscal());
-            FileOutputStream fos = new FileOutputStream(new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/images/responsivo.png")));
-            fos.write(obtenerImagen());
-            fos.close();
-
-            String imagenLogo = FacesContext.getCurrentInstance()
-                    .getExternalContext()
-                    .getRealPath("/resources/images/responsivo.png");
-            String imagenqr = FacesContext.getCurrentInstance()
-                    .getExternalContext()
-                    .getRealPath("/resources/images/qr.png");
             //Crea el Map para setear los valores de la factura
             Map<String, Object> parametros = new HashMap<String, Object>();
-            //parametros.put("logo", imagenLogo);
             parametros.put("RFC_Emisor", cfdisId.getRfcEmisor());
             parametros.put("Nombre_Emisor", cfdisId.getNombreEmisor());
             parametros.put("RFC_Receptor", personas.getRfc());
-            parametros.put("Nombre_Receptor", personas.getNombre());
+            parametros.put("Nombre_Receptor", nombreReceptorSat());
             parametros.put("Uso_CFDI", cfdisId.getUsoCfdi());
             parametros.put("Folio_Fiscal", cfdisId.getFolio());
             parametros.put("NoSerie_CSD", cfdisId.getSerie());
@@ -3044,7 +3717,6 @@ public class FacturarController implements Serializable {
             parametros.put("FechaHora_Emision", new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss").format(cfdisId.getFechaExpedicion()));
             parametros.put("EfectoComprobante", "P - Pago");
             System.out.println("Parametros: " + parametros);
-            parametros.put("QR", imagenqr);
             if (firmas.getNombre1() != null && firmas.getCargo1() != null) {
                 parametros.put("nombre1", firmas.getNombre1());
                 parametros.put("cargo1", firmas.getCargo1());
@@ -3074,7 +3746,7 @@ public class FacturarController implements Serializable {
                         parametros.put("Uso_CFDI", "Sin efectos fiscales");
                         break;
                     case "CP01":
-                        parametros.put("Uso_CFDI", "Pagos");
+                        parametros.put("Uso_CFDI", "CP01 - Pagos");
                         break;
                     default:
                         parametros.put("Uso_CFDI", "-");
@@ -3089,18 +3761,16 @@ public class FacturarController implements Serializable {
                     }
                 }
             }
-            if (cfdisId.getTexto() != null && !cfdisId.getTexto().isEmpty()) {
-                parametros.put("texto", cfdisId.getTexto());
-            }
-            parametros.put("RegimenFiscalReceptor", personas.getRegimenFiscalId().getClaveRegimenFiscal() + " - " + personas.getRegimenFiscalId().getDescripcion());
-            parametros.put("CodigoPostalReceptor", "" + personas.getcodigoPostal());
+            ponerTextoImpreso(parametros);
+            parametros.put("RegimenFiscalReceptor", regimenReceptorImpreso());
+            parametros.put("CodigoPostalReceptor", "" + codigoPostalReceptorSat());
             System.out.println("ListaCfdis: " + listaCfdis);
             parametros.put("fechaPago", new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss").format(cfdisId.getFechaPago()));
             parametros.put("moneda", cfdisId.getMonedaP());
             parametros.put("monto", cfdisId.getMontoPago());
-            parametros.put("Logo", imagenLogo);
+            parametros.put("Logo", imagenes.getLogo());
             parametros.put("listaCfdis", listaCfdis);
-            parametros.put("FormaPago", cfdisId.getFormaPagoP());
+            parametros.put("FormaPago", formaPagoConDescripcion(cfdisId.getFormaPagoP()));
             parametros.put("RFCEmisorCuentaOrdenante", cfdisId.getRfcEmisorCuentaOrigen());
             parametros.put("NombreBancoCuentaOrdenante", cfdisId.getNombreBanco());
             parametros.put("NumeroCuentaOrdenante", cfdisId.getCuentaOrdenante());
@@ -3130,33 +3800,23 @@ public class FacturarController implements Serializable {
     }
 
     public void verPDF() throws Exception {
-        try {
+        try (ImagenesImpreso imagenes = imagenes(null)) { // sin timbre no hay QR
             System.out.println("ENTRO A VISUALIZAR LA FACURA PREVIA IngreEgre");
             System.out.println("RFCEmisor: " + cfdisId.getRfcEmisor());
             System.out.println("UsoCFDI: " + cfdisId.getUsoCfdi());
             System.out.println("RegimenFiscal: " + cfdisId.getClaveRegimenFiscal());
-            FileOutputStream fos = new FileOutputStream(new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/images/responsivo.png")));
-            fos.write(obtenerImagen());
-            fos.close();
-            String imagenLogo = FacesContext.getCurrentInstance()
-                    .getExternalContext()
-                    .getRealPath("/resources/images/responsivo.png");//*/
-            String imagenqr = FacesContext.getCurrentInstance()
-                    .getExternalContext()
-                    .getRealPath("/resources/images/qr.png");
             //Crea el Map para setear los valores de la factura
             Map<String, Object> parametros = new HashMap<String, Object>();
             parametros.put("RFC_Emisor", cfdisId.getRfcEmisor());
             parametros.put("Nombre_Emisor", cfdisId.getNombreEmisor());
             parametros.put("RFC_Receptor", personas.getRfc());
-            parametros.put("Nombre_Receptor", personas.getNombre());
+            parametros.put("Nombre_Receptor", nombreReceptorSat());
             parametros.put("Uso_CFDI", cfdisId.getUsoCfdi());
             parametros.put("Folio_Fiscal", cfdisId.getFolio());
             parametros.put("NoSerie_CSD", cfdisId.getSerie());
             parametros.put("CodigoPostal", cfdisId.getLugarExpedicion());
             parametros.put("FechaHora_Emision", new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss").format(cfdisId.getFechaExpedicion()));
-            parametros.put("QR", imagenqr);
-            parametros.put("Logo", imagenLogo);
+            parametros.put("Logo", imagenes.getLogo());
 
             if (cfdisId.getTipoComprobante() != null) {
                 switch (cfdisId.getTipoComprobante()) {
@@ -3191,6 +3851,7 @@ public class FacturarController implements Serializable {
                 }
             }
             parametros.put("Moneda", cfdisId.getMoneda());
+            parametros.put("monedaTexto", monedaTexto(cfdisId.getMoneda(), cfdisId.getTipoCambio()));
             if (cfdisId.getMoneda() != null) {
                 if (cfdisId.getMoneda().equals("MXN") || cfdisId.getMoneda().equals("XXX")) {
                     parametros.put("tipoCambio", 1);
@@ -3203,10 +3864,17 @@ public class FacturarController implements Serializable {
             } else if (complementoSeleccionado != null && !complementoSeleccionado.isEmpty() && complementoSeleccionado.equals("arrendamiento")) {
                 parametros.put("alumno", "Cuenta predial: " + cuentaPredial + ".");
             }
-            parametros.put("RegimenFiscalReceptor", personas.getRegimenFiscalId().getClaveRegimenFiscal() + " - " + personas.getRegimenFiscalId().getDescripcion());
-            parametros.put("CodigoPostalReceptor", "" + personas.getcodigoPostal());
+            parametros.put("RegimenFiscalReceptor", regimenReceptorImpreso());
+            parametros.put("CodigoPostalReceptor", "" + codigoPostalReceptorSat());
             System.out.println("ListaConceptossss: " + cfdisLineas);
-            parametros.put("conceptos", cfdisLineas);
+            // La plantilla imprime «Objeto de impuesto» desde este campo; se limpia al terminar.
+            for (RnGcCfdisLineasTbl linea : cfdisLineas) {
+                if (linea.getProductoId() != null && linea.getProductoId().getObjetoImpId() != null) {
+                    linea.setNoCuentaPredial(linea.getProductoId().getObjetoImpId().getClave()
+                            + "-" + linea.getProductoId().getObjetoImpId().getDescripcion());
+                }
+            }
+            parametros.put("conceptos", lineasParaImpreso(cfdisLineas));
             parametros.put("CFDIsRelacionados", listaCfdisRelacionados);
             parametros.put("Subtotal", Double.parseDouble(calcularSubtotal()));
             parametros.put("Total", calcularTotal());
@@ -3215,78 +3883,7 @@ public class FacturarController implements Serializable {
             parametros.put("totalDescuento", Double.parseDouble(new DecimalFormat("0.00").format(Double.parseDouble(calcularDescuento()))));
 
             if (cfdisId.getFormaPago() != null) {
-                switch (cfdisId.getFormaPago()) {
-
-                    case "01":
-                        parametros.put("FormaPago", "01 - Efectivo");
-                        break;
-                    case "02":
-                        parametros.put("FormaPago", "02 - Cheque Nominativo");
-                        break;
-                    case "03":
-                        parametros.put("FormaPago", "03 - Transferencia electrónica de fondos");
-                        break;
-                    case "04":
-                        parametros.put("FormaPago", "04 - Tarjeta de crédito");
-                        break;
-                    case "05":
-                        parametros.put("FormaPago", "05 - Monedero electrónico");
-                        break;
-                    case "06":
-                        parametros.put("FormaPago", "06 - Dinero electrónico");
-                        break;
-                    case "08":
-                        parametros.put("FormaPago", "08 - Vales de despensa");
-                        break;
-                    case "12":
-                        parametros.put("FormaPago", "12 - Dación en pago");
-                        break;
-                    case "13":
-                        parametros.put("FormaPago", "13 - Pago por subrogación");
-                        break;
-                    case "14":
-                        parametros.put("FormaPago", "14 - Pago por consignación");
-                        break;
-                    case "15":
-                        parametros.put("FormaPago", "15 - Condonación");
-                        break;
-                    case "17":
-                        parametros.put("FormaPago", "17 - Compensación");
-                        break;
-                    case "23":
-                        parametros.put("FormaPago", "23 - Novación");
-                        break;
-                    case "24":
-                        parametros.put("FormaPago", "24 - Confución");
-                        break;
-                    case "25":
-                        parametros.put("FormaPago", "25 - Remisión de deuda");
-                        break;
-                    case "26":
-                        parametros.put("FormaPago", "26 - Prescripción");
-                        break;
-                    case "27":
-                        parametros.put("FormaPago", "27 - A satisfacción del acreedor");
-                        break;
-                    case "28":
-                        parametros.put("FormaPago", "28 - Trajeta de débito");
-                        break;
-                    case "29":
-                        parametros.put("FormaPago", "29 - Tarjeta de servicios");
-                        break;
-                    case "30":
-                        parametros.put("FormaPago", "30 - Aplicación de anticipos");
-                        break;
-                    case "31":
-                        parametros.put("FormaPago", "31 - Intermediario de pagos");
-                        break;
-                    case "99":
-                        parametros.put("FormaPago", "99 - Por definir");
-                        break;
-                    default:
-                        parametros.put("FormaPago", " ");
-                        break;
-                }
+                parametros.put("FormaPago", formaPagoConDescripcion(cfdisId.getFormaPago()));
             }
 
             if (cfdisId.getMetodoPago() != null) {
@@ -3297,9 +3894,7 @@ public class FacturarController implements Serializable {
                     parametros.put("MetodoPago", "PPD - Pago en parcialidades o diferido");
                 }
             }
-            if (cfdisId.getTexto() != null && !cfdisId.getTexto().isEmpty()) {
-                parametros.put("texto", cfdisId.getTexto());
-            }
+            ponerTextoImpreso(parametros);
             if (firmas.getNombre1() != null && firmas.getCargo1() != null) {
                 parametros.put("nombre1", firmas.getNombre1());
                 parametros.put("cargo1", firmas.getCargo1());
@@ -3332,37 +3927,37 @@ public class FacturarController implements Serializable {
         } catch (Exception ex) {
             System.out.println("Ocurrio un error al descargar la vista previa");
             JsfUtil.addErrorMessage("Ocurrio un error al descargar la vista previa");
+        } finally {
+            for (RnGcCfdisLineasTbl linea : cfdisLineas) {
+                linea.setNoCuentaPredial(null);
+            }
         }
     }
 
     public void crearPDF(String selloSAT, String noCertSAT, String fechaTimbrado, String Uuid, String selloCFDI, byte[] codigoQR, String cadenaOrig, String rfcProvCertif) throws JRException, IOException, ParseException {
+        try (ImagenesImpreso imagenes = imagenes(codigoQR)) {
+            crearPDF(selloSAT, noCertSAT, fechaTimbrado, Uuid, selloCFDI, imagenes, rfcProvCertif);
+        }
+    }
+
+    private void crearPDF(String selloSAT, String noCertSAT, String fechaTimbrado, String Uuid, String selloCFDI, ImagenesImpreso imagenes, String rfcProvCertif) throws JRException, IOException, ParseException {
         System.out.println("Creacion de PDF");
-        FileOutputStream fos = new FileOutputStream(new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/images/qr.png")));
-        fos.write(codigoQR);
-        fos.close();
-        fos = new FileOutputStream(new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/images/responsivo.png")));
-        fos.write(obtenerImagen());
-        fos.close();
-        String imagenqr = FacesContext.getCurrentInstance()
-                .getExternalContext()
-                .getRealPath("/resources/images/qr.png");
-        String imagenLogo = FacesContext.getCurrentInstance().
-                getExternalContext().
-                getRealPath("/resources/images/responsivo.png");
         //Crear Map para setear los valores de la factura
         Map<String, Object> parametros = new HashMap<String, Object>();
         //Parametros
-        parametros.put("Logo", imagenLogo);
+        parametros.put("Logo", imagenes.getLogo());
         parametros.put("RFC_Emisor", cfdisId.getRfcEmisor());
         parametros.put("Nombre_Emisor", cfdisId.getNombreEmisor());
         parametros.put("RFC_Receptor", personas.getRfc());
-        parametros.put("Nombre_Receptor", personas.getNombre());
+        parametros.put("Nombre_Receptor", nombreReceptorSat());
         parametros.put("Uso_CFDI", cfdisId.getUsoCfdi());
         parametros.put("Folio_Fiscal", cfdisId.getFolio());
         parametros.put("NoSerie_CSD", cfdisId.getSerie());
         parametros.put("CodigoPostal", cfdisId.getLugarExpedicion());
         parametros.put("FechaHora_Emision", new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss").format(cfdisId.getFechaExpedicion()));
-        parametros.put("importeLetra", cfdisId.getImporteLetra());
+        // En el traslado el receptor es el mismo emisor y los importes van en cero, igual que en el XML.
+        boolean traslado = "T".equals(cfdisId.getTipoComprobante());
+        parametros.put("importeLetra", traslado ? "" : cfdisId.getImporteLetra());
         parametros.put("rfcProvCertif", rfcProvCertif);
 
         if (cfdisId.getTipoComprobante() != null) {
@@ -3398,20 +3993,21 @@ public class FacturarController implements Serializable {
                 }
             }
         }
-        if (cfdisId.getMoneda().equals("MXN") || cfdisId.getMoneda().equals("XXX")) {
+        if (traslado || cfdisId.getMoneda().equals("MXN") || cfdisId.getMoneda().equals("XXX")) {
             parametros.put("tipoCambio", 1);
         } else {
             parametros.put("tipoCambio", cfdisId.getTipoCambio());
         }
-        parametros.put("RegimenFiscalReceptor", personas.getRegimenFiscalId().getClaveRegimenFiscal() + " - " + personas.getRegimenFiscalId().getDescripcion());
-        parametros.put("CodigoPostalReceptor", "" + personas.getcodigoPostal());
+        parametros.put("RegimenFiscalReceptor", regimenReceptorImpreso());
+        parametros.put("CodigoPostalReceptor", "" + codigoPostalReceptorSat());
         parametros.put("Moneda", cfdisId.getMoneda());
-        List<RnGcCfdisLineasTbl> lista = cfdisLineas;
-        for (int i = 0; i < lista.size(); i++) {
+        parametros.put("monedaTexto", monedaTexto(cfdisId.getMoneda(), cfdisId.getTipoCambio()));
+        List<RnGcCfdisLineasTbl> lista = traslado ? CartaPortePdf.conceptosTraslado(cfdisId.getXmlTrama()) : cfdisLineas;
+        for (int i = 0; i < lista.size() && !traslado; i++) {
             lista.get(i).setNoCuentaPredial(lista.get(i).getProductoId().getObjetoImpId().getClave()
                     + "-" + lista.get(i).getProductoId().getObjetoImpId().getDescripcion());
         }
-        parametros.put("conceptos", lista);
+        parametros.put("conceptos", traslado ? lista : lineasParaImpreso(lista));
 
         parametros.put("CFDIsRelacionados", listaCfdisRelacionados);
         if ((listaCfdisRelacionados != null && !listaCfdisRelacionados.isEmpty()) && listaCfdisRelacionados.get(0).getUuid() != null) {
@@ -3437,81 +4033,23 @@ public class FacturarController implements Serializable {
         parametros.put("ImpuestosRetenidos", Double.parseDouble(new DecimalFormat("0.00").format(Double.parseDouble(retenidosIEPS()) + Double.parseDouble(retenidosISR()) + Double.parseDouble(retenidosIva()) + Double.parseDouble(retenidosLocales()))));
         parametros.put("ImpuestosTrasladados", Double.parseDouble(new DecimalFormat("0.00").format(Double.parseDouble(trasladadoIEPS()) + Double.parseDouble(trasladadoISR()) + Double.parseDouble(trasladadoIva()) + Double.parseDouble(trasladosLocales()))));
         parametros.put("totalDescuento", Double.parseDouble(new DecimalFormat("0.00").format(Double.parseDouble(calcularDescuento()))));
-        parametros.put("QR", imagenqr);
+        parametros.put("QR", imagenes.getQr());
+        if (traslado) {
+            parametros.put("RFC_Receptor", cfdisId.getRfcEmisor());
+            parametros.put("Nombre_Receptor", cfdisId.getNombreEmisor());
+            parametros.put("RegimenFiscalReceptor", parametros.get("RegimenFiscal"));
+            parametros.put("CodigoPostalReceptor", codigoPostalFiscalEmisor());
+            parametros.put("Uso_CFDI", "S01 - Sin efectos fiscales");
+            parametros.put("Moneda", "XXX");
+            parametros.put("Subtotal", 0.0);
+            parametros.put("Total", 0.0);
+            parametros.put("ImpuestosRetenidos", 0.0);
+            parametros.put("ImpuestosTrasladados", 0.0);
+            parametros.put("totalDescuento", 0.0);
+        }
 
         if (cfdisId.getFormaPago() != null) {
-            switch (cfdisId.getFormaPago()) {
-
-                case "01":
-                    parametros.put("FormaPago", "01 - Efectivo");
-                    break;
-                case "02":
-                    parametros.put("FormaPago", "02 - Cheque Nominativo");
-                    break;
-                case "03":
-                    parametros.put("FormaPago", "03 - Transferencia electrónica de fondos");
-                    break;
-                case "04":
-                    parametros.put("FormaPago", "04 - Tarjeta de crédito");
-                    break;
-                case "05":
-                    parametros.put("FormaPago", "05 - Monedero electrónico");
-                    break;
-                case "06":
-                    parametros.put("FormaPago", "Dinero electrónico");
-                    break;
-                case "08":
-                    parametros.put("FormaPago", "Vales de despensa");
-                    break;
-                case "12":
-                    parametros.put("FormaPago", "Dación en pago");
-                    break;
-                case "13":
-                    parametros.put("FormaPago", "Pago por subrogación");
-                    break;
-                case "14":
-                    parametros.put("FormaPago", "14 - Pago por consignación");
-                    break;
-                case "15":
-                    parametros.put("FormaPago", "15 - Condonación");
-                    break;
-                case "17":
-                    parametros.put("FormaPago", "Compensación");
-                    break;
-                case "23":
-                    parametros.put("FormaPago", "Novación");
-                    break;
-                case "24":
-                    parametros.put("FormaPago", "Confución");
-                    break;
-                case "25":
-                    parametros.put("FormaPago", "Remisión de deuda");
-                    break;
-                case "26":
-                    parametros.put("FormaPago", "Prescripción");
-                    break;
-                case "27":
-                    parametros.put("FormaPago", "A satisfacción del acreedor");
-                    break;
-                case "28":
-                    parametros.put("FormaPago", "Trajeta de débito");
-                    break;
-                case "29":
-                    parametros.put("FormaPago", "Tarjeta de servicios");
-                    break;
-                case "30":
-                    parametros.put("FormaPago", "Aplicación de anticipos");
-                    break;
-                case "31":
-                    parametros.put("FormaPago", "Intermediario de pagos");
-                    break;
-                case "99":
-                    parametros.put("FormaPago", "Por definir");
-                    break;
-                default:
-                    parametros.put("FormaPago", " ");
-                    break;
-            }
+            parametros.put("FormaPago", formaPagoConDescripcion(cfdisId.getFormaPago()));
         }
         if (cfdisId.getMetodoPago() != null) {
             if (cfdisId.getMetodoPago().equals("PUE")) {
@@ -3521,9 +4059,7 @@ public class FacturarController implements Serializable {
                 parametros.put("MetodoPago", "PPD - Pago en parcialidades o diferido");
             }
         }
-        if (cfdisId.getTexto() != null && !cfdisId.getTexto().isEmpty()) {
-            parametros.put("texto", cfdisId.getTexto());
-        }
+        ponerTextoImpreso(parametros);
         if (firmas.getNombre1() != null && firmas.getCargo1() != null) {
             parametros.put("nombre1", firmas.getNombre1());
             parametros.put("cargo1", firmas.getCargo1());
@@ -3547,14 +4083,18 @@ public class FacturarController implements Serializable {
         //String selloSAT, String noCertSAT, String fechaTimbrado, String Uuid, String selloCFDI, byte[] codigoQR, String cadenaOrig
         parametros.put("sello_CFDI", selloCFDI);
         parametros.put("sello_SAT", selloSAT);
-        parametros.put("cadenaOriginal", cadenaOrig);
+        RespuestaPac.ponerEnReporte(parametros, cfdisId.getXmlTrama());
         parametros.put("noCertificadoSAT", noCertSAT);
         parametros.put("fechaCertificacion", fechaTimbrado);
         parametros.put("Uuid", Uuid);
 
         File jasper = new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Reports/previo1.3.jasper"));
         JasperPrint jasperPrint = JasperFillManager.fillReport(jasper.getPath(), parametros, new JREmptyDataSource());
-        byte[] facturaPDF = JasperExportManager.exportReportToPdf(jasperPrint);
+        JasperPrint hojaCartaPorte = CartaPortePdf.hoja(new String(archivo.getArchivoXml(), StandardCharsets.UTF_8),
+                FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Reports/cartaPorte31.jasper"));
+        byte[] facturaPDF = hojaCartaPorte == null ? JasperExportManager.exportReportToPdf(jasperPrint)
+                : CartaPortePdf.unir(jasperPrint, hojaCartaPorte, CartaPortePdf.condiciones(
+                        FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Reports/cartaPorteCondiciones.jasper")));
         archivo.setArchivoPdf(facturaPDF);
         System.out.println("Archivo id " + archivo.getId() + " || archivo cfdi_id: " + archivo.getCfdiId());
         //Imprime PDF
@@ -3586,37 +4126,40 @@ public class FacturarController implements Serializable {
         }
     }
 
+    /**
+     * En el traslado el receptor es el emisor y su DomicilioFiscalReceptor es el código postal de su domicilio
+     * fiscal (instructivo de Carta Porte 3.1 para autotransporte, CFDI de traslado, 1.1), aunque se expida desde
+     * una sucursal.
+     */
+    private String codigoPostalFiscalEmisor() {
+        return mx.com.rocketnegocios.util.CodigoPostal.formatear(
+                usuariosFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario()).getCodigoPostal());
+    }
+
     public void crearPDFPago(String selloSAT, String noCertSAT, String fechaTimbrado, String Uuid, String selloCFDI, byte[] codigoQR, String cadenaOrig, String rfcProvCertif) throws IOException, JRException, ParseException {
+        try (ImagenesImpreso imagenes = imagenes(codigoQR)) {
+            crearPDFPago(selloSAT, noCertSAT, fechaTimbrado, Uuid, selloCFDI, imagenes, rfcProvCertif);
+        }
+    }
+
+    private void crearPDFPago(String selloSAT, String noCertSAT, String fechaTimbrado, String Uuid, String selloCFDI, ImagenesImpreso imagenes, String rfcProvCertif) throws IOException, JRException, ParseException {
         System.out.println("ENTRO A VISUALIZAR LA FACURA PREVIA");
         System.out.println("RFCEmisor: " + cfdisId.getRfcEmisor());
         System.out.println("UsoCFDI: " + cfdisId.getUsoCfdi());
         System.out.println("RegimenFiscal: " + cfdisId.getClaveRegimenFiscal());
-        FileOutputStream fos = new FileOutputStream(new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/images/qr.png")));
-        fos.write(codigoQR);
-        fos.close();
-        fos = new FileOutputStream(new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/images/responsivo.png")));
-        fos.write(obtenerImagen());
-        fos.close();
-
-        String imagenLogo = FacesContext.getCurrentInstance()
-                .getExternalContext()
-                .getRealPath("/resources/images/responsivo.png");
-        String imagenqr = FacesContext.getCurrentInstance()
-                .getExternalContext()
-                .getRealPath("/resources/images/qr.png");
         //Crea el Map para setear los valores de la factura
         Map<String, Object> parametros = new HashMap<String, Object>();
         parametros.put("RFC_Emisor", cfdisId.getRfcEmisor());
         parametros.put("Nombre_Emisor", cfdisId.getNombreEmisor());
         parametros.put("RFC_Receptor", personas.getRfc());
-        parametros.put("Nombre_Receptor", personas.getNombre());
+        parametros.put("Nombre_Receptor", nombreReceptorSat());
         parametros.put("Uso_CFDI", cfdisId.getUsoCfdi());
         parametros.put("Folio_Fiscal", cfdisId.getFolio());
         parametros.put("NoSerie_CSD", cfdisId.getSerie());
         parametros.put("CodigoPostal", cfdisId.getLugarExpedicion());
         parametros.put("FechaHora_Emision", new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss").format(cfdisId.getFechaExpedicion()));
         parametros.put("EfectoComprobante", "P - Pago");
-        parametros.put("QR", imagenqr);
+        parametros.put("QR", imagenes.getQr());
         List<RnGcCatalogosusosTbl> listaUsos = usosFacade.findAll();
         if (cfdisId.getUsoCfdi() != null) {
             for (RnGcCatalogosusosTbl us : listaUsos) {
@@ -3624,6 +4167,9 @@ public class FacturarController implements Serializable {
                     parametros.put("Uso_CFDI", us.getCUsoCFDI() + " - " + us.getDescripcion());
                 }
             }
+        }
+        if ("CP01".equals(cfdisId.getUsoCfdi())) {
+            parametros.put("Uso_CFDI", "CP01 - Pagos"); // el catálogo de usos no la tiene
         }
         List<RnGcRegimenfiscalTbl> listaRegimen = regimenFacade.findAll();
         if (cfdisId.getClaveRegimenFiscal() != null) {
@@ -3633,8 +4179,8 @@ public class FacturarController implements Serializable {
                 }
             }
         }
-        parametros.put("RegimenFiscalReceptor", personas.getRegimenFiscalId().getClaveRegimenFiscal() + " - " + personas.getRegimenFiscalId().getDescripcion());
-        parametros.put("CodigoPostalReceptor", "" + personas.getcodigoPostal());
+        parametros.put("RegimenFiscalReceptor", regimenReceptorImpreso());
+        parametros.put("CodigoPostalReceptor", "" + codigoPostalReceptorSat());
         System.out.println("ListaCfdis: " + listaCfdis);
         parametros.put("fechaPago", new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss").format(cfdisId.getFechaPago()));
         parametros.put("moneda", cfdisId.getMonedaP());
@@ -3656,9 +4202,10 @@ public class FacturarController implements Serializable {
                 lista1.get(i).setProveedorTimbres(objetoImp);
             }
         }
-        parametros.put("Logo", imagenLogo);
+        parametros.put("Logo", imagenes.getLogo());
         parametros.put("listaCfdis", lista1);
-        parametros.put("FormaPago", cfdisId.getFormaPagoP());
+        parametros.put("FormaPago", formaPagoConDescripcion(cfdisId.getFormaPagoP()));
+        parametros.put("detalleComplemento", PagoPdf.detalle(cfdisId.getXmlTrama()));
         parametros.put("RFCEmisorCuentaOrdenante", cfdisId.getRfcEmisorCuentaOrigen());
         parametros.put("NombreBancoCuentaOrdenante", cfdisId.getNombreBanco());
         parametros.put("NumeroCuentaOrdenante", cfdisId.getCuentaOrdenante());
@@ -3670,9 +4217,7 @@ public class FacturarController implements Serializable {
         } else {
             parametros.put("tipoCambio", cfdisId.getTipoCambioP());
         }
-        if (cfdisId.getTexto() != null && !cfdisId.getTexto().isEmpty()) {
-            parametros.put("texto", cfdisId.getTexto());
-        }
+        ponerTextoImpreso(parametros);
         if (firmas.getNombre1() != null && firmas.getCargo1() != null) {
             parametros.put("nombre1", firmas.getNombre1());
             parametros.put("cargo1", firmas.getCargo1());
@@ -3697,7 +4242,7 @@ public class FacturarController implements Serializable {
         //String selloSAT, String noCertSAT, String fechaTimbrado, String Uuid, String selloCFDI, byte[] codigoQR, String cadenaOrig
         parametros.put("sello_CFDI", selloCFDI);
         parametros.put("sello_SAT", selloSAT);
-        parametros.put("cadenaOriginal", cadenaOrig);
+        RespuestaPac.ponerEnReporte(parametros, cfdisId.getXmlTrama());
         parametros.put("noCertificadoSAT", noCertSAT);
         parametros.put("fechaCertificacion", fechaTimbrado);
         parametros.put("Uuid", Uuid);
@@ -3732,6 +4277,58 @@ public class FacturarController implements Serializable {
         InputStream streamPdf = bis;
         downLoadFile2 = new DefaultStreamedContent(streamPdf, "application/zip", "CFDI-" + cfdisId.getSerie() + "-" + cfdisId.getFolio() + "-" + cfdisId.getNombreReceptor() + ".zip");
         System.out.println("PDF guardado");
+    }
+
+    /** Clave y descripción de la forma de pago, como se ven en la factura; solo la clave si no está en el catálogo. */
+    private String formaPagoConDescripcion(String clave) {
+        RnGcFormaspagosTbl forma = clave == null ? null : formaPagoFacade.obtenerFormaPagoXClave(clave);
+        return forma == null ? clave : clave + " - " + forma.getDescripcion();
+    }
+
+    /** Descripción del objeto de impuesto del concepto que se edita. */
+    public String getObjetoLinea() {
+        return selectedLinea == null || selectedLinea.getProductoId() == null
+                || selectedLinea.getProductoId().getObjetoImpId() == null ? null
+                : selectedLinea.getProductoId().getObjetoImpId().getDescripcion();
+    }
+
+    /** Asigna al producto otro objeto de impuesto, como «Agregar Concepto»; el catálogo no se modifica. */
+    public void setObjetoLinea(String descripcion) {
+        if (descripcion == null || descripcion.equals(getObjetoLinea()) || selectedLinea == null
+                || selectedLinea.getProductoId() == null) {
+            return;
+        }
+        for (RnGcObjetoimpuestoTbl objeto : objetoImpFacade.findAll()) {
+            if (descripcion.equals(objeto.getDescripcion())) {
+                cambiarObjeto(getCfdisLineas(), selectedLinea, objeto);
+                producServicioFacade.edit(selectedLinea.getProductoId());
+                recalcularImpuesto(selectedLinea);
+                return;
+            }
+        }
+    }
+
+    /** Todos los conceptos del mismo producto llevan el mismo objeto de impuesto. */
+    static void cambiarObjeto(List<RnGcCfdisLineasTbl> conceptos, RnGcCfdisLineasTbl editado, RnGcObjetoimpuestoTbl objeto) {
+        RnGcProductserviciosTbl producto = editado.getProductoId();
+        producto.setObjetoImpId(objeto);
+        for (RnGcCfdisLineasTbl concepto : conceptos) {
+            if (producto.equals(concepto.getProductoId())) {
+                concepto.getProductoId().setObjetoImpId(objeto);
+            }
+        }
+    }
+
+    /** Un concepto que pasa a declarar impuestos pudo quedar con el importe en 0. */
+    static void recalcularImpuesto(RnGcCfdisLineasTbl linea) {
+        Double tasa = linea.getTipoTasa();
+        if (tasa == null || !objetoDeclaraImpuestos(linea.getProductoId().getObjetoImpId().getClave())) {
+            return;
+        }
+        double base = linea.getCantidad() * linea.getValorUnit() - (linea.getDescuento() == null ? 0 : linea.getDescuento());
+        linea.setBase(base);
+        linea.setImporteimpuesto(BigDecimal.valueOf(base * (tasa > 1 ? tasa / 100 : tasa))
+                .setScale(2, java.math.RoundingMode.HALF_UP).doubleValue());
     }
 
     public void updateLinea() {
@@ -3779,7 +4376,15 @@ public class FacturarController implements Serializable {
         if (selectedLinea != null) {
             try {
                 if (persistAction != PersistAction.DELETE) {
-                    getLineasCfdisFacade().edit(selectedLinea);
+                    // Sin CFDI el concepto solo tiene un Id temporal: se guarda con la factura. Editarlo antes insertaba una línea suelta.
+                    if (selectedLinea.getCfdisId() != null) {
+                        getLineasCfdisFacade().edit(selectedLinea);
+                    }
+                    for (RnGcImpuestosCfdisTbl local : getListaImpuestosCfdis()) {
+                        if (selectedLinea.equals(local.getCfdisLineasId())) {
+                            local.ajustarA(selectedLinea);
+                        }
+                    }
                     selectedLinea = new RnGcCfdisLineasTbl();
                     JsfUtil.addSuccessMessage(mensage);
                     System.out.println("getFacade().edit(lineas) | " + cfdisLineas.size());
@@ -3849,6 +4454,11 @@ public class FacturarController implements Serializable {
         }
     }
 
+    /** Sin impuestos locales no va su complemento: con la lista vacía salía en ceros. */
+    boolean llevaImpuestosLocales() {
+        return listaImpuestosCfdis != null && !listaImpuestosCfdis.isEmpty();
+    }
+
     public boolean impLocalLinea(RnGcCfdisLineasTbl linea) {
         boolean valor = false;
         if (listaImpuestosCfdis != null) {
@@ -3902,7 +4512,7 @@ public class FacturarController implements Serializable {
         cfdiUuid = null;
     }
 
-    public void buscarCliente() {
+    public synchronized void buscarCliente() {
         if (personas2 != null) {
             personas = personas2; //RFC
         } else {
@@ -4153,6 +4763,24 @@ public class FacturarController implements Serializable {
         }
     }
 
+    static final String SIN_ENVIAR = "No se pudo enviar al PAC; no se timbró.";
+    static final String SIN_RESPUESTA_GUARDADO = "No se recibió la respuesta del PAC. El CFDI quedó guardado como «"
+            + TimbradoUtil.SIN_RESPUESTA + "»: selecciónelo en «Emitidos y guardados sin timbrar» y use «Reenviar al PAC». "
+            + "No lo capture de nuevo.";
+
+    /** R5: faltó guardar algo de un CFDI sin respuesta; se vuelve a guardar lo que hace falta para reenviarlo. */
+    private void guardarSinRespuestaTrasError() {
+        try {
+            cfdisId = cfdisFacade.refreshFromDB(cfdisId);
+            JsfUtil.addErrorMessage(SIN_RESPUESTA_GUARDADO + " Faltó guardar parte de sus datos; avise a soporte.");
+        } catch (Exception eGuardar) {
+            Logger.getLogger(FacturarController.class.getName()).log(Level.SEVERE,
+                    "No se pudo guardar el CFDI sin respuesta del PAC; el XML enviado está en este log", eGuardar);
+            JsfUtil.addErrorMessage("No se recibió la respuesta del PAC y no se pudo guardar el CFDI. "
+                    + "Avise a soporte antes de volver a capturarlo.");
+        }
+    }
+
     /**
      * R4: manda el PDF y el XML timbrados al receptor con el servicio único de correo
      * ({@code mail/RNGC}), que respeta {@code rn.gc.correo.redirigir}. Ya no usa la cuenta ni
@@ -4171,13 +4799,13 @@ public class FacturarController implements Serializable {
             adjuntos.add(new ServicioCorreo.Adjunto("xmlTimbrado.xml", "text/xml", archivoId.getArchivoXml()));
             try {
                 servicioCorreo.enviarConAdjuntos(correos, cfdisId.getNombreEmisor(), cfdisId.getNombreEmisor(), texto, adjuntos);
-                FacesContext.getCurrentInstance().addMessage(null, new FacesMessage("Archivos enviados al correo " + personas.getEmail()));
+                JsfUtil.addSuccessMessage("Archivos enviados al correo " + personas.getEmail());
             } catch (MessagingException | RuntimeException ex) {
                 Logger.getLogger(FacturarController.class.getName()).log(Level.WARNING, "No se pudo enviar el correo de la factura", ex);
-                FacesContext.getCurrentInstance().addMessage(null, new FacesMessage("Error al enviar correo"));
+                JsfUtil.addWarningMessage("Error al enviar correo");
             }
         } else {
-            FacesContext.getCurrentInstance().addMessage(null, new FacesMessage("El correo " + personas.getEmail() + " no es válido"));
+            JsfUtil.addWarningMessage("El correo " + personas.getEmail() + " no es válido");
         }
     }
 
@@ -4317,6 +4945,7 @@ public class FacturarController implements Serializable {
     public void eliminarRelacionados() {
         System.out.println("listaCfdisRelacionados: " + listaCfdisRelacionados.size() + " | " + cfdiRelacionado);
         listaCfdisRelacionados.remove(cfdiRelacionado);
+        soltarFacturasDelPago();
         cfdiRelacionado = new RnGcCfdisTbl();
         System.out.println("listaCfdisRelacionados2: " + listaCfdisRelacionados.size() + " | " + cfdiRelacionado);
     }
@@ -4332,9 +4961,81 @@ public class FacturarController implements Serializable {
         System.out.println("agregarRelacionados");
         if (cfdiRelacionado != null) {
             listaCfdisRelacionados.add(cfdiRelacionado);
+            soltarFacturasDelPago();
             cfdiRelacionado = new RnGcCfdisTbl();
         } else {
             JsfUtil.addErrorMessage("No se pudo agregar el CFDI");
+        }
+    }
+
+    /**
+     * Facturas PPD que el pago puede cubrir. Si el pago sustituye a otro, se calculan como si el anterior no
+     * existiera: así su saldo y su parcialidad son los de antes de ese pago, y se ofrecen aunque las liquidara.
+     */
+    public List<RnGcCfdisTbl> facturasPorPagar() {
+        List<RnGcCfdisTbl> facturas = new ArrayList<>();
+        if (personas == null || personas.getRfc() == null) {
+            return facturas;
+        }
+        List<RnGcCfdisTbl> conSaldo = RnGcCfdisTblController.emitidosPor(cfdisFacade.obtenerPPDCliente(personas.getRfc()),
+                java.util.Collections.singletonList(obtenerRFCUsuario()));
+        if (conSaldo != null) {
+            for (RnGcCfdisTbl factura : conSaldo) {
+                // varios clientes extranjeros comparten el RFC genérico: solo las del cliente elegido
+                if (!RfcGenerico.es(personas.getRfc()) || personas.equals(factura.getPersonaId())) {
+                    facturas.add(factura);
+                }
+            }
+        }
+        for (RnGcCfdisTbl sustituido : getListaCfdisRelacionados()) {
+            List<RnGcPagosRelacionadosTbl> pagos = pagorelacionadoFacade.obtenerPagosRelacionado(sustituido);
+            if (pagos == null) {
+                continue;
+            }
+            for (RnGcPagosRelacionadosTbl pago : pagos) {
+                RnGcCfdisTbl factura = buscarPorUuid(facturas, pago.getIdDocumento());
+                if (factura == null) {
+                    factura = cfdisFacade.obtenerPorUuid(pago.getIdDocumento());
+                    if (factura == null) {
+                        continue; // la factura pagada no está en el sistema
+                    }
+                    facturas.add(factura);
+                }
+                quitarPago(factura, pago);
+            }
+        }
+        return facturas;
+    }
+
+    private static RnGcCfdisTbl buscarPorUuid(List<RnGcCfdisTbl> facturas, String uuid) {
+        for (RnGcCfdisTbl factura : facturas) {
+            if (factura.getUuid() != null && factura.getUuid().equalsIgnoreCase(uuid)) {
+                return factura;
+            }
+        }
+        return null;
+    }
+
+    /** Deja la factura con el saldo que tenía sin ese pago; no la guarda. */
+    static void quitarPago(RnGcCfdisTbl factura, RnGcPagosRelacionadosTbl pago) {
+        double pagado = pago.getImporteSaldoAnterior() - pago.getImporteInsoluto();
+        double abonado = factura.getSaldoPagado() == null ? 0 : factura.getSaldoPagado();
+        factura.setSaldoPagado(redondear(abonado - pagado));
+        factura.setSaldoInsoluto(redondear(factura.getSaldoInsoluto() + pagado));
+        if (pago.getNumeroParcialidad() != null && pago.getNumeroParcialidad().equals(factura.getNumeroParcialidad())) {
+            factura.setNumeroParcialidad(pago.getNumeroParcialidad() - 1); // al agregarla al pago se le suma 1
+        }
+    }
+
+    private static double redondear(double importe) {
+        return java.math.BigDecimal.valueOf(importe).setScale(2, java.math.RoundingMode.HALF_UP).doubleValue();
+    }
+
+    /** Al cambiar el pago que se sustituye cambian los saldos: las facturas se vuelven a elegir. */
+    private void soltarFacturasDelPago() {
+        if ("P".equals(cfdisId.getTipoComprobante()) && listaCfdis != null && !listaCfdis.isEmpty()) {
+            listaCfdis = new ArrayList<>();
+            JsfUtil.addErrorMessage("Cambió el pago que se sustituye: vuelva a agregar las facturas y sus importes");
         }
     }
 
@@ -4346,6 +5047,8 @@ public class FacturarController implements Serializable {
             // Verificar si la factura ya está en la listaCfdis
             if (!listaCfdis.contains(complemento)) {
                 // La factura no está en la lista, agregarla
+                int anteriores = complemento.getNumeroParcialidad() == null ? 0 : complemento.getNumeroParcialidad();
+                complemento.setNumeroParcialidad(anteriores + 1);
                 listaCfdis.add(complemento);
             } else {
                 // La factura ya está en la lista, puedes mostrar un mensaje o simplemente no hacer nada
@@ -4554,24 +5257,7 @@ public class FacturarController implements Serializable {
             //nodo receptor
             Element receptor = doc.createElement("cfdi:Receptor");
             rootElement.appendChild(receptor);
-            //Atributos Receptor
-            Attr rfcR = doc.createAttribute("Rfc");
-            rfcR.setValue(personas.getRfc());
-            receptor.setAttributeNode(rfcR);
-            Attr nombreR = doc.createAttribute("Nombre");
-            nombreR.setValue(personas.getNombre());
-            receptor.setAttributeNode(nombreR);
-            Attr uso = doc.createAttribute("UsoCFDI");
-            uso.setValue(cfdisId.getUsoCfdi());
-            receptor.setAttributeNode(uso);
-            Attr regimenReceptor = doc.createAttribute("RegimenFiscalReceptor");
-            //regimenReceptor.setValue("605");
-            regimenReceptor.setValue(String.valueOf(personas.getRegimenFiscalId().getClaveRegimenFiscal()));
-            receptor.setAttributeNode(regimenReceptor);
-            Attr domicilioReceptor = doc.createAttribute("DomicilioFiscalReceptor");
-            //domicilioReceptor.setValue("90000");
-            domicilioReceptor.setValue(String.valueOf(personas.getcodigoPostal()));
-            receptor.setAttributeNode(domicilioReceptor);
+            ponerReceptor(receptor);
             System.out.println("Probando1.0");
             System.out.println("Probando2.0");
             //Nodo conceptos
@@ -4929,7 +5615,7 @@ public class FacturarController implements Serializable {
 
             DOMSource source = new DOMSource(doc);
             //tempFile = new File("C:\\Users\\Developer1\\Desktop\\XMLs\\probandoXML.xml");
-            tempFile = new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Archivos/xmlTemp.xml"));
+            tempFile = ImagenesImpreso.temporal(".xml");
 
             //FileWriter writer = new FileWriter(tempFile);
             System.out.println("Probando3");
@@ -4957,6 +5643,8 @@ public class FacturarController implements Serializable {
             ex.printStackTrace();
         } catch (TransformerException ex2) {
             System.out.println("Error2: " + ex2.getMessage());
+        } finally {
+            ImagenesImpreso.borrar(tempFile);
         }
         return valor;
     }
@@ -4981,9 +5669,6 @@ public class FacturarController implements Serializable {
             Attr version = doc.createAttribute("Version");
             version.setValue("4.0");
             rootElement.setAttributeNode(version);
-            Attr condicionesPago = doc.createAttribute("CondicionesDePago");
-            condicionesPago.setValue(cfdisId.getCondicionPago());
-            rootElement.setAttributeNode(condicionesPago);
             Attr exportacion = doc.createAttribute("Exportacion");
             exportacion.setValue(cfdisId.getExportacionId().getClave());
             rootElement.setAttributeNode(exportacion);
@@ -5019,7 +5704,7 @@ public class FacturarController implements Serializable {
                 descuentoRoot.setValue(calcularDescuento());
                 rootElement.setAttributeNode(descuentoRoot);
             }
-            if (!cfdisId.getCondicionPago().isEmpty()) {
+            if (!isFacturaGlobal() && cfdisId.getCondicionPago() != null && !cfdisId.getCondicionPago().isEmpty()) {
                 Attr condicionPago = doc.createAttribute("CondicionesDePago");
                 condicionPago.setValue(cfdisId.getCondicionPago());
                 rootElement.setAttributeNode(condicionPago);
@@ -5074,6 +5759,7 @@ public class FacturarController implements Serializable {
                 }
             }
             rootElement.setAttributeNode(esquema);
+            ponerInformacionGlobal(rootElement);
             //Nodo CfdiRelacionados
             if (cfdisId.getTipoRelacion() != null && listaCfdisRelacionados.size() > 0) {
                 Element relacionados = doc.createElement("cfdi:CfdiRelacionados");
@@ -5106,26 +5792,7 @@ public class FacturarController implements Serializable {
             //nodo receptor
             Element receptor = doc.createElement("cfdi:Receptor");
             rootElement.appendChild(receptor);
-            //Atributos Receptor
-            Attr rfcR = doc.createAttribute("Rfc");
-            rfcR.setValue(personas.getRfc());
-            receptor.setAttributeNode(rfcR);
-            Attr nombreR = doc.createAttribute("Nombre");
-            nombreR.setValue(personas.getNombre());
-            System.out.print("nombre " + personas.getNombre());
-            System.out.print("nombre strip " + stripAccents(personas.getNombre()));
-            receptor.setAttributeNode(nombreR);
-            Attr uso = doc.createAttribute("UsoCFDI");
-            uso.setValue(cfdisId.getUsoCfdi());
-            receptor.setAttributeNode(uso);
-            Attr regimenReceptor = doc.createAttribute("RegimenFiscalReceptor");
-            //regimenReceptor.setValue("605");
-            regimenReceptor.setValue(String.valueOf(personas.getRegimenFiscalId().getClaveRegimenFiscal()));
-            receptor.setAttributeNode(regimenReceptor);
-            Attr domicilioReceptor = doc.createAttribute("DomicilioFiscalReceptor");
-            //domicilioReceptor.setValue("90000");
-            domicilioReceptor.setValue(personas.getcodigoPostal());
-            receptor.setAttributeNode(domicilioReceptor);
+            ponerReceptor(receptor);
 
             System.out.println("crearXML3");
             //Nodo conceptos
@@ -5148,12 +5815,12 @@ public class FacturarController implements Serializable {
                     concepto.setAttributeNode(noIdenti);
                 }
                 Attr cantidad = doc.createAttribute("Cantidad");
-                cantidad.setValue(new DecimalFormat("0").format(cfdisLineas.get(i).getCantidad()));
+                cantidad.setValue(cantidadSat(cfdisLineas.get(i).getCantidad()));
                 concepto.setAttributeNode(cantidad);
                 Attr claveUnidad = doc.createAttribute("ClaveUnidad");
                 claveUnidad.setValue(cfdisLineas.get(i).getClaveUnidad());
                 concepto.setAttributeNode(claveUnidad);
-                if (cfdisLineas.get(i).getUnidad() != null && !cfdisLineas.get(i).getUnidad().isEmpty()) {
+                if (!isFacturaGlobal() && cfdisLineas.get(i).getUnidad() != null && !cfdisLineas.get(i).getUnidad().isEmpty()) {
                     Attr unidad = doc.createAttribute("Unidad");
                     unidad.setValue(cfdisLineas.get(i).getUnidad());
                     concepto.setAttributeNode(unidad);
@@ -5162,7 +5829,7 @@ public class FacturarController implements Serializable {
                 descripcion.setValue(cfdisLineas.get(i).getDescripcion());
                 concepto.setAttributeNode(descripcion);
                 Attr valorUnit = doc.createAttribute("ValorUnitario");
-                valorUnit.setValue(new DecimalFormat("0.00").format(cfdisLineas.get(i).getValorUnit()));
+                valorUnit.setValue(valorUnitarioSat(cfdisLineas.get(i).getValorUnit()));
                 concepto.setAttributeNode(valorUnit);
                 Attr importe = doc.createAttribute("Importe");
                 importe.setValue(new DecimalFormat("0.00").format(cfdisLineas.get(i).getImporte()));
@@ -5179,8 +5846,8 @@ public class FacturarController implements Serializable {
                     Element impuestos = doc.createElement("cfdi:Impuestos");
                     concepto.appendChild(impuestos);
                     if (!objClave.equals("06") && !objClave.equals("08")) {
-                        if (cfdisLineas.get(i).getTipoImpuesto().equals("Traslado") || cfdisLineas.get(i).getTipoImpuesto2().equals("Traslado")
-                                || cfdisLineas.get(i).getTipoImpuesto3().equals("Traslado") || cfdisLineas.get(i).getTipoImpuesto4().equals("Traslado")) {
+                        if ("Traslado".equals(cfdisLineas.get(i).getTipoImpuesto()) || "Traslado".equals(cfdisLineas.get(i).getTipoImpuesto2())
+                                || "Traslado".equals(cfdisLineas.get(i).getTipoImpuesto3()) || "Traslado".equals(cfdisLineas.get(i).getTipoImpuesto4())) {
                             //nodo traslados
                             Element traslados = doc.createElement("cfdi:Traslados");
                             impuestos.appendChild(traslados);
@@ -5461,6 +6128,7 @@ public class FacturarController implements Serializable {
                     }
                     quitarImpuestosVacios(concepto, impuestos);
                 }
+                ponerPedimento(concepto, cfdisLineas.get(i));
                 if (complementoSeleccionado != null && !complementoSeleccionado.isEmpty() && complementoSeleccionado.equals("educativo")) {
                     // Creamos el nodo <cfdi:ComplementoConcepto>
                     Element complementoConcepto = doc.createElement("cfdi:ComplementoConcepto");
@@ -5498,8 +6166,7 @@ public class FacturarController implements Serializable {
                     versionesc.setValue("1.0");
                     instEducativas.setAttributeNode(versionesc);
                 }
-                if (complementoSeleccionado != null && !complementoSeleccionado.isEmpty() && complementoSeleccionado.equals("arrendamiento")) {
-                    // Creamos el nodo <cfdi:ComplementoConcepto>
+                if ("arrendamiento".equals(complementoSeleccionado) && llevaCuentaPredial(cfdisLineas.get(i), cfdisLineas)) {
                     Element complementoConcepto = doc.createElement("cfdi:CuentaPredial");
                     concepto.appendChild(complementoConcepto);
 
@@ -5656,10 +6323,10 @@ public class FacturarController implements Serializable {
                 agregarTrasladosIeps(doc, traslados);
             }
             //Complemento
-            if (listaImpuestosCfdis != null || (confirmacion && tipoCartaPorte.equals("Ingreso"))) {
+            if (llevaImpuestosLocales() || (confirmacion && tipoCartaPorte.equals("Ingreso"))) {
                 Element complemento = doc.createElement("cfdi:Complemento");
                 rootElement.appendChild(complemento);
-                if (listaImpuestosCfdis != null) {
+                if (llevaImpuestosLocales()) {
                     //Nodo impuestos locales
                     Element impuestosLocales = doc.createElement("implocal:ImpuestosLocales");
                     complemento.appendChild(impuestosLocales);
@@ -5684,7 +6351,7 @@ public class FacturarController implements Serializable {
                                 retenidoLocal.setValue(listaImpuestosCfdis.get(i).getImpuestosLocalesId().getNombreImpuesto());
                                 retencionLocal.setAttributeNode(retenidoLocal);
                                 Attr tasaRetencion = doc.createAttribute("TasadeRetencion");
-                                tasaRetencion.setValue(new DecimalFormat("0.00").format(listaImpuestosCfdis.get(i).getImpuestosLocalesId().getTasaCuota()));
+                                tasaRetencion.setValue(tasaLocalEnPorcentaje(listaImpuestosCfdis.get(i).getImpuestosLocalesId().getTasaCuota()));
                                 retencionLocal.setAttributeNode(tasaRetencion);
                                 Attr importeRetenido = doc.createAttribute("Importe");
                                 importeRetenido.setValue(new DecimalFormat("0.00").format(listaImpuestosCfdis.get(i).getImporte()));
@@ -5703,7 +6370,7 @@ public class FacturarController implements Serializable {
                                 trasladoLocal.setValue(listaImpuestosCfdis.get(i).getImpuestosLocalesId().getNombreImpuesto());
                                 trasladadoLocal.setAttributeNode(trasladoLocal);
                                 Attr tasaTraslado = doc.createAttribute("TasadeTraslado");
-                                tasaTraslado.setValue(new DecimalFormat("0.00").format(listaImpuestosCfdis.get(i).getImpuestosLocalesId().getTasaCuota()));
+                                tasaTraslado.setValue(tasaLocalEnPorcentaje(listaImpuestosCfdis.get(i).getImpuestosLocalesId().getTasaCuota()));
                                 trasladadoLocal.setAttributeNode(tasaTraslado);
                                 Attr importeTraslado = doc.createAttribute("Importe");
                                 importeTraslado.setValue(new DecimalFormat("0.00").format(listaImpuestosCfdis.get(i).getImporte()));
@@ -5885,12 +6552,7 @@ public class FacturarController implements Serializable {
                         Attr peso = doc.createAttribute("PesoEnKg");
                         peso.setValue(new DecimalFormat("0.000").format((endDetalle.getCantidad() * endDetalle.getProductoId().getPeso())));
                         mercancia.setAttributeNode(peso);
-                        String valorPeligroso = MercanciaCartaPorte.materialPeligroso(endDetalle.getProductoId().getPeligroso());
-                        if (valorPeligroso != null) {
-                            Attr materialP = doc.createAttribute("MaterialPeligroso");
-                            materialP.setValue(valorPeligroso);
-                            mercancia.setAttributeNode(materialP);
-                        }
+                        CartaPorteXml.materialPeligroso(mercancia, endDetalle.getProductoId());
                         if (destinos.size() > 1) {
                             Element cantidadTrans = doc.createElement("cartaporte31:CantidadTransporta");
                             mercancia.appendChild(cantidadTrans);
@@ -5941,7 +6603,7 @@ public class FacturarController implements Serializable {
                     configuracion.setValue(cartaPorte.getUnidadId().getConfigVehiculoId().getClave());
                     identificacion.setAttributeNode(configuracion);
                     Attr pesoVehicular = doc.createAttribute("PesoBrutoVehicular");
-                    pesoVehicular.setValue(String.valueOf(cartaPorte.getUnidadId().getCapacidadCarga()));
+                    pesoVehicular.setValue(MercanciaCartaPorte.pesoBrutoVehicular(cartaPorte.getUnidadId().getPesoVehicular(), totalPeso));
                     identificacion.setAttributeNode(pesoVehicular);
                     Attr placa = doc.createAttribute("PlacaVM");
                     placa.setValue(cartaPorte.getUnidadId().getPlacas());
@@ -5950,67 +6612,9 @@ public class FacturarController implements Serializable {
                     modelo.setValue(String.valueOf(cartaPorte.getUnidadId().getAnio()));
                     identificacion.setAttributeNode(modelo);
 
-                    Element seguros = doc.createElement("cartaporte31:Seguros");
-                    auto.appendChild(seguros);
-
-                    Attr aseguradora = doc.createAttribute("AseguraRespCivil");
-                    aseguradora.setValue(cartaPorte.getUnidadId().getSeguroId().getNombreAseguradora());
-                    seguros.setAttributeNode(aseguradora);
-                    Attr poliza = doc.createAttribute("PolizaRespCivil");
-                    poliza.setValue(cartaPorte.getUnidadId().getSeguroId().getPoliza());
-                    seguros.setAttributeNode(poliza);
-                    System.out.println("remolques");
-                    if (cartaPorte.getUnidadId().getTipoRemolqueId() != null && !cartaPorte.getUnidadId().getPlacasRemolque1().isEmpty() && cartaPorte.getUnidadId().getPlacasRemolque1() != null) {
-                        Element remolques = doc.createElement("cartaporte31:Remolques");
-                        auto.appendChild(remolques);
-
-                        Element remolque = doc.createElement("cartaporte31:Remolque");
-                        remolques.appendChild(remolque);
-
-                        Attr subtipo = doc.createAttribute("SubTipoRem");
-                        subtipo.setValue(cartaPorte.getUnidadId().getTipoRemolqueId().getClave());
-                        remolque.setAttributeNode(subtipo);
-                        Attr placaRem = doc.createAttribute("Placa");
-                        placaRem.setValue(cartaPorte.getUnidadId().getPlacasRemolque1());
-                        remolque.setAttributeNode(placaRem);
-                    }
-                    Element figura = doc.createElement("cartaporte31:FiguraTransporte");
-                    carta.appendChild(figura);
-
-                    Element tipos = doc.createElement("cartaporte31:TiposFigura");
-                    figura.appendChild(tipos);
-
-                    Attr tipoFigura = doc.createAttribute("TipoFigura");
-                    tipoFigura.setValue(cartaPorte.getConductorId().getClaveFigura());
-                    tipos.setAttributeNode(tipoFigura);
-                    Attr rfcFigura = doc.createAttribute("RFCFigura");
-                    rfcFigura.setValue(cartaPorte.getConductorId().getRfc());
-                    tipos.setAttributeNode(rfcFigura);
-                    Attr licencia = doc.createAttribute("NumLicencia");
-                    licencia.setValue(cartaPorte.getConductorId().getNumeroLicencia());
-                    tipos.setAttributeNode(licencia);
-                    Attr nombreFigura = doc.createAttribute("NombreFigura");
-                    nombreFigura.setValue(cartaPorte.getConductorId().getNombre() + " " + cartaPorte.getConductorId().getApellidoPaterno() + " " + cartaPorte.getConductorId().getApellidoMaterno());
-                    tipos.setAttributeNode(nombreFigura);
-
-                    if ((cartaPorte.getConductorId().getClaveFigura().equals("02") || cartaPorte.getConductorId().getClaveFigura().equals("03"))
-                            && cartaPorte.getDirConductorId() != null) {
-                        Element domicilioC = doc.createElement("cartaporte31:Domicilio");
-                        tipos.appendChild(domicilioC);
-
-                        Attr municipioC = doc.createAttribute("Municipio");
-                        municipioC.setValue(cartaPorte.getDirConductorId().getClaveMunicipio());
-                        domicilioC.setAttributeNode(municipioC);
-                        Attr estadoC = doc.createAttribute("Estado");
-                        estadoC.setValue(cartaPorte.getDirConductorId().getClaveEstado());
-                        domicilioC.setAttributeNode(estadoC);
-                        Attr paisC = doc.createAttribute("Pais");
-                        paisC.setValue(cartaPorte.getDirConductorId().getClavePais());
-                        domicilioC.setAttributeNode(paisC);
-                        Attr codigoPostalC = doc.createAttribute("CodigoPostal");
-                        codigoPostalC.setValue(String.valueOf(cartaPorte.getDirConductorId().getCodigoPostal()));
-                        domicilioC.setAttributeNode(codigoPostalC);
-                    }
+                    CartaPorteXml.seguros(auto, cartaPorte.getUnidadId().getSeguroId(), MercanciaCartaPorte.hayMaterialPeligroso(itemsEncDetalle));
+                    CartaPorteXml.remolques(auto, cartaPorte.getUnidadId());
+                    CartaPorteXml.figuras(carta, cartaPorte.getConductorId(), cartaPorte.getUnidadId());
                 }
             }
             if (confirmacion && tipoCartaPorte.equals("Traslado")) {
@@ -6030,7 +6634,7 @@ public class FacturarController implements Serializable {
 
             DOMSource source = new DOMSource(doc);
             System.out.println("Probando3");
-            tempFile = new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Archivos/xmlTemp.xml"));
+            tempFile = ImagenesImpreso.temporal(".xml");
             //tempFile = new File("C:\\Users\\Developer1\\Desktop\\Nueva carpeta\\NuevoPrueba.xml");
             System.out.println("Probando3.1");
             //FileWriter writer = new FileWriter(tempFile);
@@ -6063,6 +6667,8 @@ public class FacturarController implements Serializable {
             System.out.println("Probando4");
         } catch (Exception ex) {
             System.out.println("ErrorIngEgrem: " + ex.getMessage() + " | " + ex.getLocalizedMessage());
+        } finally {
+            ImagenesImpreso.borrar(tempFile);
         }
         return valor;
     }
@@ -6180,7 +6786,7 @@ public class FacturarController implements Serializable {
             regimenReceptor.setValue(cfdisId.getClaveRegimenFiscal());
             receptor.setAttributeNode(regimenReceptor);
             Attr domicilioReceptor = doc.createAttribute("DomicilioFiscalReceptor");
-            domicilioReceptor.setValue(mx.com.rocketnegocios.util.CodigoPostal.formatear(cfdisId.getLugarExpedicion()));
+            domicilioReceptor.setValue(codigoPostalFiscalEmisor());
             receptor.setAttributeNode(domicilioReceptor);
 
             Element conceptos = doc.createElement("cfdi:Conceptos");
@@ -6375,12 +6981,7 @@ public class FacturarController implements Serializable {
                 Attr peso = doc.createAttribute("PesoEnKg");
                 peso.setValue(new DecimalFormat("0.000").format((endDetalle.getCantidad() * endDetalle.getProductoId().getPeso())));
                 mercancia.setAttributeNode(peso);
-                String valorPeligroso = MercanciaCartaPorte.materialPeligroso(endDetalle.getProductoId().getPeligroso());
-                if (valorPeligroso != null) {
-                    Attr materialP = doc.createAttribute("MaterialPeligroso");
-                    materialP.setValue(valorPeligroso);
-                    mercancia.setAttributeNode(materialP);
-                }
+                CartaPorteXml.materialPeligroso(mercancia, endDetalle.getProductoId());
                 if (destinos.size() > 1) {
                     Element cantidadTrans = doc.createElement("cartaporte31:CantidadTransporta");
                     mercancia.appendChild(cantidadTrans);
@@ -6429,7 +7030,7 @@ public class FacturarController implements Serializable {
             configuracion.setValue(cartaPorte.getUnidadId().getConfigVehiculoId().getClave());
             identificacion.setAttributeNode(configuracion);
             Attr pesoVehicular = doc.createAttribute("PesoBrutoVehicular");
-            pesoVehicular.setValue(String.valueOf(cartaPorte.getUnidadId().getCapacidadCarga()));
+            pesoVehicular.setValue(MercanciaCartaPorte.pesoBrutoVehicular(cartaPorte.getUnidadId().getPesoVehicular(), totalPeso));
             identificacion.setAttributeNode(pesoVehicular);
             Attr placa = doc.createAttribute("PlacaVM");
             placa.setValue(cartaPorte.getUnidadId().getPlacas());
@@ -6438,74 +7039,17 @@ public class FacturarController implements Serializable {
             modelo.setValue(String.valueOf(cartaPorte.getUnidadId().getAnio()));
             identificacion.setAttributeNode(modelo);
 
-            Element seguros = doc.createElement("cartaporte31:Seguros");
-            auto.appendChild(seguros);
-
-            Attr aseguradora = doc.createAttribute("AseguraRespCivil");
-            aseguradora.setValue(cartaPorte.getUnidadId().getSeguroId().getNombreAseguradora());
-            seguros.setAttributeNode(aseguradora);
-            Attr poliza = doc.createAttribute("PolizaRespCivil");
-            poliza.setValue(cartaPorte.getUnidadId().getSeguroId().getPoliza());
-            seguros.setAttributeNode(poliza);
-            System.out.println("remolques");
-            if (cartaPorte.getUnidadId().getTipoRemolqueId() != null && !cartaPorte.getUnidadId().getPlacasRemolque1().isEmpty() && cartaPorte.getUnidadId().getPlacasRemolque1() != null) {
-                Element remolques = doc.createElement("cartaporte31:Remolques");
-                auto.appendChild(remolques);
-
-                Element remolque = doc.createElement("cartaporte31:Remolque");
-                remolques.appendChild(remolque);
-
-                Attr subtipo = doc.createAttribute("SubTipoRem");
-                subtipo.setValue(cartaPorte.getUnidadId().getTipoRemolqueId().getClave());
-                remolque.setAttributeNode(subtipo);
-                Attr placaRem = doc.createAttribute("Placa");
-                placaRem.setValue(cartaPorte.getUnidadId().getPlacasRemolque1());
-                remolque.setAttributeNode(placaRem);
-            }
-            Element figura = doc.createElement("cartaporte31:FiguraTransporte");
-            carta.appendChild(figura);
-
-            Element tipos = doc.createElement("cartaporte31:TiposFigura");
-            figura.appendChild(tipos);
-
-            Attr tipoFigura = doc.createAttribute("TipoFigura");
-            tipoFigura.setValue(cartaPorte.getConductorId().getClaveFigura());
-            tipos.setAttributeNode(tipoFigura);
-            Attr rfcFigura = doc.createAttribute("RFCFigura");
-            rfcFigura.setValue(cartaPorte.getConductorId().getRfc());
-            tipos.setAttributeNode(rfcFigura);
-            Attr licencia = doc.createAttribute("NumLicencia");
-            licencia.setValue(cartaPorte.getConductorId().getNumeroLicencia());
-            tipos.setAttributeNode(licencia);
-            Attr nombreFigura = doc.createAttribute("NombreFigura");
-            nombreFigura.setValue(cartaPorte.getConductorId().getNombre() + " " + cartaPorte.getConductorId().getApellidoPaterno() + " " + cartaPorte.getConductorId().getApellidoMaterno());
-            tipos.setAttributeNode(nombreFigura);
-
-            if ((cartaPorte.getConductorId().getClaveFigura().equals("02") || cartaPorte.getConductorId().getClaveFigura().equals("03"))
-                    && cartaPorte.getDirConductorId() != null) {
-                Element domicilioC = doc.createElement("cartaporte31:Domicilio");
-                tipos.appendChild(domicilioC);
-
-                Attr municipioC = doc.createAttribute("Municipio");
-                municipioC.setValue(cartaPorte.getDirConductorId().getClaveMunicipio());
-                domicilioC.setAttributeNode(municipioC);
-                Attr estadoC = doc.createAttribute("Estado");
-                estadoC.setValue(cartaPorte.getDirConductorId().getClaveEstado());
-                domicilioC.setAttributeNode(estadoC);
-                Attr paisC = doc.createAttribute("Pais");
-                paisC.setValue(cartaPorte.getDirConductorId().getClavePais());
-                domicilioC.setAttributeNode(paisC);
-                Attr codigoPostalC = doc.createAttribute("CodigoPostal");
-                codigoPostalC.setValue(String.valueOf(cartaPorte.getDirConductorId().getCodigoPostal()));
-                domicilioC.setAttributeNode(codigoPostalC);
-            }
+            CartaPorteXml.seguros(auto, cartaPorte.getUnidadId().getSeguroId(), MercanciaCartaPorte.hayMaterialPeligroso(itemsEncDetalle));
+            CartaPorteXml.remolques(auto, cartaPorte.getUnidadId());
+            CartaPorteXml.figuras(carta, cartaPorte.getConductorId(), cartaPorte.getUnidadId());
 
             cfdisId.setSubtotal(subtot);
             cfdisId.setIvaTotal(ivatotal);
             cfdisId.setImporte(subtot + ivatotal);
+            datosDeTraslado();
 
             File xslt = new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Archivos/cadenaoriginal_4_0_ccp_3_1.xslt"));
-            tempFile = new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/archivos/xmlTemp.xml"));
+            tempFile = ImagenesImpreso.temporal(".xml");
 
             TransformerFactory transformerFactory = TransformerFactory.newInstance();
             Transformer transformer = transformerFactory.newTransformer();
@@ -6537,318 +7081,9 @@ public class FacturarController implements Serializable {
             ex.printStackTrace();
 
             return valor;
+        } finally {
+            ImagenesImpreso.borrar(tempFile);
         }
-    }
-
-    public boolean timbraPorte(String nombre, String cadenaOriginal, RnGcDireccionesUsuariosTbl direccRemitente) {
-        System.out.println("nombre: " + nombre + " | cadenaOriginal: " + cadenaOriginal);
-        boolean valorTimbra = false;
-        String bloqueoLn = bloqueoListaNegra();
-        if (bloqueoLn != null) {
-            JsfUtil.addErrorMessage(bloqueoLn);
-            return false;
-        }
-        try {
-            FileInputStream fis = new FileInputStream(new java.io.File(nombre));
-            ByteArrayOutputStream baos = new ByteArrayOutputStream();
-
-            int cuantos = 0;
-            byte[] bytes = new byte[10000];
-            File xmltimbrado = new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/archivos/xmlTimbrado.xml"));
-            while ((cuantos = fis.read(bytes, 0, bytes.length)) >= 0) {
-                baos.write(bytes, 0, cuantos);
-            }
-            System.out.println("timbra: AFC060520V16 " + " | AFC060520V16 " + " | https://www.sefactura.com.mx"); //Producción
-            //System.out.println("timbra: VICA840114RZ41 " + " | VICA840114RZ41 " + " | http://www.jonima.com.mx:3014" ); //Pruebas Emmanuel
-            bytes = baos.toByteArray();
-            baos.close();
-            String xml = new String(bytes, "UTF-8");
-            //Sefactura sf = new Sefactura("http://pruebas.sefactura.com.mx:3014", "VICA840114RZ41", "VICA840114RZ41"); //Pruebas
-            Sefactura sf = PacSimulado.clienteParaTimbrar(); // URL y credenciales: ConfigPac; null con el PAC simulado
-            RespuestaTimbrado rt = PacSimulado.pedirTimbre(sf, xml);
-            System.out.println("xmltimbrado: " + rt.getXml());
-            System.out.println("resultado: " + rt.getResultado());
-            if (rt.getResultado() != null && rt.getResultado().length() > 0) {
-                System.out.println("Error al generar timbrado: " + rt.getResultado());
-                JsfUtil.addErrorMessage("Error " + rt.getResultado());
-                cfdisId.setRespuestaTimbrado(rt.getResultado());
-            } else {
-                String selloSAT = " ";
-                String noCertSAT = " ";
-                String fechaTimbrado = " ";
-                String Uuid = " ";
-                String selloCFDI = " ";
-                String xmlTimbrado = rt.getXml();
-                String rfcProvCertif = " ";
-                cfdisId.setXmlTrama(xmlTimbrado);
-                System.out.println("ProbandoT");
-                FileOutputStream fos = new FileOutputStream(xmltimbrado);
-                fos.write(xmlTimbrado.getBytes("UTF-8"));
-                fos.close();
-                // Si el PAC no manda el QR (o es el simulado), se arma con los datos del CFDI.
-                byte[] codQR = RespuestaPac.qr(rt.getCadenaCodigo(), RespuestaPac.leer(xmlTimbrado));
-                System.out.println("ProbandoT2");
-                archivo.setArchivoQR(codQR);
-                byte[] xmlTimbradoB = new byte[(int) xmltimbrado.length()];
-                fis = new FileInputStream(xmltimbrado);
-                fis.read(xmlTimbradoB);
-                fis.close();
-                System.out.println("ProbandoT3");
-                DocumentBuilderFactory docFactory = DocumentBuilderFactory.newInstance();//obtener datos de XML Timbrado para  PDF
-                DocumentBuilder builder = docFactory.newDocumentBuilder();
-                Document doc = builder.parse(xmltimbrado);
-                NodeList items = doc.getElementsByTagName("tfd:TimbreFiscalDigital");
-                System.out.println("ProbandoT4");
-                for (int i = 0; i < items.getLength(); i++) {
-                    Element element = (Element) items.item(0);
-                    selloSAT = element.getAttribute("SelloSAT");
-                    noCertSAT = element.getAttribute("NoCertificadoSAT");
-                    fechaTimbrado = element.getAttribute("FechaTimbrado");
-                    Uuid = element.getAttribute("UUID");
-                    selloCFDI = element.getAttribute("SelloCFD");
-                    rfcProvCertif = element.getAttribute("RfcProvCertif");
-                    System.out.println("Probando5");
-                }
-                cfdisId.setUuid(Uuid);
-                archivo.setArchivoXml(xmlTimbradoB);
-                cfdisId.setEstatus("Timbrado");
-                cfdisId.setRespuestaTimbrado("Timbrado de forma correcta");
-                System.out.println(noCertSAT + " | " + fechaTimbrado + " | " + Uuid + " | " + selloCFDI + " | " + selloSAT + " | " + rfcProvCertif);
-                //if (cfdisId.getTipoComprobante().equals("E") || cfdisId.getTipoComprobante().equals("I")) {
-                crearPDFCartaPorte(selloSAT, noCertSAT, fechaTimbrado, Uuid, selloCFDI, codQR, cadenaOriginal, rfcProvCertif);
-                //} 
-                System.out.println("ProbandoT6");
-                crearArchivo(xmltimbrado);
-                valorTimbra = true;
-                System.out.println("Ya termine");
-            }
-            return valorTimbra;
-        } catch (Exception ex) {
-            System.out.println("Error timbra: " + ex.getLocalizedMessage());
-            ex.printStackTrace();
-            return valorTimbra;
-        }
-    }
-
-    public void crearPDFCartaPorte(String selloSAT, String noCertSAT, String fechaTimbrado, String Uuid, String selloCFDI, byte[] codigoQR, String cadenaOrig, String rfcProvCertif) throws JRException, IOException, ParseException {
-        System.out.println("Creacion de PDF carta porte");
-        FileOutputStream fos = new FileOutputStream(new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/images/qr.png")));
-        fos.write(codigoQR);
-        fos.close();
-        fos = new FileOutputStream(new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/images/responsivo.png")));
-        fos.write(obtenerImagen());
-        fos.close();
-        String imagenqr = FacesContext.getCurrentInstance()
-                .getExternalContext()
-                .getRealPath("/resources/images/qr.png");
-        String imagenLogo = FacesContext.getCurrentInstance().
-                getExternalContext().
-                getRealPath("/resources/images/responsivo.png");
-        //Crear Map para setear los valores de la factura
-        Map<String, Object> parametros = new HashMap<String, Object>();
-        //Parametros
-        parametros.put("Logo", imagenLogo);
-        parametros.put("RFC_Emisor", cfdisId.getRfcEmisor());
-        parametros.put("Nombre_Emisor", cfdisId.getNombreEmisor());
-        parametros.put("RFC_Receptor", cfdisId.getRfcReceptor());
-        parametros.put("Nombre_Receptor", cfdisId.getNombreReceptor());
-        parametros.put("Uso_CFDI", cfdisId.getUsoCfdi());
-        parametros.put("Folio_Fiscal", cfdisId.getFolio());
-        parametros.put("NoSerie_CSD", cfdisId.getSerie());
-        parametros.put("CodigoPostal", cfdisId.getLugarExpedicion());
-        parametros.put("FechaHora_Emision", new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss").format(cfdisId.getFechaExpedicion()));
-        parametros.put("tipoDocumento", "(T) Traslado");
-
-        if (cfdisId.getTipoComprobante() != null) {
-            switch (cfdisId.getTipoComprobante()) {
-                case "I":
-                    parametros.put("EfectoComprobante", "I - Ingreso");
-                    break;
-                case "E":
-                    parametros.put("EfectoComprobante", "E - Egreso");
-                    break;
-                case "T":
-                    parametros.put("EfectoComprobante", "T - Traslado");
-                    break;
-            }
-        }
-
-        List<RnGcCatalogosusosTbl> listaUsos = usosFacade.findAll();
-        if (cfdisId.getUsoCfdi() != null) {
-            for (RnGcCatalogosusosTbl us : listaUsos) {
-                if (cfdisId.getUsoCfdi().equals(us.getCUsoCFDI())) {
-                    parametros.put("Uso_CFDI", us.getCUsoCFDI() + " - " + us.getDescripcion());
-                }
-            }
-        }
-        List<RnGcRegimenfiscalTbl> listaRegimen = regimenFacade.findAll();
-        if (cfdisId.getClaveRegimenFiscal() != null) {
-            for (RnGcRegimenfiscalTbl reg : listaRegimen) {
-                if (cfdisId.getClaveRegimenFiscal().equals(String.valueOf(reg.getClaveRegimenFiscal()))) {
-                    parametros.put("RegimenFiscal", reg.getClaveRegimenFiscal() + " - " + reg.getDescripcion());
-                }
-            }
-        }
-        parametros.put("RegimenFiscalReceptor", personas.getRegimenFiscalId().getClaveRegimenFiscal() + " - " + personas.getRegimenFiscalId().getDescripcion());
-        parametros.put("CodigoPostalReceptor", "" + personas.getcodigoPostal());
-        if (cfdisId.getTexto() != null && !cfdisId.getTexto().isEmpty()) {
-            parametros.put("texto", cfdisId.getTexto());
-        }
-        parametros.put("listaDetalle_1", cfdisLineas);
-        parametros.put("listaDetalle", listaprod1);
-        //parametros.put("Subtotal", Double.parseDouble(calcularSubtotal()));
-        //parametros.put("Total", calcularTotal());
-        //parametros.put("totalDescuento", Double.parseDouble(new DecimalFormat("0.00").format(Double.parseDouble(calcularDescuento()))));
-        parametros.put("QR", imagenqr);
-
-        if (firmas.getNombre1() != null && firmas.getCargo1() != null) {
-            parametros.put("nombre1", firmas.getNombre1());
-            parametros.put("cargo1", firmas.getCargo1());
-        }
-        if (firmas.getNombre2() != null && firmas.getCargo2() != null) {
-            parametros.put("nombre2", firmas.getNombre2());
-            parametros.put("cargo2", firmas.getCargo2());
-        }
-        if (firmas.getNombre3() != null && firmas.getCargo3() != null) {
-            parametros.put("nombre3", firmas.getNombre3());
-            parametros.put("cargo3", firmas.getCargo3());
-        }
-        if (firmas.getNombre4() != null && firmas.getCargo4() != null) {
-            parametros.put("nombre4", firmas.getNombre4());
-            parametros.put("cargo4", firmas.getCargo4());
-        }
-        if (firmas.getNombre5() != null && firmas.getCargo5() != null) {
-            parametros.put("nombre5", firmas.getNombre5());
-            parametros.put("cargo5", firmas.getCargo5());
-        }
-        //String selloSAT, String noCertSAT, String fechaTimbrado, String Uuid, String selloCFDI, byte[] codigoQR, String cadenaOrig
-        parametros.put("sello_CFDI", selloCFDI);
-        parametros.put("sello_SAT", selloSAT);
-        parametros.put("cadenaOriginal", cadenaOrig);
-        parametros.put("noCertificadoSAT", noCertSAT);
-        parametros.put("fechaCertificacion", fechaTimbrado);
-        parametros.put("Uuid", Uuid);
-        parametros.put("rfcProvCertif", rfcProvCertif);
-
-        parametros.put("direccionSucursal", direccRemitente.getNombreCalle() + ", No." + direccRemitente.getNoExt() + ", "
-                + direccRemitente.getColonia() + ", " + direccRemitente.getMunicipio() + ", "
-                + direccRemitente.getEstado());
-        parametros.put("direccionCliente", cfdisId.getPersonaId().getDomicilio() + ", No." + cfdisId.getPersonaId().getNoExt() + ", "
-                + cfdisId.getPersonaId().getLocalidad() + ", " + cfdisId.getPersonaId().getCiudad() + ", "
-                + cfdisId.getPersonaId().getEstado());
-
-        parametros.put("distancia", origenDestino.getDistancia());
-        parametros.put("idOrigen", origenDestino.getOrigen());
-        parametros.put("idDestino", origenDestino.getDestino());
-        parametros.put("rfcRemitente", cfdisId.getRfcEmisor());
-        parametros.put("nombreRemitente", cfdisId.getNombreEmisor());
-        parametros.put("rfcDestinatario", cartaPorte.getClienteProveedorId().getRfc());
-        parametros.put("nombreDestinatario", cartaPorte.getClienteProveedorId().getNombre());
-        parametros.put("fechaSalida", origenDestino.getFechaSalida());
-        parametros.put("fechaLlegada", origenDestino.getFechaLlegada());
-
-        parametros.put("domicilioRemitente", direccRemitente.getNombreCalle() + ", No." + direccRemitente.getNoExt() + ", "
-                + direccRemitente.getClaveColonia() + " - " + direccRemitente.getColonia() + ", " + direccRemitente.getClaveMunicipio() + " - "
-                + direccRemitente.getMunicipio() + ", " + direccRemitente.getClaveEstado() + " - " + direccRemitente.getEstado() + ", "
-                + direccRemitente.getPais() + ". C. P. : " + direccRemitente.getCodigoPostal());
-        parametros.put("domicilioDestinatario", origenDestino.getDirClienteProveedorId().getNombreCalle() + ", No." + origenDestino.getDirClienteProveedorId().getNumeroExterior() + ", "
-                + origenDestino.getDirClienteProveedorId().getClaveColonia() + " - " + origenDestino.getDirClienteProveedorId().getColonia() + ", " + origenDestino.getDirClienteProveedorId().getClaveMunicipio() + " - "
-                + origenDestino.getDirClienteProveedorId().getMunicipio() + ", " + origenDestino.getDirClienteProveedorId().getClaveEstado() + " - " + origenDestino.getDirClienteProveedorId().getEstado() + ", "
-                + origenDestino.getDirClienteProveedorId().getPais() + ". C. P. : " + origenDestino.getDirClienteProveedorId().getCodigoPostal());
-
-        if (cartaPorte.getConductorId().getClaveFigura() != null && !cartaPorte.getConductorId().getClaveFigura().isEmpty()) {
-            if (cartaPorte.getConductorId().getClaveFigura().equals("01")) {
-                parametros.put("figura", "Operador");
-            } else if (cartaPorte.getConductorId().getClaveFigura().equals("02")) {
-                parametros.put("figura", "Propietario");
-            } else if (cartaPorte.getConductorId().getClaveFigura().equals("03")) {
-                parametros.put("figura", "Arrendador");
-            } else if (cartaPorte.getConductorId().getClaveFigura().equals("04")) {
-                parametros.put("figura", "Notificado");
-            }
-
-            List<RnGcCpUnidadesParteTransporteTbl> unidadTrans = parteTransporte.obtenerXunidad(cartaPorte.getUnidadId());
-
-            if (cartaPorte.getConductorId().getClaveFigura().equals("02") || cartaPorte.getConductorId().getClaveFigura().equals("03")) {
-                String palabra = "";
-                for (RnGcCpUnidadesParteTransporteTbl unidad : unidadTrans) {
-                    palabra = palabra + " " + unidad.getParteTransId().getDescripcion() + ",";
-                }
-                parametros.put("partesTrans", palabra);
-            } else {
-                parametros.put("partesTrans", "");
-            }
-        }
-        parametros.put("rfcOperador", cartaPorte.getConductorId().getRfc());
-        parametros.put("nombreOperador", cartaPorte.getConductorId().getNombre() + " " + cartaPorte.getConductorId().getApellidoPaterno() + " " + cartaPorte.getConductorId().getApellidoMaterno());
-        parametros.put("licencia", cartaPorte.getConductorId().getNumeroLicencia());
-        parametros.put("residenciaOperador", cartaPorte.getDirConductorId().getNombreCalle() + ", No." + cartaPorte.getDirConductorId().getNumeroExterior() + ", "
-                + cartaPorte.getDirConductorId().getClaveColonia() + " - " + cartaPorte.getDirConductorId().getColonia() + ", " + cartaPorte.getDirConductorId().getClaveMunicipio() + " - "
-                + cartaPorte.getDirConductorId().getMunicipio() + ", " + cartaPorte.getDirConductorId().getClaveEstado() + " - " + cartaPorte.getDirConductorId().getEstado() + ", "
-                + cartaPorte.getDirConductorId().getPais() + ". C. P. : " + cartaPorte.getDirConductorId().getCodigoPostal());
-
-        parametros.put("permiso", cartaPorte.getUnidadId().getTipoPermisoId().getClave());
-        parametros.put("nPermiso", cartaPorte.getUnidadId().getNumeroPermiso());
-        parametros.put("aseguradora", cartaPorte.getUnidadId().getSeguroId().getNombreAseguradora());
-        parametros.put("poliza", cartaPorte.getUnidadId().getSeguroId().getPoliza());
-        parametros.put("prima", String.valueOf(cartaPorte.getUnidadId().getSeguroId().getPrimaSeguro()));
-        parametros.put("configuracion", cartaPorte.getUnidadId().getConfigVehiculoId().getClave());
-        parametros.put("placa", cartaPorte.getUnidadId().getPlacas());
-        parametros.put("modelo", String.valueOf(cartaPorte.getUnidadId().getAnio()));
-
-        int totalMerc = 0;
-        double totalPeso = 0.0;
-        for (RnGcCfdisLineasTbl endDetalle : cfdisLineas) {
-            totalMerc++;
-            totalPeso += endDetalle.getProductoId().getPeso();
-        }
-        parametros.put("totalMerc", String.valueOf(totalMerc));
-        parametros.put("pesoNeto", String.valueOf(totalPeso));
-        parametros.put("unidad", "KGM");
-
-        File jasper = new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Reports/formatoCartaPorte.jasper"));
-        String rutaAbsoluta = jasper.getAbsolutePath();
-        String rutaFinal = "/";
-        String[] partesRuta = rutaAbsoluta.split("\\\\"); //en windows (desarrollo)
-        //String[] partesRuta = rutaAbsoluta.split("/"); // en linux (produccion)
-        for (int i = 0; i < partesRuta.length; i++) {
-            if ("formatoCartaPorte.jasper".equals(partesRuta[i])) {
-                partesRuta[i] = "";
-            }
-            if (!"".equals(partesRuta[i])) {
-                rutaFinal = rutaFinal + partesRuta[i] + "/";
-            }
-        }
-        System.out.println("getPath: " + jasper.getAbsolutePath());
-        System.out.println("rutaFinal: " + rutaFinal);
-        parametros.put("SUBREPORT_DIR", rutaFinal);
-
-        JasperPrint jasperPrint = JasperFillManager.fillReport(jasper.getPath(), parametros, new JREmptyDataSource());
-        byte[] facturaPDF = JasperExportManager.exportReportToPdf(jasperPrint);
-        archivo.setArchivoPdf(facturaPDF);
-        //Imprime PDF
-        ByteArrayOutputStream bos = new ByteArrayOutputStream();
-        ZipOutputStream zout = new ZipOutputStream(bos);
-
-        ZipEntry zip = new ZipEntry("CFDI-" + cfdisId.getSerie() + "-" + cfdisId.getFolio() + "-" + cfdisId.getNombreReceptor() + ".pdf");
-        zout.putNextEntry(zip);
-        zout.write(facturaPDF);
-        zout.closeEntry();
-
-        ZipEntry zip2 = new ZipEntry("CFDI-" + cfdisId.getSerie() + "-" + cfdisId.getFolio() + "-" + cfdisId.getNombreReceptor() + ".xml");
-        byte[] xml = archivo.getArchivoXml();
-        zout.putNextEntry(zip2);
-        zout.write(xml);
-        zout.closeEntry();
-
-        zout.finish();
-        zout.flush();
-        zout.close();
-
-        ByteArrayInputStream bis = new ByteArrayInputStream(bos.toByteArray());
-        InputStream streamPdf = bis;
-        downLoadFile3 = new DefaultStreamedContent(streamPdf, "application/zip", "CFDI-" + cfdisId.getSerie() + "-" + cfdisId.getFolio() + "-" + cfdisId.getNombreReceptor() + ".zip");
-        System.out.println("PDF carta porte guardado ");
     }
 
     public void verConcepto() {
@@ -6875,7 +7110,7 @@ public class FacturarController implements Serializable {
 
     // CTR-08.4: criterio único por ObjetoImp para conceptos y totales (matriz del SAT: CFDI40172, CFDI140226 y CFDI140227).
     // 02 declara todo; 06, 07 y 08 solo retención de ISR; 07 además IEPS. Las demás claves no llevan nodo Impuestos.
-    private boolean declaraImpuestoEnConcepto(String objClave, String tipoImpuesto, String impuesto) {
+    private static boolean declaraImpuestoEnConcepto(String objClave, String tipoImpuesto, String impuesto) {
         if ("02".equals(objClave)) {
             return true;
         }
@@ -6907,7 +7142,71 @@ public class FacturarController implements Serializable {
         return "02".equals(c) || "06".equals(c) || "07".equals(c) || "08".equals(c);
     }
 
-    private String objetoImpDeLinea(RnGcCfdisLineasTbl linea) {
+    /** Conceptos para el PDF: cada uno solo con los impuestos que lleva el XML ({@link #declaraImpuestoEnConcepto}). */
+    static List<RnGcCfdisLineasTbl> lineasParaImpreso(List<RnGcCfdisLineasTbl> lineas) {
+        List<RnGcCfdisLineasTbl> impresas = new ArrayList<>();
+        for (RnGcCfdisLineasTbl linea : lineas) {
+            impresas.add(lineaParaImpreso(linea));
+        }
+        return impresas;
+    }
+
+    /** Copia de un concepto para el PDF. Sin impuesto no hay tasa: en la entidad es 0 y se imprimiría «0.0». */
+    public static class LineaImpresa extends RnGcCfdisLineasTbl {
+
+        @Override
+        public Double getTipoTasa() {
+            return getImpuesto() == null ? null : super.getTipoTasa();
+        }
+    }
+
+    private static RnGcCfdisLineasTbl lineaParaImpreso(RnGcCfdisLineasTbl linea) {
+        String objeto = objetoImpDeLinea(linea);
+        RnGcCfdisLineasTbl copia = new LineaImpresa(); // no se cambia la línea: es la que se guarda
+        copia.setClaveProdServ(linea.getClaveProdServ());
+        copia.setNoIdentificacion(linea.getNoIdentificacion());
+        copia.setCantidad(linea.getCantidad());
+        copia.setClaveUnidad(linea.getClaveUnidad());
+        copia.setUnidad(linea.getUnidad());
+        copia.setDescripcion(linea.getDescripcion());
+        copia.setValorUnit(linea.getValorUnit());
+        copia.setImporte(linea.getImporte());
+        copia.setBase(linea.getBase());
+        copia.setDescuento(linea.getDescuento());
+        copia.setNoPedimento(Pedimento.normalizar(linea.getNoPedimento())); // el mismo que lleva el XML
+        copia.setNoCuentaPredial(linea.getNoCuentaPredial());
+        if (declaraImpuestoEnConcepto(objeto, linea.getTipoImpuesto(), linea.getImpuesto())) {
+            copia.setTipoImpuesto(linea.getTipoImpuesto());
+            copia.setImpuesto(linea.getImpuesto());
+            copia.setTipoFactor(linea.getTipoFactor());
+            copia.setTipoTasa(linea.getTipoTasa());
+            copia.setImporteimpuesto(linea.getImporteimpuesto());
+        }
+        if (declaraImpuestoEnConcepto(objeto, linea.getTipoImpuesto2(), linea.getImpuesto2())) {
+            copia.setTipoImpuesto2(linea.getTipoImpuesto2());
+            copia.setImpuesto2(linea.getImpuesto2());
+            copia.setTipoFactor2(linea.getTipoFactor2());
+            copia.setTipoTasa2(linea.getTipoTasa2());
+            copia.setImporteImpuesto2(linea.getImporteImpuesto2());
+        }
+        if (declaraImpuestoEnConcepto(objeto, linea.getTipoImpuesto3(), linea.getImpuesto3())) {
+            copia.setTipoImpuesto3(linea.getTipoImpuesto3());
+            copia.setImpuesto3(linea.getImpuesto3());
+            copia.setTipoFactor3(linea.getTipoFactor3());
+            copia.setTipoTasa3(linea.getTipoTasa3());
+            copia.setImporteImpuesto3(linea.getImporteImpuesto3());
+        }
+        if (declaraImpuestoEnConcepto(objeto, linea.getTipoImpuesto4(), linea.getImpuesto4())) {
+            copia.setTipoImpuesto4(linea.getTipoImpuesto4());
+            copia.setImpuesto4(linea.getImpuesto4());
+            copia.setTipoFactor4(linea.getTipoFactor4());
+            copia.setTipoTasa4(linea.getTipoTasa4());
+            copia.setImporteImpuesto4(linea.getImporteImpuesto4());
+        }
+        return copia;
+    }
+
+    private static String objetoImpDeLinea(RnGcCfdisLineasTbl linea) {
         if (linea.getProductoId() == null || linea.getProductoId().getObjetoImpId() == null) {
             return "02";
         }
@@ -7281,15 +7580,17 @@ public class FacturarController implements Serializable {
     }
 
     public void prepareImpLocal() {
-        this.listaImpuestosCfdisXLinea = new ArrayList<>();
+        mostrarLocalesDe(selectedLinea);
         impLocales = new RnGcImpuestosLocalesTbl();
         impLocales2 = new RnGcImpuestosLocalesTbl();
         impuestosCfdis = new RnGcImpuestosCfdisTbl();
-        if (listaImpuestosCfdis != null) {
-            System.out.println("if");
-            for (int i = 0; i < listaImpuestosCfdis.size(); i++) {
-                if (listaImpuestosCfdis.get(i).getCfdisLineasId().equals(selectedLinea));
-                this.listaImpuestosCfdisXLinea.add(listaImpuestosCfdis.get(i));
+    }
+
+    private void mostrarLocalesDe(RnGcCfdisLineasTbl concepto) {
+        listaImpuestosCfdisXLinea = new ArrayList<>();
+        for (RnGcImpuestosCfdisTbl local : getListaImpuestosCfdis()) {
+            if (concepto != null && concepto.equals(local.getCfdisLineasId())) {
+                listaImpuestosCfdisXLinea.add(local);
             }
         }
     }
@@ -7311,6 +7612,22 @@ public class FacturarController implements Serializable {
             }
         }
         return importeImpuestoCfdis;
+    }
+
+    /** Cantidad con hasta seis decimales (Anexo 20), sin ceros de más. */
+    static String cantidadSat(double cantidad) {
+        BigDecimal valor = BigDecimal.valueOf(cantidad).setScale(6, java.math.RoundingMode.HALF_UP).stripTrailingZeros();
+        return valor.toPlainString();
+    }
+
+    /** ValorUnitario con dos a seis decimales (Anexo 20): por él se multiplica la cantidad para dar el importe. */
+    static String valorUnitarioSat(double valorUnitario) {
+        BigDecimal valor = BigDecimal.valueOf(valorUnitario).setScale(6, java.math.RoundingMode.HALF_UP).stripTrailingZeros();
+        return (valor.scale() < 2 ? valor.setScale(2) : valor).toPlainString();
+    }
+
+    static String tasaLocalEnPorcentaje(Double tasaCuota) {
+        return RnGcImpuestosLocalesTbl.tasaEnPorcentaje(tasaCuota);
     }
 
     public Double importeImpuestoCfdis2(RnGcCfdisLineasTbl linea, Double tasaCuota) {
@@ -7354,6 +7671,7 @@ public class FacturarController implements Serializable {
         impuestosCfdis.setUltimaFechaActualizacion(new Date());
         impuestosCfdis.setImpuestosLocalesId(impLocales2);
         impuestosCfdis.setId((int) (Math.random() * 999999999));
+        impuestosCfdis.ligarA(impuestosCfdis.getCfdisLineasId());
         listaImpuestosCfdis.add(impuestosCfdis);
         listaImpuestosCfdisXLinea.add(impuestosCfdis);
         System.out.println("impuestosCfdis: " + impuestosCfdis.getImporte() + " | " + impuestosCfdis.getImpuestosLocalesId()
@@ -7404,7 +7722,7 @@ public class FacturarController implements Serializable {
         if (cfdisId.getPersonaId() != null && cfdisId.getClaveRegimenFiscal() != null && cfdisId.getTipoComprobante() != null
                 && cfdisId.getUsoCfdi() != null && cfdisId.getExportacionId() != null && cfdisId.getCertificados_Id() != null
                 && cfdisId.getMoneda() != null && cfdisId.getMetodoPago() != null && cfdisId.getFormaPago() != null
-                && cfdisId.getCondicionPago() != null && !cfdisId.getCondicionPago().isEmpty()) {
+                && (isFacturaGlobal() || cfdisId.getCondicionPago() != null && !cfdisId.getCondicionPago().isEmpty())) {
             if (cfdisId.getRfcReceptor() == null || cfdisId.getRfcReceptor().isEmpty()) {
                 cfdisId.setRfcReceptor(cfdisId.getPersonaId().getRfc());
                 cfdisId.setNombreReceptor(cfdisId.getPersonaId().getNombre().toUpperCase());
@@ -7423,24 +7741,36 @@ public class FacturarController implements Serializable {
             cfdisId.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
             cfdisId.setUltimaFechaActualizacion(new Date());
             cfdisId.setEstatus("Guardado");
-            if (cfdisId.getId() == null) {
+            try {
                 cfdisId = cfdisFacade.refreshFromDB(cfdisId);
-            } else {
-                cfdisFacade.edit(cfdisId);
-            }
-            for (int i = 0; i < cfdisLineas.size(); i++) {
-                cfdisLineas.get(i).setCfdisId(cfdisId);
-                cfdisLineas.get(i).setFechaCreacion(new Date());
-                cfdisLineas.get(i).setUltimaFechaActualizacion(new Date());
-                lineasCfdisFacade.edit(cfdisLineas.get(i));
+                for (int i = 0; i < cfdisLineas.size(); i++) {
+                    cfdisLineas.get(i).setCfdisId(cfdisId);
+                    cfdisLineas.get(i).setFechaCreacion(new Date());
+                    cfdisLineas.get(i).setUltimaFechaActualizacion(new Date());
+                    // con su id: si se vuelve a guardar tras un fallo, el concepto no se repite
+                    guardarConcepto(i);
+                }
+                lineasCfdisFacade.quitarEliminados(cfdisId, cfdisLineas);
+                guardarImpuestosLocales();
+                guardarRelacionados();
+                guardarComplemento();
+            } catch (RuntimeException ex) {
+                Logger.getLogger(FacturarController.class.getName()).log(Level.SEVERE, "No se pudo guardar la factura sin timbrar", ex);
+                JsfUtil.addErrorMessage("No se guardó completa la factura. La captura se conserva: revise los datos y vuelva a guardarla.");
+                return;
             }
             System.out.println("cfdi guardado: " + cfdisId + " de: " + cfdisId.getNombreReceptor());;
             JsfUtil.addSuccessMessage("CFDI guardado correctamente");
+            recuperarComplemento(null);
             personas = null;
             cfdisId = null;
-            cfdisLineas = null;
+            cfdisLineas = new ArrayList<>(); // en null, el concepto de la siguiente factura no se agregaba
             itemsFactura = null;
             listaCfdisRelacionados = null;
+            listaImpuestosCfdis = new ArrayList<>();
+            listaImpuestosCfdisXLinea = new ArrayList<>();
+        } else {
+            JsfUtil.addErrorMessage("No se guardó: faltan datos del receptor o de la factura (incluida la condición de pago).");
         }
         /*cfdisId.setRfcReceptor(personas.getRfc());
         cfdisId.setNombreReceptor(personas.getNombre());
@@ -7485,7 +7815,7 @@ public class FacturarController implements Serializable {
     }
 
     public void selectedLineaImpCfdiLinea(RnGcCfdisLineasTbl selected) {
-        System.out.println("selected: " + selected);
+        mostrarLocalesDe(selected);
     }
 
     public List<RnGcImpuestosCfdisTbl> prepareImpuestoCfdis(RnGcCfdisLineasTbl lineaId) {
@@ -7548,8 +7878,7 @@ public class FacturarController implements Serializable {
         if (imagenId == null) {
             imagenId = imagenesFacade.obtenerImagenPorRFC("ADMINISTRADOR");
         }
-        System.out.println("Imagen: " + imagenId.getNombreImagen() + imagenId.getRfc());
-        return imagenId.getFoto();
+        return imagenId == null ? null : imagenId.getFoto(); // sin logo, el impreso deja el espacio en blanco
     }
 
     public String parseDate(Date fecha1, String formato) {
@@ -7647,7 +7976,9 @@ public class FacturarController implements Serializable {
     public RnGcPersonasTbl buscarPersona(RnGcCfdisTbl cfdi) {
         System.out.println("cfdi: " + cfdi);
         if (cfdi != null) {
-            this.personas = personasFacade.obtenerporRfcCreadoPor(cfdi.getRfcReceptor(), usuarioFirmado.obtenerIdUsuario());
+            this.personas = RfcGenerico.es(cfdi.getRfcReceptor()) && cfdi.getPersonaId() != null
+                    ? cfdi.getPersonaId() // varios clientes comparten el RFC genérico
+                    : personasFacade.obtenerporRfcCreadoPor(cfdi.getRfcReceptor(), usuarioFirmado.obtenerIdUsuario());
         } else {
             JsfUtil.addErrorMessage("No se ha escogido un CFDI");
         }
@@ -7669,6 +8000,9 @@ public class FacturarController implements Serializable {
         cfdisLineas = new ArrayList<>();
         itemsFactura = new ArrayList<>();
         listaCfdis = new ArrayList<>();
+        listaCfdisRelacionados = new ArrayList<>();
+        listaImpuestosCfdis = new ArrayList<>();
+        listaImpuestosCfdisXLinea = new ArrayList<>();
         formaPago = new RnGcFormaspagosTbl();
     }
 
@@ -7690,41 +8024,47 @@ public class FacturarController implements Serializable {
     public void buscarFacturasXCliente() {
         if (personas2 != null) {
             RnGcUsuariosTbl user = usuariosFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario());
-            listaCfdisRelacionados = cfdisFacade.obtenerXRFCReceptorGuardado(personas2.getRfc(), user.getId());
+            facturasEncontradas = cfdisFacade.obtenerXRFCReceptorGuardado(personas2.getRfc(), user.getId());
         }
         personas2 = null;
     }
 
     public void agregarCFDI() {
         cfdisId = cfdiRelacionado;
-        cfdisId.setFolio(obtenerFolioPorUsuarioSerieYCertificado(cfdisId.getSerie(), cfdisId.getCertificados_Id()).get(0).getFolio());
+        RnGcFolioserieTbl registrado = TimbradoUtil.primerFolio(
+                obtenerFolioPorUsuarioSerieYCertificado(cfdisId.getSerie(), cfdisId.getCertificados_Id()));
+        if (registrado != null) { // sin folio registrado conserva el que tenía guardado
+            cfdisId.setFolio(registrado.getFolio());
+        }
         cfdisId.setFechaExpedicion(new Date());
         System.out.println("CertificadoId: " + cfdisId.getCertificados_Id().getId());
-        List<RnGcComplementos> complementos = ComplementosFacade.obtenerXcfdiID(cfdisId);
-        if (complementos != null && !complementos.isEmpty()) {
-            complementoE = complementos.get(0);
-            if (complementos.get(0).getComplementoSeleccionado().equals("educativo")) {
-                nombreAlumno = complementos.get(0).getNombreAlumno();
-                curp = complementos.get(0).getCurp();
-                nivelEducativo = complementos.get(0).getNivelEducativo();
-                autRVOE = complementos.get(0).getAutRVOE();
-                rfcPago = complementos.get(0).getRfcPago();
-            } else if (complementos.get(0).getComplementoSeleccionado().equals("arrendamiento")) {
-                cuentaPredial = complementos.get(0).getNombreAlumno();
-            }
-
+        RnGcComplementos complemento = complementoDe(cfdisId);
+        recuperarComplemento(complemento);
+        if (complemento != null) {
+            complementoE = complemento; // al volver a guardar se actualiza el mismo registro
         }
         personas = cfdisId.getPersonaId();
         cfdisLineas = lineasCfdisFacade.obtenerCfdisLineas(cfdisId);
+        String formaPagoGuardada = cfdisId.getFormaPago();
         elegirFormaPago();
+        if ("PUE".equals(cfdisId.getMetodoPago())) { // al cambiar de método se vacía; aquí no cambió
+            cfdisId.setFormaPago(formaPagoGuardada);
+        }
         cfdiRelacionado = null;
-        listaCfdisRelacionados = null;
+        facturasEncontradas = null;
+        listaImpuestosCfdis = impCfdisFacade.deCfdi(cfdisId);
+        listaImpuestosCfdisXLinea = new ArrayList<>();
+        listaCfdisRelacionados = relacionadosDe(cfdisId);
+        if (cfdisId.getTipoRelacion() != null && !cfdisId.getTipoRelacion().isEmpty() && listaCfdisRelacionados.isEmpty()) {
+            JsfUtil.addErrorMessage("La factura tiene tipo de relación " + tipoRelacionSat(cfdisId.getTipoRelacion())
+                    + ", pero no sus CFDI relacionados: agréguelos en «Datos de la Factura».");
+        }
     }
 
     public void buscarFacturasXClientePlantilla() {
         if (personas2 != null) {
             RnGcUsuariosTbl user = usuariosFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario());
-            listaCfdisRelacionados = cfdisFacade.obtenerXRFCReceptorPlantilla(personas2.getRfc(), user.getId());
+            facturasEncontradas = cfdisFacade.obtenerXRFCReceptorPlantilla(personas2.getRfc(), user.getId());
         }
         personas2 = null;
     }
@@ -7749,26 +8089,7 @@ public class FacturarController implements Serializable {
         cfdisId.setRfcReceptor(cfdiRelacionado.getRfcReceptor());
         cfdisId.setSerie(cfdiRelacionado.getSerie());
 
-        List<RnGcComplementos> complementos = ComplementosFacade.obtenerXcfdiID(cfdiRelacionado);
-        if (complementos != null && !complementos.isEmpty()) {
-            complementoE = new RnGcComplementos();
-            complementoE.setComplementoEscuela(complementos.get(0).getComplementoEscuela());
-            complementoE.setComplementoSeleccionado(complementos.get(0).getComplementoSeleccionado());
-            complementoE.setNombreAlumno(complementos.get(0).getNombreAlumno());
-            if (complementos.get(0).getComplementoSeleccionado().equals("educativo")) {
-                nombreAlumno = complementos.get(0).getNombreAlumno();
-                curp = complementos.get(0).getCurp();
-                nivelEducativo = complementos.get(0).getNivelEducativo();
-                autRVOE = complementos.get(0).getAutRVOE();
-                rfcPago = complementos.get(0).getRfcPago();
-                complementoE.setAutRVOE(complementos.get(0).getAutRVOE());
-                complementoE.setCurp(complementos.get(0).getCurp());
-                complementoE.setNivelEducativo(complementos.get(0).getNivelEducativo());
-                complementoE.setRfcPago(complementos.get(0).getRfcPago());
-            } else if (complementos.get(0).getComplementoSeleccionado().equals("arrendamiento")) {
-                cuentaPredial = complementos.get(0).getNombreAlumno();
-            }
-        }
+        recuperarComplemento(complementoDe(cfdiRelacionado));
 
         //cfdisId.setFolio(obtenerFolioPorUsuarioSerieCert(cfdisId.getSerie(),cfdisId.getCertificados_Id()).get(0).getFolio());
         List<RnGcFolioserieTbl> listaFolioss = obtenerFolioPorUsuarioSerieCert(cfdisId.getSerie(), cfdisId.getCertificados_Id());
@@ -7831,14 +8152,17 @@ public class FacturarController implements Serializable {
             linea.setPesoUnitario(listaLineas.get(i).getPesoUnitario());
             cfdisLineas.add(linea);
         }
+        listaImpuestosCfdis = localesDePlantilla(cfdiRelacionado, listaLineas, cfdisLineas);
+        listaImpuestosCfdisXLinea = new ArrayList<>();
         cfdiRelacionado = null;
-        listaCfdisRelacionados = null;
+        facturasEncontradas = null;
+        listaCfdisRelacionados = new ArrayList<>(); // la relación es de aquella factura
     }
 
     public void limpiarBusqueda() {
         personas2 = null;
         cfdiRelacionado = null;
-        listaCfdisRelacionados = null;
+        facturasEncontradas = null;
     }
 
     private String complementoSeleccionado;
@@ -7848,6 +8172,7 @@ public class FacturarController implements Serializable {
     private String autRVOE;
     private String rfcPago;
     private String cuentaPredial;
+    private String seccionComplemento = "0";
     private RnGcDatosalumnoTbl alumno;
 
     public RnGcDatosalumnoTbl getAlumno() {
@@ -7906,9 +8231,15 @@ public class FacturarController implements Serializable {
         this.complementoSeleccionado = complementoSeleccionado;
     }
 
+    /** Abre la sección del complemento elegido, en el orden de la pantalla. */
     public void onComplementoChange() {
-        // Lógica para manejar el cambio en la selección del complemento
-        System.out.println("Complemento seleccionado: " + complementoSeleccionado);
+        if ("arrendamiento".equals(complementoSeleccionado)) {
+            seccionComplemento = "1";
+        } else if ("mantenimiento".equals(complementoSeleccionado)) {
+            seccionComplemento = "2";
+        } else {
+            seccionComplemento = "0";
+        }
     }
 
     public void confirmarComplemento() {
@@ -7916,14 +8247,13 @@ public class FacturarController implements Serializable {
         complementoSeleccionado = "";
     }
 
-    public int getActiveIndex() {
-        if ("educativo".equals(complementoSeleccionado)) {
-            return 0;
-        } else if ("arrendamiento".equals(complementoSeleccionado)) {
-            return 1;
-        } else {
-            return 2;
-        }
+    /** Sección abierta de la ventana de complementos; PrimeFaces la lee y la escribe como texto. */
+    public String getSeccionComplemento() {
+        return seccionComplemento;
+    }
+
+    public void setSeccionComplemento(String seccionComplemento) {
+        this.seccionComplemento = seccionComplemento;
     }
 
     public String getCuentaPredial() {

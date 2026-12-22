@@ -59,6 +59,11 @@ public class RnGcCpColoniasatTblController implements Serializable {
         return getFacade().obtenerXcpFI(cpInicial,cpFinal);
     }
     
+    /** Códigos postales del estado, sin repetir: la tabla trae un renglón por colonia. */
+    public List<String> codigosPostalesPorEstado(String estado) {
+        return getFacade().codigosPostales(codigosFacade.buscarInicioPorEstado(estado), codigosFacade.buscarFinPorEstado(estado));
+    }
+
     public List<RnGcCpColoniasatTbl> obtenerCodigoPostal(String codigo) {
         return getFacade().obtenerXcodigo(codigo);
     }

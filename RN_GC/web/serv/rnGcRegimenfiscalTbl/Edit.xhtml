@@ -22,7 +22,7 @@
                         <p:calendar id="finVigencia" pattern="dd/MM/yyyy" value="#{rnGcRegimenfiscalTblController.selected.finVigencia}" title="#{bundle.EditRnGcRegimenfiscalTblTitle_finVigencia}"  showOn="button"/>
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcRegimenfiscalTblController.update}" value="#{bundle.Save}" update="display,:RnGcRegimenfiscalTblListForm:datalist,:growl" oncomplete="handleSubmit(args, 'RnGcRegimenfiscalTblEditDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcRegimenfiscalTblEditDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcRegimenfiscalTblEditDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

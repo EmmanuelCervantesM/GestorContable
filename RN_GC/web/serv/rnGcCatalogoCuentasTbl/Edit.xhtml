@@ -61,7 +61,7 @@
                         <p:calendar id="inicioVigencia"  locale="mx" pattern="dd/MM/yyyy" value="#{rnGcCatalogoCuentasTblController.selected.inicioVigencia}" title="#{bundle.EditRnGcCatalogoCuentasTblTitle_inicioVigencia}" showOn="button" style="width:350px"/>
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcCatalogoCuentasTblController.update}" value="#{bundle.Save}" update="display,:RnGcCatalogoCuentasTblListForm:datalist,:growl"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcCatalogoCuentasTblEditDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcCatalogoCuentasTblEditDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

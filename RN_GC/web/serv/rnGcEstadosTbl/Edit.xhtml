@@ -34,7 +34,7 @@
                         <p:inputText id="versionCatalogo" value="#{rnGcEstadosTblController.selected.versionCatalogo}" title="#{bundle.EditRnGcEstadosTblTitle_versionCatalogo}" />
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcEstadosTblController.update}" value="#{bundle.Save}" update="display,:RnGcEstadosTblListForm:datalist,:growl" oncomplete="handleSubmit(args, 'RnGcEstadosTblEditDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcEstadosTblEditDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcEstadosTblEditDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

@@ -49,12 +49,6 @@ import javax.xml.bind.annotation.XmlRootElement;
     , @NamedQuery(name = "RnGcTimbresTbl.SUMTimbresTotal", query = "SELECT SUM(r.timbresTotal) FROM RnGcTimbresTbl r WHERE r.proveedor = :proveedor AND r.usuarioId = :usuarioId AND r.estado = 'Activo'")
     , @NamedQuery(name = "RnGcTimbresTbl.findByUsuarioEstado", query = "SELECT r FROM RnGcTimbresTbl r WHERE r.usuarioId = :usuarioId AND r.estado = 'Activo'")
     , @NamedQuery(
-            name = "RnGcTimbresTbl.findTotalTimbresByUsuario",
-            query = "SELECT SUM(r.timbresTotal) - SUM(r.timbresUsados) "
-            + "FROM RnGcTimbresTbl r "
-            + "WHERE r.usuarioId = :usuarioId"
-    )
-    , @NamedQuery(
             name = "RnGcTimbresTbl.SUMTimbresVigentesByUsuario",
             query = "SELECT SUM(r.timbresRestantes) FROM RnGcTimbresTbl r "
             + "WHERE r.usuarioId = :usuarioId AND r.estado = 'Activo' AND r.timbresRestantes > 0 "
@@ -162,6 +156,12 @@ public class RnGcTimbresTbl implements Serializable {
 
     public void setTimbresTotal(int timbresTotal) {
         this.timbresTotal = timbresTotal;
+    }
+
+    /** Suma timbres al lote; los usados siguen contando en el total. */
+    public void agregar(int timbres) {
+        timbresTotal += timbres;
+        timbresRestantes += timbres;
     }
 
     public int getTimbresRestantes() {

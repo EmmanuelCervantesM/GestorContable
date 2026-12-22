@@ -162,6 +162,14 @@ public class RnGcProductserviciosTbl implements Serializable {
     private double peso;
     @Column(name = "peligroso")
     private String peligroso;
+    /** Clave de c_MaterialPeligroso; solo cuando el producto es material peligroso. */
+    @JoinColumn(name = "materialPeligrosoId", referencedColumnName = "Id")
+    @ManyToOne
+    private RnGcCpMaterialpeligrososatTbl materialPeligrosoId;
+    /** Clave de c_TipoEmbalaje; solo cuando el producto es material peligroso. */
+    @JoinColumn(name = "embalajeId", referencedColumnName = "Id")
+    @ManyToOne
+    private RnGcCpTipoembalajesatTbl embalajeId;
     /** Servicio de autotransporte de bienes: al facturarlo se sugieren las retenciones del flete. */
     @Column(name = "esFlete")
     private boolean esFlete;
@@ -473,6 +481,31 @@ public class RnGcProductserviciosTbl implements Serializable {
 
     public void setPeso(double peso) {
         this.peso = peso;
+    }
+
+    /** {@code peligroso} como casilla: "1" = sí. */
+    public boolean isMaterialPeligroso() {
+        return "1".equals(peligroso);
+    }
+
+    public void setMaterialPeligroso(boolean materialPeligroso) {
+        this.peligroso = materialPeligroso ? "1" : "0";
+    }
+
+    public RnGcCpMaterialpeligrososatTbl getMaterialPeligrosoId() {
+        return materialPeligrosoId;
+    }
+
+    public void setMaterialPeligrosoId(RnGcCpMaterialpeligrososatTbl materialPeligrosoId) {
+        this.materialPeligrosoId = materialPeligrosoId;
+    }
+
+    public RnGcCpTipoembalajesatTbl getEmbalajeId() {
+        return embalajeId;
+    }
+
+    public void setEmbalajeId(RnGcCpTipoembalajesatTbl embalajeId) {
+        this.embalajeId = embalajeId;
     }
 
     public String getPeligroso() {

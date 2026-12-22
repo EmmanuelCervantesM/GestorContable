@@ -25,7 +25,7 @@
                             <f:convertDateTime pattern="dd/MM/yyyy" />
                         </h:outputText>
                     </p:panelGrid>
-                    <p:commandButton value="#{bundle.Close}" onclick="RnGcRegimenfiscalTblViewDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Close}" type="button" onclick="PF('RnGcRegimenfiscalTblViewDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

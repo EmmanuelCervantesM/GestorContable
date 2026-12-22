@@ -54,6 +54,7 @@
 	<parameter name="sello_CFDI" class="java.lang.String"/>
 	<parameter name="sello_SAT" class="java.lang.String"/>
 	<parameter name="cadenaOriginal" class="java.lang.String"/>
+	<parameter name="noCertificadoEmisor" class="java.lang.String"/>
 	<parameter name="noCertificadoSAT" class="java.lang.String"/>
 	<parameter name="fechaCertificacion" class="java.lang.String"/>
 	<parameter name="nombre1" class="java.lang.String"/>
@@ -104,6 +105,7 @@
 	<parameter name="totalPercepciones" class="java.lang.String"/>
 	<parameter name="totalDeducciones" class="java.lang.String"/>
 	<parameter name="importeNeto" class="java.lang.String"/>
+	<parameter name="otrosPagos" class="java.lang.String"/>
 	<field name="totalPercepciones" class="java.lang.Double"/>
 	<field name="totalDeducciones" class="java.lang.Double"/>
 	<background>
@@ -523,7 +525,7 @@
 				</textElement>
 				<textFieldExpression><![CDATA[$P{N_empleado}]]></textFieldExpression>
 			</textField>
-			<textField isBlankWhenNull="true">
+			<textField textAdjust="ScaleFont" isBlankWhenNull="true">
 				<reportElement x="62" y="291" width="100" height="22" isRemoveLineWhenBlank="true" uuid="d0474bb9-6604-4510-a22b-da7b2ae55ea6">
 					<printWhenExpression><![CDATA[$P{departamento} != null && !$P{departamento}.trim().isEmpty()]]></printWhenExpression>
 				</reportElement>
@@ -532,7 +534,7 @@
 				</textElement>
 				<textFieldExpression><![CDATA[$P{departamento}]]></textFieldExpression>
 			</textField>
-			<textField isBlankWhenNull="true">
+			<textField textAdjust="ScaleFont" isBlankWhenNull="true">
 				<reportElement x="62" y="312" width="100" height="11" isRemoveLineWhenBlank="true" uuid="fd55733e-a012-4221-9587-9dca8ac37367">
 					<printWhenExpression><![CDATA[$P{puesto} != null && !$P{puesto}.trim().isEmpty()]]></printWhenExpression>
 				</reportElement>
@@ -1079,7 +1081,7 @@ y/o servicio]]></text>
 				<textElement verticalAlignment="Middle">
 					<font size="8" isBold="true"/>
 				</textElement>
-				<text><![CDATA[Importe Excento]]></text>
+				<text><![CDATA[Importe Exento]]></text>
 			</staticText>
 			<staticText>
 				<reportElement x="299" y="0" width="43" height="1" uuid="092ce2fa-25c6-4fb1-b3a3-7405b2aba81a"/>
@@ -1205,14 +1207,14 @@ y/o servicio]]></text>
 					<pen lineWidth="0.5"/>
 				</graphicElement>
 			</rectangle>
-			<textField isBlankWhenNull="true">
+			<textField textAdjust="ScaleFont" isBlankWhenNull="true">
 				<reportElement x="312" y="125" width="120" height="70" uuid="a7ecf9df-fa49-4276-865c-b14a9532a57a"/>
 				<textElement textAlignment="Justified">
 					<font size="5"/>
 				</textElement>
 				<textFieldExpression><![CDATA[$P{sello_CFDI}]]></textFieldExpression>
 			</textField>
-			<textField isBlankWhenNull="true">
+			<textField textAdjust="ScaleFont" isBlankWhenNull="true">
 				<reportElement x="434" y="125" width="120" height="70" uuid="312de8d3-415d-4ad8-90d7-6f9e403a3264"/>
 				<textElement verticalAlignment="Top">
 					<font size="5"/>
@@ -1253,8 +1255,8 @@ y/o servicio]]></text>
 			</rectangle>
 			<staticText>
 				<reportElement x="86" y="113" width="224" height="10" uuid="03b523e6-d4bc-4b9c-bdfd-5ffba194c2ce"/>
-				<textElement textAlignment="Center">
-					<font size="7" isBold="true"/>
+				<textElement textAlignment="Center" verticalAlignment="Middle">
+					<font size="6" isBold="true"/>
 				</textElement>
 				<text><![CDATA[Cadena original del timbre fiscal digital del SAT:]]></text>
 			</staticText>
@@ -1266,7 +1268,7 @@ y/o servicio]]></text>
 				<textFieldExpression><![CDATA[$P{fechaCertificacion}]]></textFieldExpression>
 			</textField>
 			<rectangle radius="5">
-				<reportElement mode="Opaque" x="85" y="90" width="224" height="10" backcolor="#C1BFAD" uuid="106e12af-3c43-41c5-9cab-049a749b37ed"/>
+				<reportElement mode="Opaque" x="85" y="90" width="111" height="10" backcolor="#C1BFAD" uuid="106e12af-3c43-41c5-9cab-049a749b37ed"/>
 				<graphicElement>
 					<pen lineWidth="0.5"/>
 				</graphicElement>
@@ -1285,7 +1287,7 @@ y/o servicio]]></text>
 				</textElement>
 				<textFieldExpression><![CDATA[$P{noCertificadoSAT}]]></textFieldExpression>
 			</textField>
-			<textField isBlankWhenNull="true">
+			<textField textAdjust="ScaleFont" isBlankWhenNull="true">
 				<reportElement x="85" y="125" width="225" height="70" uuid="49738e9d-47ff-490e-9592-8c2a59e2f0a8"/>
 				<textElement verticalAlignment="Top">
 					<font size="5"/>
@@ -1293,9 +1295,9 @@ y/o servicio]]></text>
 				<textFieldExpression><![CDATA[$P{cadenaOriginal}]]></textFieldExpression>
 			</textField>
 			<staticText>
-				<reportElement x="85" y="90" width="225" height="10" uuid="b40f4093-0623-4e10-965c-d216da2ecee3"/>
-				<textElement textAlignment="Center" verticalAlignment="Top">
-					<font size="7" isBold="true"/>
+				<reportElement x="85" y="90" width="111" height="10" uuid="b40f4093-0623-4e10-965c-d216da2ecee3"/>
+				<textElement textAlignment="Center" verticalAlignment="Middle">
+					<font size="6" isBold="true"/>
 				</textElement>
 				<text><![CDATA[RFC proveedor de certificación:]]></text>
 			</staticText>
@@ -1314,14 +1316,34 @@ y/o servicio]]></text>
 				<textElement textAlignment="Center" verticalAlignment="Middle">
 					<font size="8" isBold="false"/>
 				</textElement>
-				<text><![CDATA[Este documento es una Representación impresa de un CFDI]]></text>
+				<text><![CDATA[Este documento es una representación impresa de un CFDI]]></text>
 			</staticText>
 			<textField isBlankWhenNull="true">
-				<reportElement x="90" y="102" width="219" height="10" uuid="c198d4ae-bd89-443b-ac9d-c15b0231dc61"/>
+				<reportElement x="85" y="102" width="111" height="10" uuid="c198d4ae-bd89-443b-ac9d-c15b0231dc61"/>
 				<textElement textAlignment="Center" verticalAlignment="Middle">
 					<font size="7"/>
 				</textElement>
 				<textFieldExpression><![CDATA[$P{rfcProvCertif}]]></textFieldExpression>
+			</textField>
+			<rectangle radius="5">
+				<reportElement mode="Opaque" x="198" y="90" width="111" height="10" backcolor="#C1BFAD" uuid="2925e88e-33b2-4bbb-b0e4-8dfa98bfba38"/>
+				<graphicElement>
+					<pen lineWidth="0.5"/>
+				</graphicElement>
+			</rectangle>
+			<staticText>
+				<reportElement x="198" y="90" width="111" height="10" uuid="0e24dca9-152e-45a0-9d51-84aeff0626db"/>
+				<textElement textAlignment="Center" verticalAlignment="Middle">
+					<font size="6" isBold="true"/>
+				</textElement>
+				<text><![CDATA[No. de serie CSD del emisor:]]></text>
+			</staticText>
+			<textField isBlankWhenNull="true">
+				<reportElement x="198" y="102" width="111" height="10" uuid="dbb45347-a9f9-4638-99f5-9d715afe932f"/>
+				<textElement textAlignment="Center">
+					<font size="7"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$P{noCertificadoEmisor}]]></textFieldExpression>
 			</textField>
 			<staticText>
 				<reportElement x="2" y="0" width="113" height="16" uuid="6557dd83-4fce-4c46-a59c-0a018ebcaea4"/>
@@ -1350,6 +1372,15 @@ y/o servicio]]></text>
 					<font size="8"/>
 				</textElement>
 				<textFieldExpression><![CDATA[$P{totalDeducciones} == null ? null : new java.text.DecimalFormat("#,##0.00").format(Double.valueOf($P{totalDeducciones}))]]></textFieldExpression>
+			</textField>
+			<textField textAdjust="ScaleFont" isBlankWhenNull="true">
+				<reportElement x="2" y="16" width="553" height="20" uuid="6d1f3a52-8c1e-4b7a-9f20-31c0a5e4b104">
+					<printWhenExpression><![CDATA[$P{otrosPagos} != null]]></printWhenExpression>
+				</reportElement>
+				<textElement verticalAlignment="Middle">
+					<font size="7"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$P{otrosPagos}]]></textFieldExpression>
 			</textField>
 			<staticText>
 				<reportElement x="0" y="36" width="88" height="16" uuid="f93da938-3762-44d0-9354-81cf14f1d4a8"/>

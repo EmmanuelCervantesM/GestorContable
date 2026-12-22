@@ -31,7 +31,7 @@
                         </p:selectOneMenu>
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcFuncionesTblController.update}" value="#{bundle.Save}" update="display,:RnGcFuncionesTblListForm:datalist,:growl" oncomplete="handleSubmit(args, 'RnGcFuncionesTblEditDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcFuncionesTblEditDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcFuncionesTblEditDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

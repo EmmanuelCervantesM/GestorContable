@@ -23,7 +23,7 @@
                             <h:outputText value="Usuario:"/>
                             <h:outputText value="#{rnGcFolioserieTblController.selected.usuariosId.nombreCompleto}" title="Usuario"/>
                         </p:panelGrid>
-                        <p:commandButton value="#{bundle.Close}" onclick="RnGcFolioserieTblViewDialog.hide()"/>
+                        <p:commandButton value="#{bundle.Close}" type="button" onclick="PF('RnGcFolioserieTblViewDialog').hide()"/>
                     </h:panelGroup>
                 </h:form>
             </p:dialog>

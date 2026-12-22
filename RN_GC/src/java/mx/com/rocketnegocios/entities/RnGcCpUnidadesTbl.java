@@ -207,6 +207,9 @@ public class RnGcCpUnidadesTbl implements Serializable {
     @NotNull
     @Column(name = "pesoDisponible")
     private double pesoDisponible;
+    /** Peso del vehículo sin carga, con sus remolques, en toneladas. */
+    @Column(name = "pesoVehicular")
+    private Double pesoVehicular;
     @Size(max = 25)
     @Column(name = "placasRemolque1")
     private String placasRemolque1;
@@ -231,6 +234,23 @@ public class RnGcCpUnidadesTbl implements Serializable {
     @JoinColumn(name = "tipoRemolqueId", referencedColumnName = "id")
     @ManyToOne
     private RnGcCpTiporemolquesatTbl tipoRemolqueId;
+    @JoinColumn(name = "tipoRemolque2Id", referencedColumnName = "id")
+    @ManyToOne
+    private RnGcCpTiporemolquesatTbl tipoRemolque2Id;
+    /** Dueño de la unidad cuando no es el emisor: 02 Propietario o 03 Arrendador (c_FiguraTransporte). */
+    @Size(max = 2)
+    @Column(name = "claveFiguraPropietario")
+    private String claveFiguraPropietario;
+    @Size(max = 13)
+    @Column(name = "rfcPropietario")
+    private String rfcPropietario;
+    @Size(max = 254)
+    @Column(name = "nombrePropietario")
+    private String nombrePropietario;
+    /** Claves de c_ParteTransporte que son del propietario, separadas por coma. */
+    @Size(max = 60)
+    @Column(name = "partesPropietario")
+    private String partesPropietario;
     @JoinColumn(name = "tipoUnidadId", referencedColumnName = "id")
     @ManyToOne(optional = false)
     private RnGcCpTipounidadTbl tipoUnidadId;
@@ -254,6 +274,55 @@ public class RnGcCpUnidadesTbl implements Serializable {
         this.capacidadCarga = capacidadCarga;
         this.pesoOcupado = pesoOcupado;
         this.pesoDisponible = pesoDisponible;
+    }
+
+    public RnGcCpTiporemolquesatTbl getTipoRemolque2Id() {
+        return tipoRemolque2Id;
+    }
+
+    public void setTipoRemolque2Id(RnGcCpTiporemolquesatTbl tipoRemolque2Id) {
+        this.tipoRemolque2Id = tipoRemolque2Id;
+    }
+
+    public String getClaveFiguraPropietario() {
+        return claveFiguraPropietario;
+    }
+
+    public void setClaveFiguraPropietario(String claveFiguraPropietario) {
+        this.claveFiguraPropietario = claveFiguraPropietario;
+    }
+
+    public String getRfcPropietario() {
+        return rfcPropietario;
+    }
+
+    public void setRfcPropietario(String rfcPropietario) {
+        this.rfcPropietario = rfcPropietario;
+    }
+
+    public String getNombrePropietario() {
+        return nombrePropietario;
+    }
+
+    public void setNombrePropietario(String nombrePropietario) {
+        this.nombrePropietario = nombrePropietario;
+    }
+
+    public String getPartesPropietario() {
+        return partesPropietario;
+    }
+
+    public void setPartesPropietario(String partesPropietario) {
+        this.partesPropietario = partesPropietario;
+    }
+
+    /** {@code partesPropietario} como lista, para la pantalla y el XML. */
+    public String[] getPartesPropietarioLista() {
+        return partesPropietario == null || partesPropietario.isEmpty() ? new String[0] : partesPropietario.split(",");
+    }
+
+    public void setPartesPropietarioLista(String[] partes) {
+        this.partesPropietario = partes == null || partes.length == 0 ? null : String.join(",", partes);
     }
 
     public Integer getId() {
@@ -566,6 +635,14 @@ public class RnGcCpUnidadesTbl implements Serializable {
 
     public void setCapacidadCarga(double capacidadCarga) {
         this.capacidadCarga = capacidadCarga;
+    }
+
+    public Double getPesoVehicular() {
+        return pesoVehicular;
+    }
+
+    public void setPesoVehicular(Double pesoVehicular) {
+        this.pesoVehicular = pesoVehicular;
     }
 
     public double getPesoOcupado() {

@@ -16,7 +16,7 @@
         <ui:define name="body">
             <h:form id="RnGcTransaccionesTblListForm">
                 <p:panel header="#{bundle.ListRnGcTransaccionesTblTitle}">
-                    <p:dataTable id="datalist" value="#{rnGcTransaccionesTblController.items}" var="item"
+                    <p:dataTable id="datalist" widgetVar="transaccionesTable" value="#{rnGcTransaccionesTblController.items}" var="item"
                                  selectionMode="single" selection="#{rnGcTransaccionesTblController.selected}"
                                  paginator="true"
                                  rowKey="#{item.id}"
@@ -30,7 +30,7 @@
                         <f:facet name="header">             <!--Busqueda Global en interfaz-->
                             <p:outputPanel>
                                 <h:outputText value="Bucar en todos los campos: " />
-                                <p:inputText id="globalfilter" onkeyup="PF('transaccionesTable').filter()" style="width:150px" placeholder="Ingresa el texto" />
+                                <p:inputText id="globalFilter" onkeyup="PF('transaccionesTable').filter()" style="width:150px" placeholder="Ingresa el texto" />
                             </p:outputPanel>
                         </f:facet>                              <!--Busqueda Global en interfaz-->                                                  
                         
@@ -99,7 +99,7 @@
                                 <h:outputText value="#{bundle.ListRnGcTransaccionesTblTitle_fechaExpedicion}"/>
                                 <br/>
                                 <p:calendar id="from" pattern="dd/MM/yyyy">
-                                    <p:ajax event="dateSelect" onstart="$(PrimeFaces.escapeClientId('#{p:component('filter')}'))[0].value = $(PrimeFaces.escapeClientId('#{p:component('from')}_input'))[0].value + '-' + $(PrimeFaces.escapeClientId('#{p:component('to')}_input'))[0].value" oncomplete="PF('transaccionestable').filter()" />
+                                    <p:ajax event="dateSelect" onstart="$(PrimeFaces.escapeClientId('#{p:component('filter')}'))[0].value = $(PrimeFaces.escapeClientId('#{p:component('from')}_input'))[0].value + '-' + $(PrimeFaces.escapeClientId('#{p:component('to')}_input'))[0].value" oncomplete="PF('transaccionesTable').filter()" />
                                 </p:calendar>
                                 <p:calendar id="to" pattern="dd/MM/yyyy">
                                     <p:ajax event="dateSelect" onstart="$(PrimeFaces.escapeClientId('#{p:component('filter')}'))[0].value = $(PrimeFaces.escapeClientId('#{p:component('from')}_input'))[0].value + '-' + $(PrimeFaces.escapeClientId('#{p:component('to')}_input'))[0].value" oncomplete="PF('transaccionesTable').filter()"/>

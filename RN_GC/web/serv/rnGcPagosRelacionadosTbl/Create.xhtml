@@ -50,7 +50,7 @@
                         </p:selectOneMenu>
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcPagosRelacionadosTblController.create}" value="#{bundle.Save}" update="display,:RnGcPagosRelacionadosTblListForm:datalist,:growl" oncomplete="handleSubmit(args,'RnGcPagosRelacionadosTblCreateDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcPagosRelacionadosTblCreateDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcPagosRelacionadosTblCreateDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

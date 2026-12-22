@@ -55,7 +55,7 @@
                         <h:outputText value="#{bundle.ViewRnGcCfdisLineasTblLabel_cfdisId}"/>
                         <h:outputText value="#{rnGcCfdisLineasTblController.selected.cfdisId}" title="#{bundle.ViewRnGcCfdisLineasTblTitle_cfdisId}"/>
                     </p:panelGrid>
-                    <p:commandButton value="#{bundle.Close}" onclick="RnGcCfdisLineasTblViewDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Close}" type="button" onclick="PF('RnGcCfdisLineasTblViewDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

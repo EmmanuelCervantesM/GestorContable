@@ -1,11 +1,13 @@
 package mx.com.rocketnegocios.web;
 
 import mx.com.rocketnegocios.entities.RnGcCpSegurosTbl;
+import mx.com.rocketnegocios.util.UsuarioFirmado;
 import mx.com.rocketnegocios.web.util.JsfUtil;
 import mx.com.rocketnegocios.web.util.JsfUtil.PersistAction;
 import mx.com.rocketnegocios.beans.RnGcCpSegurosTblFacade;
 
 import java.io.Serializable;
+import java.util.Date;
 import java.util.List;
 import java.util.ResourceBundle;
 import java.util.logging.Level;
@@ -27,6 +29,7 @@ public class RnGcCpSegurosTblController implements Serializable {
     private mx.com.rocketnegocios.beans.RnGcCpSegurosTblFacade ejbFacade;
     private List<RnGcCpSegurosTbl> items = null;
     private RnGcCpSegurosTbl selected;
+    private final UsuarioFirmado usuarioFirmado = new UsuarioFirmado();
 
     public RnGcCpSegurosTblController() {
     }
@@ -43,6 +46,10 @@ public class RnGcCpSegurosTblController implements Serializable {
     }
 
     protected void initializeEmbeddableKey() {
+        selected.setCreadoPor(usuarioFirmado.obtenerIdUsuario());
+        selected.setFechaCreacion(new Date());
+        selected.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
+        selected.setUltimaFechaActualizacion(new Date());
     }
 
     private RnGcCpSegurosTblFacade getFacade() {
@@ -74,9 +81,15 @@ public class RnGcCpSegurosTblController implements Serializable {
         }
     }
 
+    /** El administrador ve todos; las demás cuentas, solo lo suyo (y un despacho, lo de sus contribuyentes). */
+    private List<RnGcCpSegurosTbl> delAlcance() {
+        return usuarioFirmado.esAdministrador() ? getFacade().findAll()
+                : getFacade().findByCreadoPor(usuarioFirmado.obtenerIdsAlcance());
+    }
+
     public List<RnGcCpSegurosTbl> getItems() {
         if (items == null) {
-            items = getFacade().findAll();
+            items = delAlcance();
         }
         return items;
     }
@@ -114,11 +127,11 @@ public class RnGcCpSegurosTblController implements Serializable {
     }
 
     public List<RnGcCpSegurosTbl> getItemsAvailableSelectMany() {
-        return getFacade().findAll();
+        return delAlcance();
     }
 
     public List<RnGcCpSegurosTbl> getItemsAvailableSelectOne() {
-        return getFacade().findAll();
+        return delAlcance();
     }
 
     @FacesConverter(forClass = RnGcCpSegurosTbl.class)

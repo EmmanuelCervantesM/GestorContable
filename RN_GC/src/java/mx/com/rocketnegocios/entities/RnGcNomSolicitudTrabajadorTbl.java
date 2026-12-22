@@ -84,6 +84,9 @@ public class RnGcNomSolicitudTrabajadorTbl implements Serializable {
     /** MontoRecursoPropio de EntidadSNCF (solo con origen IM, nómina de gobierno). */
     @Column(name = "montoRecursoPropio")
     private BigDecimal montoRecursoPropio;
+    /** UUID del recibo que este sustituye (CfdiRelacionados, TipoRelacion 04). */
+    @Column(name = "uuidSustituye")
+    private String uuidSustituye;
     @Column(name = "totalPercepciones")
     private BigDecimal totalPercepciones;
     @Column(name = "totalDeducciones")
@@ -275,6 +278,14 @@ public class RnGcNomSolicitudTrabajadorTbl implements Serializable {
         return "mx.com.rocketnegocios.entities.RnGcNomSolicitudTrabajadorTbl[ id=" + id + " ]";
     }
     
+
+    public String getUuidSustituye() {
+        return uuidSustituye;
+    }
+
+    public void setUuidSustituye(String uuidSustituye) {
+        this.uuidSustituye = uuidSustituye;
+    }
 
     public BigDecimal getMontoRecursoPropio() {
         return montoRecursoPropio;

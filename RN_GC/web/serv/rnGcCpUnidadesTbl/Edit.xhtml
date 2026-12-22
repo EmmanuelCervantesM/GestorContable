@@ -80,6 +80,10 @@
                         <p:inputText id="combustible" value="#{rnGcCpUnidadesTblController.selected.combustible}" title="#{bundle.EditRnGcCpUnidadesTblTitle_combustible}" />
                         <p:outputLabel value="#{bundle.EditRnGcCpUnidadesTblLabel_capacidadCarga}" for="capacidadCarga" />
                         <p:inputText id="capacidadCarga" value="#{rnGcCpUnidadesTblController.selected.capacidadCarga}" title="#{bundle.EditRnGcCpUnidadesTblTitle_capacidadCarga}" required="true" requiredMessage="#{bundle.EditRnGcCpUnidadesTblRequiredMessage_capacidadCarga}"/>
+                        <p:outputLabel value="#{bundle.EditRnGcCpUnidadesTblLabel_pesoVehicular}" for="pesoVehicular" />
+                        <p:inputText id="pesoVehicular" value="#{rnGcCpUnidadesTblController.selected.pesoVehicular}" title="#{bundle.EditRnGcCpUnidadesTblTitle_pesoVehicular}" required="true" requiredMessage="#{bundle.EditRnGcCpUnidadesTblRequiredMessage_pesoVehicular}">
+                            <f:validateDoubleRange minimum="0.01" maximum="200"/>
+                        </p:inputText>
                         <p:outputLabel value="#{bundle.EditRnGcCpUnidadesTblLabel_pesoOcupado}" for="pesoOcupado" />
                         <p:inputText id="pesoOcupado" value="#{rnGcCpUnidadesTblController.selected.pesoOcupado}" title="#{bundle.EditRnGcCpUnidadesTblTitle_pesoOcupado}" required="true" requiredMessage="#{bundle.EditRnGcCpUnidadesTblRequiredMessage_pesoOcupado}"/>
                         <p:outputLabel value="#{bundle.EditRnGcCpUnidadesTblLabel_pesoDisponible}" for="pesoDisponible" />
@@ -93,9 +97,9 @@
                         <p:outputLabel value="#{bundle.EditRnGcCpUnidadesTblLabel_conductorId}" for="conductorId" />
                         <p:selectOneMenu id="conductorId" style="width: 120px" value="#{rnGcCpUnidadesTblController.selected.conductorId}" required="true" requiredMessage="#{bundle.EditRnGcCpUnidadesTblRequiredMessage_conductorId}">
                             <f:selectItem itemLabel="#{bundle.SelectOneMessage}"/>
-                            <f:selectItems value="#{rnGcCpConfigautotransportesatTblController.itemsAvailableSelectOne}"
+                            <f:selectItems value="#{rnGcCpConductoresTblController.itemsAvailableSelectOne}"
                                            var="conductorIdItem"
-                                           itemLabel="#{conductorIdItem.descripcion}"
+                                           itemLabel="#{conductorIdItem.nombre}"
                                            itemValue="#{conductorIdItem}"/>
                         </p:selectOneMenu>
                         <p:outputLabel value="#{bundle.CreateRnGcCpUnidadesTblLabel_configVehiculoId}" for="configVehiculoId" />
@@ -130,17 +134,42 @@
                                            itemLabel="#{tipoRemolqueIdItem.descripcion}"
                                            itemValue="#{tipoRemolqueIdItem}"/>
                         </p:selectOneMenu>
+                        <p:outputLabel value="#{bundle.EditRnGcCpUnidadesTblLabel_tipoRemolque2Id}" for="tipoRemolque2Id" />
+                        <p:selectOneMenu id="tipoRemolque2Id" value="#{rnGcCpUnidadesTblController.selected.tipoRemolque2Id}" title="#{bundle.EditRnGcCpUnidadesTblTitle_tipoRemolque2Id}" style="width: 120px">
+                            <f:selectItem itemLabel="#{bundle.SelectOneMessage}"/>
+                            <f:selectItems value="#{rnGcCpTiporemolquesatTblController.itemsAvailableSelectOne}"
+                                           var="tipoRemolque2IdItem"
+                                           itemLabel="#{tipoRemolque2IdItem.descripcion}"
+                                           itemValue="#{tipoRemolque2IdItem}"/>
+                        </p:selectOneMenu>
+                        <p:outputLabel value="#{bundle.EditRnGcCpUnidadesTblLabel_claveFiguraPropietario}" for="claveFiguraPropietario" />
+                        <p:selectOneMenu id="claveFiguraPropietario" value="#{rnGcCpUnidadesTblController.selected.claveFiguraPropietario}" title="#{bundle.EditRnGcCpUnidadesTblTitle_claveFiguraPropietario}" style="width: 120px">
+                            <f:selectItem itemLabel="Del emisor" itemValue=""/>
+                            <f:selectItem itemLabel="02 - Propietario" itemValue="02"/>
+                            <f:selectItem itemLabel="03 - Arrendador" itemValue="03"/>
+                        </p:selectOneMenu>
+                        <p:outputLabel value="#{bundle.EditRnGcCpUnidadesTblLabel_rfcPropietario}" for="rfcPropietario" />
+                        <p:inputText id="rfcPropietario" value="#{rnGcCpUnidadesTblController.selected.rfcPropietario}" title="#{bundle.EditRnGcCpUnidadesTblTitle_rfcPropietario}" maxlength="13"/>
+                        <p:outputLabel value="#{bundle.EditRnGcCpUnidadesTblLabel_nombrePropietario}" for="nombrePropietario" />
+                        <p:inputText id="nombrePropietario" value="#{rnGcCpUnidadesTblController.selected.nombrePropietario}" title="#{bundle.EditRnGcCpUnidadesTblTitle_nombrePropietario}" maxlength="254"/>
+                        <p:outputLabel value="#{bundle.EditRnGcCpUnidadesTblLabel_partesPropietario}" for="partesPropietario" />
+                        <p:selectCheckboxMenu id="partesPropietario" value="#{rnGcCpUnidadesTblController.selected.partesPropietarioLista}" title="#{bundle.EditRnGcCpUnidadesTblTitle_partesPropietario}" label="Partes" multiple="true" style="width: 160px">
+                            <f:selectItems value="#{rnGcCpPartetransportesatTblController.itemsAvailableSelectOne}"
+                                           var="parteItem"
+                                           itemLabel="#{parteItem.clave} - #{parteItem.descripcion}"
+                                           itemValue="#{parteItem.clave}"/>
+                        </p:selectCheckboxMenu>
                         <p:outputLabel value="#{bundle.CreateRnGcCpUnidadesTblLabel_tipoUnidadId}" for="tipoUnidadId" />
                         <p:selectOneMenu id="tipoUnidadId" style="width: 120px" value="#{rnGcCpUnidadesTblController.selected.tipoUnidadId}" required="true" requiredMessage="#{bundle.EditRnGcCpUnidadesTblRequiredMessage_tipoUnidadId}">
                             <f:selectItem itemLabel="#{bundle.SelectOneMessage}"/>
-                            <f:selectItems value="#{rnGcCpConfigautotransportesatTblController.itemsAvailableSelectOne}"
+                            <f:selectItems value="#{rnGcCpTipounidadTblController.itemsAvailableSelectOne}"
                                            var="tipoUnidadIdItem"
                                            itemLabel="#{tipoUnidadIdItem.descripcion}"
                                            itemValue="#{tipoUnidadIdItem}"/>
                         </p:selectOneMenu>
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcCpUnidadesTblController.update}" value="#{bundle.Save}" update="display,:RnGcCpUnidadesTblListForm:datalist,:growl" oncomplete="handleSubmit(args, 'RnGcCpUnidadesTblEditDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcCpUnidadesTblEditDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" onclick="PF('RnGcCpUnidadesTblEditDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

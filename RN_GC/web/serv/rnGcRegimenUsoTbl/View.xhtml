@@ -21,7 +21,7 @@
                         <h:outputText value="#{bundle.ViewRnGcRegimenUsoTblLabel_moral}"/>
                         <h:outputText value="#{rnGcRegimenUsoTblController.selected.moral}" title="#{bundle.ViewRnGcRegimenUsoTblTitle_moral}"/>
                     </p:panelGrid>
-                    <p:commandButton value="#{bundle.Close}" onclick="RnGcRegimenUsoTblViewDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Close}" type="button" onclick="PF('RnGcRegimenUsoTblViewDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

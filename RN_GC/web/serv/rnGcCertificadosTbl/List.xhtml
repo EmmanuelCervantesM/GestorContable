@@ -44,10 +44,10 @@
                         <p:outputLabel value="E-mail: "  for="correo" />
                         <p:inputText id="correo" value="#{rnGcUsuariosTblController.usuarioCert.email}" style="width: 400px" title="E-mail" required="false" requiredMessage="Se requiere el E-mail" disabled="#{rnGcUsuariosTblController.editar == false}"/>
                         <p:outputLabel value="Contraseña e-mail:" for="contraseniaCorreo" />
-                        <p:inputText id="contraseniaCorreo" value="#{rnGcUsuariosTblController.usuarioCert.passwordEmail}" style="width: 150px" title="Contraseña e-mail" required="false" requiredMessage="Se requiere la contraseña para el e-mail" disabled="#{rnGcUsuariosTblController.editar == false}" validatorMessage="La contraseña del e-mail debe tener al menos 8 caracteres.">
+                        <p:password id="contraseniaCorreo" redisplay="true" value="#{rnGcUsuariosTblController.usuarioCert.passwordEmail}" style="width: 150px" title="Contraseña e-mail" required="false" requiredMessage="Se requiere la contraseña para el e-mail" disabled="#{rnGcUsuariosTblController.editar == false}" validatorMessage="La contraseña del e-mail debe tener al menos 8 caracteres.">
                             <!-- Campo opcional: vacío se acepta; si se captura, al menos 8 caracteres. -->
                             <f:validateRegex pattern="^$|^.{8,}$"/>
-                        </p:inputText>          
+                        </p:password>          
                     </p:panelGrid>
                     <h3 style="#{rnGcUsuariosTblController.editar ? '' : 'display:none;'}">Datos del patrón</h3>
                     <p:panelGrid id="displayPatron"  columns="6" rendered="#{rnGcUsuariosTblController.usuarioCert != null and rnGcUsuariosTblController.editar}">
@@ -115,12 +115,6 @@
                                 <h:outputText value="Llave Privada"/>
                             </f:facet>
                             <h:outputText value="#{item.llavePrivada != null ? 'Sí' : 'No'}"/>
-                        </p:column>
-                        <p:column>
-                            <f:facet name="header">
-                                <h:outputText value="Contraseña Llave Privada"/>
-                            </f:facet>
-                            <h:outputText value="#{item.contraseniaLlavePrivada}"/>
                         </p:column>
                         <p:column>
                             <f:facet name="header">
@@ -254,7 +248,7 @@
                             </p:selectOneMenu>
                         </p:panelGrid>
                         <p:commandButton actionListener="#{rnGcFolioserieTblController.create}" value="#{bundle.Save}" update="display,:RnGcFolioserieTblListForm:datalist,:growl" oncomplete="handleSubmit(args,'RnGcFolioserieTblCreateDialog');"/>
-                        <p:commandButton value="#{bundle.Cancel}" onclick="RnGcFolioserieTblCreateDialog.hide()"/>
+                        <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcFolioserieTblCreateDialog').hide()"/>
                     </h:panelGroup>
                 </h:form>
             </p:dialog>
@@ -278,7 +272,7 @@
                             </p:selectOneMenu>
                         </p:panelGrid>
                         <p:commandButton actionListener="#{rnGcFolioserieTblController.update()}" value="#{bundle.Save}" update="display,:RnGcFolioserieTblListForm:datalist,:growl" oncomplete="handleSubmit(args,'RnGcFolioserieTblEditDialog');"/>
-                        <p:commandButton value="#{bundle.Cancel}" onclick="RnGcFolioserieTblEditDialog.hide()"/>
+                        <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcFolioserieTblEditDialog').hide()"/>
                     </h:panelGroup>
                 </h:form>
             </p:dialog>
@@ -297,14 +291,14 @@
                             <h:outputText value="Estado:"/>
                             <h:outputText value="#{rnGcFolioserieTblController.selected.estado}" title="Estado"/>
                         </p:panelGrid>
-                        <p:commandButton value="#{bundle.Close}" onclick="RnGcFolioserieTblViewDialog.hide()"/>
+                        <p:commandButton value="#{bundle.Close}" type="button" onclick="PF('RnGcFolioserieTblViewDialog').hide()"/>
                     </h:panelGroup>
                 </h:form>
             </p:dialog>
             <!-- Ver folio/serie -->
 
             <!-- Lista direcciones de usuarios-->
-            <p:dialog id="RnGcDireccionesUsuariosTblListDlg" widgetVar="RnGcDireccionesUsuariosTblListDialog" modal="true" resizable="false" appendTo="@(body)" header="Agregar dirección para el usuario">
+            <p:dialog id="RnGcDireccionesUsuariosTblListDlg" widgetVar="RnGcDireccionesUsuariosTblListDialog" modal="true" resizable="false" appendTo="@(body)" header="#{bundle.ListRnGcDireccionesUsuariosTblTitle}">
                 <h:form id="RnGcDireccionesUsuariosTblListForm">
                     <p:panel header="#{bundle.ListRnGcDireccionesUsuariosTblTitle}">
                         <p:dataTable id="datalist" value="#{rnGcDireccionesUsuariosTblController.itemsUsuario}" var="item"

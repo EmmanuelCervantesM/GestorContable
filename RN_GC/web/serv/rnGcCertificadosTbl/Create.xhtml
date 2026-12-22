@@ -31,7 +31,7 @@
                         <p:outputLabel value="Nombre del Certificado" for="nombre" />
                         <p:inputText id="nombre" value="#{rnGcCertificadosTblController.selected.nombreCertificado}" style="width: 160px" title="Nombre Certificado"/>
                         <p:outputLabel value="Contraseña Llave Privada" for="passKey" />
-                        <p:inputText id="passKey" value="#{rnGcCertificadosTblController.selected.contraseniaLlavePrivada}" style="width: 160px" title="Contraseña Llave Privada" required="true" requiredMessage="La contraseña de la llave privada es necesaria"/>
+                        <p:password id="passKey" redisplay="true" value="#{rnGcCertificadosTblController.selected.contraseniaLlavePrivada}" style="width: 160px" title="Contraseña Llave Privada" required="true" requiredMessage="La contraseña de la llave privada es necesaria"/>
                         <p:outputLabel value="Estado:" for="estado"/>
                         <p:selectOneMenu id="estado" value="#{rnGcCertificadosTblController.selected.estado}" required="true" requiredMessage="El estado de los certificados es necesario" style="width: 145px">
                             <f:selectItem itemLabel="Activo" itemValue="Activo"/>

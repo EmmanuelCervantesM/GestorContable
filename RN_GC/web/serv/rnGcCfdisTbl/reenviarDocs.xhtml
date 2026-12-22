@@ -50,7 +50,7 @@
                     </p:column>
 
                 </p:dataTable>
-                <p:commandButton value="Enviar archivos" actionListener="#{rnGcArchivosTblController.correosSelect()}" update="@form" onclick="reenviarDocsDialog.hide()" />
+                <p:commandButton value="Enviar archivos" actionListener="#{rnGcArchivosTblController.correosSelect()}" update="@form" onclick="PF('reenviarDocsDialog').hide()" />
             </h:form>
         </p:dialog>
     </ui:composition>

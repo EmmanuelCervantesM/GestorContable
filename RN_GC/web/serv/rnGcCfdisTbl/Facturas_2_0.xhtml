@@ -19,10 +19,8 @@
                 }
 
                 function stop() {
-                    setTimeout(function() {
-                      PF('statusDial').hide();
-                    }, 25000);
-                    
+                    PF('statusDial').hide();
+                    mostrarAvisosTimbrado();
                 }
                 //]]>
             </script>
@@ -30,6 +28,9 @@
                 <!-- Errores del timbrado (rechazo del PAC con su código y motivo, XSD, listas negras): quedan
                      aquí hasta cerrarlos; el growl de la plantilla se quita solo a los 10 s. -->
                 <p:messages id="mensajesTimbrado" globalOnly="true" severity="error,warn" closable="true"/>
+                        <!-- El timbrado responde con el ZIP: al llegar, se piden los avisos y se refresca el pie. -->
+                        <p:remoteCommand name="mostrarAvisosTimbrado" process="@this" action="#{facturarContoller.mostrarAvisosTimbrado()}"
+                                         update=":growl tabEmisorReceptor:mensajesTimbrado :formTimbres:totalTimbres"/>
                 <p:confirmDialog global="true" appendTo="@(body)">
                     <p:commandButton value="Timbrar" type="button" styleClass="ui-confirmdialog-yes" icon="ui-icon-check"/>
                     <p:commandButton value="Revisar de nuevo" type="button" styleClass="ui-confirmdialog-no" icon="ui-icon-close"/>
@@ -365,7 +366,6 @@
             <p:dialog id="datosReceptorDlg" header="Datos del Receptor" widgetVar="dlg_datosReceptor" modal="true" resizable="false" appendTo="@(body)">
                 <h:form id="datosReceptorForm">
                     <p:panel header="Bucar Receptor" style="margin: 15px">
-                        <p:growl id="growlCliente" showDetail="true" life="10000"/>
                         <h:panelGrid columns="5" cellpadding="5">
                             <p:selectOneMenu value="#{facturarContoller.personas2}" style="width: 145px" filter="true" filterMatchMode="contains">
                                 <f:selectItem itemLabel="Buscar por RFC..."/>
@@ -381,8 +381,8 @@
                                                itemLabel="#{clienteNombre.nombre}"
                                                itemValue="#{clienteNombre}"/>
                             </p:selectOneMenu>
-                            <p:commandButton id="buscar_cliente" value="Buscar Cliente" action="#{facturarContoller.buscaCliente()}" update="datosReceptorForm,tabEmisorReceptor" icon="fa fa-search"/>
-                            <p:commandButton id="actualizar_cliente" value="Actualizar Cliente" action="#{facturarContoller.buscarCliente()}" update="datosReceptorForm,tabEmisorReceptor" icon="fa fa-refresh"/>
+                            <p:commandButton id="buscar_cliente" value="Buscar Cliente" action="#{facturarContoller.buscaCliente()}" update="datosReceptorForm,tabEmisorReceptor,:growl" icon="fa fa-search"/>
+                            <p:commandButton id="actualizar_cliente" value="Actualizar Cliente" action="#{facturarContoller.buscarCliente()}" update="datosReceptorForm,tabEmisorReceptor,:growl" icon="fa fa-refresh"/>
                             <p:commandButton id="cancelar" value="Cerrar Ventana" icon="fa fa-remove" immediate="true" onclick="PF('dlg_datosReceptor').hide();"  style="margin-left: 10px; margin-top: 30px"/>
                         </h:panelGrid>
                         <p:separator/>
@@ -420,7 +420,7 @@
                                 <f:selectItem itemLabel="Moral" itemValue="Moral"/>
                             </p:selectOneMenu>
                             <p:outputLabel value="País:" style="font-weight: 900" for="pais"/>
-                            <p:selectOneMenu id="pais" value="#{facturarContoller.personas.pais}" style="width: 160px">
+                            <p:selectOneMenu id="pais" value="#{facturarContoller.paisReceptor}" style="width: 160px">
                                 <f:selectItems value="#{rnGcPaisesTblController.itemsAvailableSelectOne}"
                                                var="paisesItem"
                                                itemLabel="#{paisesItem.CPais} - #{paisesItem.descripcion}"
@@ -469,7 +469,6 @@
             <p:dialog id="datosFacturaDlg" header="Datos de la Factura" widgetVar="dlg_datosFactura" modal="true" resizable="false" appendTo="@(body)" style="height: 300px">
                 <h:form id="datosFacturaForm">
                     <p:panel header="CFDI - Datos de la Factura" style="margin: 15px">
-                        <p:growl id="growlCliente" showDetail="true" life="10000"/>
 
                         <h:panelGrid columns="4" cellpadding="5">
                             <p:outputLabel style="font-weight: 900" value="#{bundle.EditRnGcCfdisTblLabel_claveRegimenFiscal}" for="claveRegimenFiscal"/>
@@ -487,7 +486,7 @@
                                 <f:selectItem itemLabel="I - Ingreso" itemValue="I" />
                                 <f:selectItem itemLabel="E - Egreso" itemValue="E"/>
                                 <f:selectItem itemLabel="T - Traslado" itemValue="T"/>
-                                <p:ajax update="tipoRelacion"/>
+                                <p:ajax update="usoCfdi, tipoRelacion, metodoPago, formaPago, condicionPago, datosGlobal" listener="#{facturarContoller.elegirTipoComprobante()}"/>
                             </p:selectOneMenu>
                             <p:outputLabel style="font-weight: 900" value="Uso de la Factura: " for="usoCfdi" />
                             <p:selectOneMenu id="usoCfdi" style="width: 482px" value="#{facturarContoller.cfdisId.usoCfdi}" filter="true" filterMatchMode="contains" required="true" requiredMessage="El uso de CFDI es requerido">
@@ -506,6 +505,31 @@
                                                itemValue="#{exportacionItem}"/>
                             </p:selectOneMenu>
                         </h:panelGrid>
+
+                        <!-- InformacionGlobal: solo en el ingreso a público en general (XAXX010101000) -->
+                        <h:panelGroup id="datosGlobal" layout="block">
+                            <h:panelGrid columns="6" cellpadding="5" rendered="#{facturarContoller.facturaGlobal}">
+                                <p:outputLabel style="font-weight: 900" value="Periodicidad de la factura global: " for="periodicidadGlobal"/>
+                                <p:selectOneMenu id="periodicidadGlobal" style="width: 160px" value="#{facturarContoller.cfdisId.periodicidadGlobal}" required="true" requiredMessage="La periodicidad de la factura global es necesaria">
+                                    <f:selectItems value="#{rnGcPeriodicidadTblController.itemsAvailableSelectOne}"
+                                                   var="periodicidadItem"
+                                                   itemLabel="#{periodicidadItem.CPeriodicidad} - #{periodicidadItem.descripcion}"
+                                                   itemValue="#{periodicidadItem.CPeriodicidad}"/>
+                                    <p:ajax listener="#{facturarContoller.elegirPeriodicidadGlobal()}" update="mesesGlobal"/>
+                                </p:selectOneMenu>
+                                <p:outputLabel style="font-weight: 900" value="Mes: " for="mesesGlobal"/>
+                                <p:selectOneMenu id="mesesGlobal" style="width: 190px" value="#{facturarContoller.cfdisId.mesesGlobal}" required="true" requiredMessage="El mes de la factura global es necesario">
+                                    <f:selectItems value="#{facturarContoller.mesesGlobales()}"
+                                                   var="mesItem"
+                                                   itemLabel="#{mesItem.CMeses} - #{mesItem.descripcion}"
+                                                   itemValue="#{mesItem.CMeses}"/>
+                                </p:selectOneMenu>
+                                <p:outputLabel style="font-weight: 900" value="Año: " for="anioGlobal"/>
+                                <p:selectOneMenu id="anioGlobal" style="width: 100px" value="#{facturarContoller.cfdisId.anioGlobal}" required="true" requiredMessage="El año de la factura global es necesario">
+                                    <f:selectItems value="#{facturarContoller.aniosGlobales()}"/>
+                                </p:selectOneMenu>
+                            </h:panelGrid>
+                        </h:panelGroup>
 
                         <p:separator/>
 
@@ -540,11 +564,11 @@
                                                var="monedaItem"
                                                itemLabel="#{monedaItem.CMoneda} - #{monedaItem.descripcion}"
                                                itemValue="#{monedaItem.CMoneda}" />
-                                <p:ajax update="tipoCambio"/>
+                                <p:ajax listener="#{facturarContoller.elegirMoneda()}" update="tipoCambio opcionesCambio :growl"/>
                             </p:selectOneMenu>
 
                             <p:outputLabel style="font-weight: 900" value="#{bundle.EditRnGcCfdisTblLabel_metodoPago}" for="metodoPago" />
-                            <p:selectOneMenu id="metodoPago" style="width: 160px" value="#{facturarContoller.cfdisId.metodoPago}" required="true" requiredMessage="#{bundle.EditRnGcCfdisTblRequiredMessage_metodoPago}">
+                            <p:selectOneMenu id="metodoPago" style="width: 160px" disabled="#{facturarContoller.cfdisId.tipoComprobante == 'T'}" value="#{facturarContoller.cfdisId.metodoPago}" required="true" requiredMessage="#{bundle.EditRnGcCfdisTblRequiredMessage_metodoPago}">
                                 <f:selectItem itemLabel="#{bundle.SelectOneMessage}" />
                                 <f:selectItems value="#{rnGcMetodospagosTblController.itemsAvailableSelectOne}"
                                                var="metodoPagoItem"
@@ -553,16 +577,19 @@
                                 <p:ajax update="formaPago" listener="#{facturarContoller.elegirFormaPago()}"/> 
                             </p:selectOneMenu>
                             <p:outputLabel style="font-weight: 900" value="#{bundle.EditRnGcCfdisTblLabel_formaPago}" for="formaPago"/>
-                            <p:selectOneMenu id="formaPago" style="width: 160px" value="#{facturarContoller.cfdisId.formaPago}" required="true" requiredMessage="#{bundle.EditRnGcCfdisTblRequiredMessage_formaPago}">
+                            <p:selectOneMenu id="formaPago" style="width: 160px" disabled="#{facturarContoller.cfdisId.tipoComprobante == 'T'}" value="#{facturarContoller.cfdisId.formaPago}" required="true" requiredMessage="#{bundle.EditRnGcCfdisTblRequiredMessage_formaPago}">
                                 <f:selectItem itemLabel="#{bundle.SelectOneMessage}" />
                                 <f:selectItems value="#{facturarContoller.formasPago}"
                                                var="formaPagoItem"
                                                itemLabel="#{formaPagoItem.CFormaPago} - #{formaPagoItem.descripcion}"
                                                itemValue="#{formaPagoItem.CFormaPago}"/>
+                                <p:ajax/>
                             </p:selectOneMenu>
 
                             <p:outputLabel style="font-weight: 900" value="Condición Pago" for="condicionPago" />
-                            <p:inputText id="condicionPago" style="width: 175px" value="#{facturarContoller.cfdisId.condicionPago}" disabled="#{facturarContoller.cfdisId.tipoComprobante == 'P'}" required="#{facturarContoller.cfdisId.tipoComprobante != 'P'}" requiredMessage="Se requiere la condicion de pago"/>
+                            <p:inputText id="condicionPago" style="width: 175px" value="#{facturarContoller.cfdisId.condicionPago}" disabled="#{facturarContoller.cfdisId.tipoComprobante == 'P' or facturarContoller.cfdisId.tipoComprobante == 'T' or facturarContoller.facturaGlobal}" required="#{facturarContoller.cfdisId.tipoComprobante != 'P' and not facturarContoller.facturaGlobal}" requiredMessage="Se requiere la condicion de pago">
+                                <p:ajax/>
+                            </p:inputText>
 
                             <p:outputLabel style="font-weight: 900" value="#{bundle.EditRnGcCfdisTblLabel_serie}" for="serie" />
                             <p:selectOneMenu id="serie" value="#{facturarContoller.cfdisId.serie}" style="width: 160px">
@@ -583,7 +610,16 @@
                             </p:selectOneMenu>
 
                             <p:outputLabel style="font-weight: 900" value="Tipo de Cambio: " for="tipoCambio"/>
-                            <p:inputText id="tipoCambio" style="width: 175px" value="#{facturarContoller.cfdisId.tipoCambio}" disabled="#{facturarContoller.cfdisId.moneda == 'MXN'}"/>
+                            <h:panelGroup>
+                                <p:inputText id="tipoCambio" style="width: 175px" value="#{facturarContoller.cfdisId.tipoCambio}" disabled="#{facturarContoller.cfdisId.moneda == 'MXN'}"/>
+                                <h:panelGroup id="opcionesCambio" layout="block">
+                                    <ui:repeat value="#{facturarContoller.opcionesTipoCambio}" var="opcionCambio">
+                                        <h:panelGroup layout="block" style="display: block">
+                                            <p:commandLink value="#{opcionCambio.texto}" title="Usar este tipo de cambio" process="@this" actionListener="#{facturarContoller.usarTipoCambio(opcionCambio)}" update=":datosFacturaForm:tipoCambio"/>
+                                        </h:panelGroup>
+                                    </ui:repeat>
+                                </h:panelGroup>
+                            </h:panelGroup>
                         </h:panelGrid>
                         <h:panelGrid columns="2" cellpadding="8">
                             <p:outputLabel style="font-weight: 900" value="Texto opcional: " for="texto"/>
@@ -599,7 +635,7 @@
                                                itemValue="#{relacionItem.claveTipoRelacion}" />
                                 <p:ajax update="uuidRelacionado"/>
                             </p:selectOneMenu>
-                            <p:commandButton id="uuidRelacionado" update="datosFacturaForm,addRelacionadoForm, datosFacturaForm:addRelacionados" actionListener="#{rnGcCfdisTblController.obtenerParaRelacionar(facturarContoller.personas.rfc)}"
+                            <p:commandButton id="uuidRelacionado" update="datosFacturaForm,addRelacionadoForm, datosFacturaForm:addRelacionados,:growl" actionListener="#{rnGcCfdisTblController.obtenerParaRelacionar(facturarContoller.personas.rfc)}"
                                              rendered="#{facturarContoller.personas.rfc != null}" oncomplete="PF('addRelacionadoDialog').show()" value="Agregar CFDI relacionado" icon="ui-icon-plus"/>
                         </h:panelGrid>
 
@@ -638,7 +674,7 @@
                                         </h:outputText>
                                     </p:column>
                                     <f:facet name="footer">
-                                        <p:commandButton id="deleteButton" icon="ui-icon-trash" value="Eliminar CFDI Relacionado" update="deleteRelacionadoForm" oncomplete="PF('deleteRelacionadoDialog').show()"/>
+                                        <p:commandButton id="deleteButton" icon="ui-icon-trash" value="Eliminar CFDI Relacionado" update="deleteRelacionadoForm,:growl" oncomplete="PF('deleteRelacionadoDialog').show()"/>
                                     </f:facet>
                                 </p:dataTable>
                             </p:panel>
@@ -694,7 +730,7 @@
                     </p:panel>
 
                     <p:commandButton value="Agregar CFDI Relacionado" actionListener="#{facturarContoller.agregarRelacionados()}" update="datosFacturaForm, datosFacturaForm:addRelacionados" oncomplete="handleSubmit(args, 'addRelacionadoDialog');"/>
-                    <p:commandButton value="Cancelar" onclick="addRelacionadoDialog.hide()"/>
+                    <p:commandButton value="Cancelar" type="button" onclick="PF('addRelacionadoDialog').hide()"/>
                 </h:form>
             </p:dialog>
             <!-- Agregar cfdis relacionados -->
@@ -706,7 +742,7 @@
                         <p:outputLabel value="#{facturarContoller.cfdiRelacionado.uuid}?" style="font-weight: 900"/>
                     </h:panelGrid>
                     <p:commandButton value="Eliminar" actionListener="#{facturarContoller.eliminarRelacionados()}" update="datosFacturaForm:addRelacionados:relacionadosList" oncomplete="handleSubmit(args, 'deleteRelacionadoDialog');"/>
-                    <p:commandButton value="Cancelar" onclick="deleteRelacionadoDialog.hide()"/>
+                    <p:commandButton value="Cancelar" type="button" onclick="PF('deleteRelacionadoDialog').hide()"/>
                 </h:form>
             </p:dialog>
             <!-- Eliminar Relacionado -->
@@ -714,7 +750,6 @@
             <p:dialog id="complementoPagoDlg" header="Complemento de Pago" widgetVar="dlg_complementoPago" modal="true" resizable="false" appendTo="@(body)">
                 <h:form id="complementoPagoForm1">
                     <p:panel header="Bucar Receptor" style="margin: 15px">
-                        <p:growl id="growlCliente1" showDetail="true" life="10000"/>
                         <h:panelGrid columns="4" cellpadding="5">
                             <p:outputLabel value="Fecha de Pago: " for="fechaPago"/>        
                             <p:calendar id="fechaPago" style="width: 160px" value="#{facturarContoller.cfdisId.fechaPago}" pattern="dd/MM/yyyy HH:mm:ss" required="true" requiredMessage="La fecha de pago es necesaria" showOn="button"/>
@@ -788,7 +823,7 @@
                             </p:inputText>
                         </h:panelGrid>
                         <h:panelGrid columns="4">
-                            <p:commandButton id="addComplemento" value="Aceptar" oncomplete="handleSubmit(args, 'dlg_complementoPago');" update="tabEmisorReceptor" icon="fa fa-check"/>
+                            <p:commandButton id="addComplemento" value="Aceptar" oncomplete="handleSubmit(args, 'dlg_complementoPago');" update="tabEmisorReceptor,:growl" icon="fa fa-check"/>
                         </h:panelGrid>
                     </p:panel>
                 </h:form>
@@ -823,7 +858,7 @@
                             </p:column>
                             <f:facet name="header">
                                 <p:commandButton id="addFactura" value="Agregar Factura" actionListener="#{facturarContoller.agregarComplementoPago()}" update="tabEmisorReceptor" oncomplete="handleSubmit(args, 'addComplementoDialog');"/>
-                                <p:commandButton id="cancel" value="Cancelar" onclick="addRelacionadoDialog.hide()"/>
+                                <p:commandButton id="cancel" value="Cancelar" type="button" onclick="PF('addRelacionadoDialog').hide()"/>
                             </f:facet>
                         </p:dataTable>
                     </p:panel>
@@ -838,7 +873,7 @@
                         <p:outputLabel value="#{facturarContoller.cfdiRelacionado.uuid}?" style="font-weight: 900"/>
                     </h:panelGrid>
                     <p:commandButton value="Eliminar" actionListener="#{facturarContoller.eliminarComplemento()}" update="tabEmisorReceptor" oncomplete="handleSubmit(args, 'deleteComplementoDialog');"/>
-                    <p:commandButton value="Cancelar" onclick="deleteComplementoDialog.hide()"/>
+                    <p:commandButton value="Cancelar" type="button" onclick="PF('deleteComplementoDialog').hide()"/>
                 </h:form>
             </p:dialog>
             <!-- Eliminar Complemento -->
@@ -992,9 +1027,9 @@
                                     <f:selectItem itemLabel="Producto" itemValue="Producto"/>
                                     <f:selectItem itemLabel="Servicio" itemValue="Servicio"/>
                                 </p:selectOneMenu>
-                                <!--<p:outputLabel value="No. de Pedimento" for="noPedimento"/>
-                                <p:inputText id="noPedimento" value="#{facturarContoller.lineas.noPedimento}"  style="width: 160px"/>
-                                <p:outputLabel value="No. de Cuenta Predial" for="cuentaPredial"/>
+                                <p:outputLabel value="No. de Pedimento" for="noPedimento"/>
+                                <p:inputText id="noPedimento" value="#{facturarContoller.lineas.noPedimento}" maxlength="21" placeholder="10 47 3807 8003832" style="width: 160px"/>
+                                <!--<p:outputLabel value="No. de Cuenta Predial" for="cuentaPredial"/>
                                 <p:inputText id="cuentaPredial" value="#{facturarContoller.lineas.noCuentaPredial}"  style="width: 160px"/>-->
                             </p:panelGrid>
 
@@ -1203,7 +1238,7 @@
                                     <p:ajax update="importeImpuesto4"/>
                                 </p:inputText>
                                 <p:outputLabel value="Objeto impuesto: " for="objeto" />
-                                <p:selectOneMenu id="objeto" required="true" style="width: 160px" value="#{facturarContoller.selectedLinea.productoId.objetoImpId.descripcion}" title="Objeto impuesto" requiredMessage="El Objeto impuesto es necesario" editable="true">
+                                <p:selectOneMenu id="objeto" required="true" style="width: 160px" value="#{facturarContoller.objetoLinea}" title="Objeto impuesto" requiredMessage="El Objeto impuesto es necesario" editable="true">
                                     <f:selectItem itemLabel="#{bundle.SelectOneMessage}" itemValue="-"/>
                                     <f:selectItems value="#{rnGcObjetoimpuestoTblController.getItemsAvailableSelectOne()}"
                                                    var="objetoImp"
@@ -1217,7 +1252,7 @@
                                     <f:selectItem itemLabel="Servicio" itemValue="Servicio"/>
                                 </p:selectOneMenu>
                                 <p:outputLabel value="No. de Pedimento" for="noPedimento"/>
-                                <p:inputText id="noPedimento" value="#{facturarContoller.selectedLinea.noPedimento}"  style="width: 160px"/>
+                                <p:inputText id="noPedimento" value="#{facturarContoller.selectedLinea.noPedimento}" maxlength="21" placeholder="10 47 3807 8003832" style="width: 160px"/>
                                 <p:outputLabel value="No. de Cuenta Predial" for="cuentaPredial"/>
                                 <p:inputText id="cuentaPredial" value="#{facturarContoller.selectedLinea.noCuentaPredial}"  style="width: 160px"/>
                                 <!--<p:selectOneMenu id="importeImpuesto" style="width: 145px" value="#/{facturarContoller.selectedLinea.importeimpuesto}" required="true">
@@ -1358,7 +1393,7 @@
                         <p:outputLabel value="#{facturarContoller.selectedLinea.descripcion}?" style="font-weight: 900"/>
                     </h:panelGrid>
                     <p:commandButton value="Eliminar" actionListener="#{facturarContoller.eliminarConcepto()}" update="tabEmisorReceptor, tabEmisorReceptor:total, :growl" oncomplete="handleSubmit(args, 'eliminarConfirmDialog');"/>
-                    <p:commandButton value="Cancelar" onclick="eliminarConfirmDialog.hide()"/>
+                    <p:commandButton value="Cancelar" type="button" onclick="PF('eliminarConfirmDialog').hide()"/>
                 </h:form>
             </p:dialog>
             <!-- Eliminar concepto confirmacion -->
@@ -1553,7 +1588,7 @@
                         </p:selectOneMenu>
                     </p:panelGrid>
                     <p:commandButton value="Guardar" actionListener="#{facturarContoller.agregarImpuestosCfdis()}" update="ListaImpuestosLocalesForm:impLocalesList, tabEmisorReceptor:total" oncomplete="handleSubmit(args, 'addImpLocalDialog');"/>
-                    <p:commandButton value="Cancelar" onclick="addImpLocalDialog.hide()"/>
+                    <p:commandButton value="Cancelar" type="button" onclick="PF('addImpLocalDialog').hide()"/>
                 </h:form>
             </p:dialog>
             <!-- Agregar impuesto local -->
@@ -1565,7 +1600,7 @@
                         <p:outputLabel value="#{facturarContoller.impuestosCfdis.impuestosLocalesId.nombreImpuesto}?" style="font-weight: 900"/>
                     </h:panelGrid>
                     <p:commandButton value="Eliminar" actionListener="#{facturarContoller.eliminarImpCfdis()}" update="ListaImpuestosLocalesForm:impLocalesList, tabEmisorReceptor:total" oncomplete="handleSubmit(args,'eliminarImpConfirmDialog');"/>
-                    <p:commandButton value="Cancelar" onclick="eliminarConfirmDialog.hide()"/>
+                    <p:commandButton value="Cancelar" type="button" onclick="PF('eliminarConfirmDialog').hide()"/>
                 </h:form>
             </p:dialog>
             <!-- Eliminar impuesto local -->
@@ -1602,7 +1637,7 @@
                         </p:selectOneMenu>
                     </p:panelGrid>
                     <p:commandButton value="Agregar Impuesto Local" actionListener="#{facturarContoller.editarImpCfdis()}" update="ListaImpuestosLocalesForm:impLocalesList, tabEmisorReceptor, tabEmisorReceptor:total" oncomplete="handleSubmit(args, 'editImpLocalDialog');"/>
-                    <p:commandButton value="Cancelar" onclick="addImpLocalDialog.hide()"/>
+                    <p:commandButton value="Cancelar" type="button" onclick="PF('addImpLocalDialog').hide()"/>
                 </h:form>
             </p:dialog>
             <!-- Editar impuesto local -->
@@ -1716,7 +1751,7 @@
                     <h:panelGrid id="panel1" columns="8" cellpadding="6">
                         <h:outputText value="¿Cuantos destinos son?:  " style="font-weight: bold;"/>
                         <p:inputText id="destinos" value="#{facturarContoller.nDestinos}" placeholder="Máximo 3 destinos">
-                            <p:ajax event="blur" update="materiales, direcciones"/>
+                            <p:ajax event="blur" update="materiales, direcciones, productosIngreso, productosTraslado"/>
                         </p:inputText>
                         <p:outputLabel value="Unidad: " style="font-weight: bold;"/>
                         <p:selectOneMenu id="unidad" filter="true" filterMatchMode="contains" style="width: 155px" value="#{facturarContoller.cartaPorte.unidadId}">
@@ -1789,10 +1824,10 @@
                             <p:outputLabel value="Código Postal" for="codPostal"/>
                             <p:selectOneMenu id="codPostal" filter="true" filterMatchMode="contains" style="width: 160px" value="#{facturarContoller.cartaPorte.codPostal}">
                                 <f:selectItem itemLabel="#{bundle.SelectOneMessage}"/>
-                                <f:selectItems value="#{rnGcCpColoniasatTblController.obtenerXEstado(facturarContoller.cartaPorte.claveEstado)}"
+                                <f:selectItems value="#{rnGcCpColoniasatTblController.codigosPostalesPorEstado(facturarContoller.cartaPorte.claveEstado)}"
                                                var="codigoPostal"
-                                               itemLabel="#{codigoPostal.codigoPostal}"
-                                               itemValue="#{codigoPostal.codigoPostal}"/>
+                                               itemLabel="#{codigoPostal}"
+                                               itemValue="#{codigoPostal}"/>
                                 <p:ajax update="colonia"/>
                             </p:selectOneMenu>
                             <p:outputLabel value="Colonia" for="colonia"/>
@@ -1873,10 +1908,22 @@
                             <h:outputText value="#{facturarContoller.cartaPorte.unidadId.tipoRemolqueId.clave} - #{facturarContoller.cartaPorte.unidadId.tipoRemolqueId.descripcion}"/>
                             <h:outputText value="Placa Remolque:  " style="font-weight: bold;"/>
                             <h:outputText value="#{facturarContoller.cartaPorte.unidadId.placasRemolque1}"/>
+                            <h:outputText value="Subtipo remolque 2: " style="font-weight: bold;"/>
+                            <h:outputText value="#{facturarContoller.cartaPorte.unidadId.tipoRemolque2Id.clave} #{facturarContoller.cartaPorte.unidadId.tipoRemolque2Id.descripcion}"/>
+                            <h:outputText value="Placa Remolque 2: " style="font-weight: bold;"/>
+                            <h:outputText value="#{facturarContoller.cartaPorte.unidadId.placasRemolque2}"/>
+                            <h:outputText value="Dueño de la unidad: " style="font-weight: bold;"/>
+                            <h:outputText value="#{facturarContoller.cartaPorte.unidadId.claveFiguraPropietario} #{facturarContoller.cartaPorte.unidadId.nombrePropietario}"/>
+                            <h:outputText value="Partes del dueño: " style="font-weight: bold;"/>
+                            <h:outputText value="#{facturarContoller.cartaPorte.unidadId.partesPropietario}"/>
+                            <h:outputText value="Aseguradora medio ambiente: " style="font-weight: bold;"/>
+                            <h:outputText value="#{facturarContoller.cartaPorte.unidadId.seguroId.aseguradoraMedAmbiente}"/>
+                            <h:outputText value="Póliza medio ambiente: " style="font-weight: bold;"/>
+                            <h:outputText value="#{facturarContoller.cartaPorte.unidadId.seguroId.polizaMedAmbiente}"/>
                         </h:panelGrid>
                     </p:panel>
                     
-                    <p:panel header="Datos Productos" style="margin: 0px" rendered="#{facturarContoller.tipoCartaPorte == 'Ingreso'}">
+                    <p:panel id="productosIngreso" header="Datos Productos" style="margin: 0px" rendered="#{facturarContoller.tipoCartaPorte == 'Ingreso'}">
                         <h:panelGrid columns="6">
                             <p:selectOneMenu value="#{facturarContoller.productoSelecto}" style="width: 145px" filter="true" filterMatchMode="contains" >
                                 <f:selectItem itemLabel="Buscar Producto"/>
@@ -1893,7 +1940,7 @@
                         </h:panelGrid>
                     </p:panel>
                     
-                    <p:panel header="Datos Productos" style="margin: 0px" rendered="#{facturarContoller.tipoCartaPorte != 'Ingreso'}">
+                    <p:panel id="productosTraslado" header="Datos Productos" style="margin: 0px" rendered="#{facturarContoller.tipoCartaPorte != 'Ingreso'}">
                         <h:panelGrid columns="12" cellpadding="8">
                             <p:dataTable id="materiales" var="dtMaterial" value="#{facturarContoller.listaprod}"
                                          paginator="true" emptyMessage="No se encontraron registros"
@@ -1981,10 +2028,10 @@
                             <p:outputLabel value="Código Postal" for="codPostal1"/>
                             <p:selectOneMenu id="codPostal1" filter="true" filterMatchMode="contains" style="width: 160px" value="#{facturarContoller.direccion1.codigoPostal}">
                                 <f:selectItem itemLabel="#{bundle.SelectOneMessage}"/>
-                                <f:selectItems value="#{rnGcCpColoniasatTblController.obtenerXEstado(facturarContoller.direccion1.claveEstado)}"
+                                <f:selectItems value="#{rnGcCpColoniasatTblController.codigosPostalesPorEstado(facturarContoller.direccion1.claveEstado)}"
                                                var="codigoPostal"
-                                               itemLabel="#{codigoPostal.codigoPostal}"
-                                               itemValue="#{codigoPostal.codigoPostal}"/>
+                                               itemLabel="#{codigoPostal}"
+                                               itemValue="#{codigoPostal}"/>
                                 <p:ajax update="colonia1"/>
                             </p:selectOneMenu>
                             <p:outputLabel value="Colonia" for="colonia1"/>
@@ -2112,10 +2159,10 @@
                             <p:outputLabel value="Código Postal" for="codPostal2"/>
                             <p:selectOneMenu id="codPostal2" filter="true" filterMatchMode="contains" style="width: 160px" value="#{facturarContoller.direccion2.codigoPostal}">
                                 <f:selectItem itemLabel="#{bundle.SelectOneMessage}"/>
-                                <f:selectItems value="#{rnGcCpColoniasatTblController.obtenerXEstado(facturarContoller.direccion2.claveEstado)}"
+                                <f:selectItems value="#{rnGcCpColoniasatTblController.codigosPostalesPorEstado(facturarContoller.direccion2.claveEstado)}"
                                                var="codigoPostal"
-                                               itemLabel="#{codigoPostal.codigoPostal}"
-                                               itemValue="#{codigoPostal.codigoPostal}"/>
+                                               itemLabel="#{codigoPostal}"
+                                               itemValue="#{codigoPostal}"/>
                                 <p:ajax update="colonia2"/>
                             </p:selectOneMenu>
                             <p:outputLabel value="Colonia" for="colonia2"/>
@@ -2244,10 +2291,10 @@
                             <p:outputLabel value="Código Postal" for="codPostal3"/>
                             <p:selectOneMenu id="codPostal3" filter="true" filterMatchMode="contains" style="width: 160px" value="#{facturarContoller.direccion3.codigoPostal}">
                                 <f:selectItem itemLabel="#{bundle.SelectOneMessage}"/>
-                                <f:selectItems value="#{rnGcCpColoniasatTblController.obtenerXEstado(facturarContoller.direccion3.claveEstado)}"
+                                <f:selectItems value="#{rnGcCpColoniasatTblController.codigosPostalesPorEstado(facturarContoller.direccion3.claveEstado)}"
                                                var="codigoPostal"
-                                               itemLabel="#{codigoPostal.codigoPostal}"
-                                               itemValue="#{codigoPostal.codigoPostal}"/>
+                                               itemLabel="#{codigoPostal}"
+                                               itemValue="#{codigoPostal}"/>
                                 <p:ajax update="colonia3"/>
                             </p:selectOneMenu>
                             <p:outputLabel value="Colonia" for="colonia3"/>
@@ -2329,7 +2376,7 @@
                     </p:panel>
                     
                     <p:commandButton value="Confirmar" update="addComplementPorteForm" id="confirmarPorte" actionListener="#{facturarContoller.confirmarCartaPorte()}" oncomplete="handleSubmit(args, 'addComplementoPorteDialog');"/>
-                    <p:commandButton value="Cancelar" actionListener="#{facturarContoller.desconfirmarCartaPorte()}" onclick="addComplementoPorteDialog.hide()"/>
+                    <p:commandButton value="Cancelar" actionListener="#{facturarContoller.desconfirmarCartaPorte()}" process="@this" oncomplete="PF('addComplementoPorteDialog').hide()"/>
                     </p:scrollPanel>
                 </h:form>
             </p:dialog>
@@ -2337,7 +2384,6 @@
             <p:dialog id="datosAgregarCFDIDlg" header="Facturas guardadas" widgetVar="datosAgregarCFDIDialog" modal="true" resizable="false" appendTo="@(body)">
                 <h:form id="datosAgregarCFDIForm">
                     <p:panel header="Bucar Factura por Receptor" style="margin: 15px">
-                        <p:growl id="growlCliente" showDetail="true" life="10000"/>
                         <h:panelGrid columns="4" cellpadding="5">
                             <p:selectOneMenu value="#{facturarContoller.personas2}" style="width: 250px" filter="true" filterMatchMode="contains">
                                 <f:selectItem itemLabel="Buscar por Nombre..."/>
@@ -2346,13 +2392,13 @@
                                                itemLabel="#{clienteNombre.nombre}"
                                                itemValue="#{clienteNombre}"/>
                             </p:selectOneMenu>
-                            <p:commandButton id="buscar_cliente" value="Buscar Facturas" action="#{facturarContoller.buscarFacturasXCliente()}" update="datosAgregarCFDIForm" icon="fa fa-search"/>
-                            <p:commandButton id="cancelar" value="Cerrar Ventana" action="#{facturarContoller.limpiarBusqueda()}" icon="fa fa-remove" immediate="true" onclick="PF('datosReceptorDlg').hide();"  style="margin-left: 10px; margin-top: 30px"/>
+                            <p:commandButton id="buscar_cliente" value="Buscar Facturas" action="#{facturarContoller.buscarFacturasXCliente()}" update="datosAgregarCFDIForm,:growl" icon="fa fa-search"/>
+                            <p:commandButton id="cancelar" value="Cerrar Ventana" action="#{facturarContoller.limpiarBusqueda()}" icon="fa fa-remove" immediate="true" onclick="PF('datosAgregarCFDIDialog').hide();"  style="margin-left: 10px; margin-top: 30px"/>
                         </h:panelGrid>
                         <p:separator/>
                     </p:panel>
                     <p:panel header="Cfdis">
-                        <p:dataTable id="relacionadosList" value="#{facturarContoller.listaCfdisRelacionados}" var="item"
+                        <p:dataTable id="relacionadosList" value="#{facturarContoller.facturasEncontradas}" var="item"
                                      selectionMode="single" selection="#{facturarContoller.cfdiRelacionado}"
                                      paginator="true" scrollable="true"
                                      rowKey="#{item.id}"
@@ -2386,14 +2432,13 @@
                         </p:dataTable>
                     </p:panel>
 
-                    <p:commandButton value="Seleccionar CFDI" actionListener="#{facturarContoller.agregarCFDI()}" update="tabEmisorReceptor, datosAgregarCFDIForm" oncomplete="handleSubmit(args, 'datosAgregarCFDIDialog');"/>
+                    <p:commandButton value="Seleccionar CFDI" actionListener="#{facturarContoller.agregarCFDI()}" update="tabEmisorReceptor, datosAgregarCFDIForm,:growl" oncomplete="handleSubmit(args, 'datosAgregarCFDIDialog');"/>
                 </h:form>
             </p:dialog>
             
             <p:dialog id="datosPlantillaCFDIDlg" header="Facturas Plantilla" widgetVar="datosPlantillaCFDIDialog" modal="true" resizable="true" appendTo="@(body)">
                 <h:form id="datosPlantillaCFDIForm">
                     <p:panel header="Bucar Factura por Receptor" style="margin: 15px">
-                        <p:growl id="growlCliente" showDetail="true" life="10000"/>
                         <h:panelGrid columns="4" cellpadding="5">
                             <p:selectOneMenu value="#{facturarContoller.personas2}" style="width: 250px" filter="true" filterMatchMode="contains">
                                 <f:selectItem itemLabel="Buscar por Nombre..."/>
@@ -2402,13 +2447,13 @@
                                                itemLabel="#{clienteNombre.nombre}"
                                                itemValue="#{clienteNombre}"/>
                             </p:selectOneMenu>
-                            <p:commandButton id="buscar_cliente" value="Buscar Facturas" action="#{facturarContoller.buscarFacturasXClientePlantilla()}" update="datosPlantillaCFDIForm" icon="fa fa-search"/>
-                            <p:commandButton id="cancelar" value="Cerrar Ventana" action="#{facturarContoller.limpiarBusqueda()}" icon="fa fa-remove" immediate="true" onclick="PF('datosPlantillaDlg').hide();"  style="margin-left: 10px; margin-top: 30px"/>
+                            <p:commandButton id="buscar_cliente" value="Buscar Facturas" action="#{facturarContoller.buscarFacturasXClientePlantilla()}" update="datosPlantillaCFDIForm,:growl" icon="fa fa-search"/>
+                            <p:commandButton id="cancelar" value="Cerrar Ventana" action="#{facturarContoller.limpiarBusqueda()}" icon="fa fa-remove" immediate="true" onclick="PF('datosPlantillaCFDIDialog').hide();"  style="margin-left: 10px; margin-top: 30px"/>
                         </h:panelGrid>
                         <p:separator/>
                     </p:panel>
                     <p:panel header="Cfdis">
-                        <p:dataTable id="relacionadosList" value="#{facturarContoller.listaCfdisRelacionados}" var="item"
+                        <p:dataTable id="relacionadosList" value="#{facturarContoller.facturasEncontradas}" var="item"
                                      selectionMode="single" selection="#{facturarContoller.cfdiRelacionado}"
                                      paginator="true" scrollable="true"
                                      rowKey="#{item.id}"
@@ -2441,7 +2486,7 @@
                             </p:column>
                         </p:dataTable>
                     </p:panel>
-                    <p:commandButton value="Seleccionar CFDI" actionListener="#{facturarContoller.agregarCFDIPlantilla()}" update="tabEmisorReceptor, datosPlantillaCFDIForm" oncomplete="handleSubmit(args, 'datosPlantillaCFDIDialog');"/>
+                    <p:commandButton value="Seleccionar CFDI" actionListener="#{facturarContoller.agregarCFDIPlantilla()}" update="tabEmisorReceptor, datosPlantillaCFDIForm,:growl" oncomplete="handleSubmit(args, 'datosPlantillaCFDIDialog');"/>
                 </h:form>
             </p:dialog>
             
@@ -2461,7 +2506,7 @@
                       <p:ajax listener="#{facturarContoller.onComplementoChange}" update="accordionPanel" />
                   </p:selectOneRadio>
 
-                  <p:accordionPanel id="accordionPanel" >
+                  <p:accordionPanel id="accordionPanel" activeIndex="#{facturarContoller.seccionComplemento}">
                       <p:tab id="tabEducativo" title="Educacional" disabled="#{facturarContoller.complementoSeleccionado ne 'educativo'}">
                           <!-- Formulario para el complemento educativo -->
                           <p:outputLabel value="Elegir alumno " for="alumno"/>

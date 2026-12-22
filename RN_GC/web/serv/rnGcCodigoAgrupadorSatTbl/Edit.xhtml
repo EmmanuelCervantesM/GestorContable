@@ -20,7 +20,7 @@
                         <p:inputText id="nombreCuenta" value="#{rnGcCodigoAgrupadorSatTblController.selected.nombreCuenta}" title="#{bundle.EditRnGcCodigoAgrupadorSatTblTitle_nombreCuenta}" required="true" requiredMessage="#{bundle.EditRnGcCodigoAgrupadorSatTblRequiredMessage_nombreCuenta}"/>                      
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcCodigoAgrupadorSatTblController.update}" value="#{bundle.Save}" update="display,:RnGcCodigoAgrupadorSatTblListForm:datalist,:growl" oncomplete="handleSubmit(args, 'RnGcCodigoAgrupadorSatTblEditDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcCodigoAgrupadorSatTblEditDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcCodigoAgrupadorSatTblEditDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

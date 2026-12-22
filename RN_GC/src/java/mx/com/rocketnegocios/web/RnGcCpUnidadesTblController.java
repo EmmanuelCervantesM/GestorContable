@@ -1,11 +1,13 @@
 package mx.com.rocketnegocios.web;
 
 import mx.com.rocketnegocios.entities.RnGcCpUnidadesTbl;
+import mx.com.rocketnegocios.util.UsuarioFirmado;
 import mx.com.rocketnegocios.web.util.JsfUtil;
 import mx.com.rocketnegocios.web.util.JsfUtil.PersistAction;
 import mx.com.rocketnegocios.beans.RnGcCpUnidadesTblFacade;
 
 import java.io.Serializable;
+import java.util.Date;
 import java.util.List;
 import java.util.ResourceBundle;
 import java.util.logging.Level;
@@ -28,6 +30,7 @@ public class RnGcCpUnidadesTblController implements Serializable {
     private List<RnGcCpUnidadesTbl> items = null;
     private List<RnGcCpUnidadesTbl> itemsSelectOne = null;
     private RnGcCpUnidadesTbl selected;
+    private final UsuarioFirmado usuarioFirmado = new UsuarioFirmado();
 
     public RnGcCpUnidadesTblController() {
     }
@@ -44,6 +47,10 @@ public class RnGcCpUnidadesTblController implements Serializable {
     }
 
     protected void initializeEmbeddableKey() {
+        selected.setCreadoPor(usuarioFirmado.obtenerIdUsuario());
+        selected.setFechaCreacion(new Date());
+        selected.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
+        selected.setUltimaFechaActualizacion(new Date());
     }
 
     private RnGcCpUnidadesTblFacade getFacade() {
@@ -78,9 +85,15 @@ public class RnGcCpUnidadesTblController implements Serializable {
         }
     }
 
+    /** El administrador ve todos; las demás cuentas, solo lo suyo (y un despacho, lo de sus contribuyentes). */
+    private List<RnGcCpUnidadesTbl> delAlcance() {
+        return usuarioFirmado.esAdministrador() ? getFacade().findAll()
+                : getFacade().findByCreadoPor(usuarioFirmado.obtenerIdsAlcance());
+    }
+
     public List<RnGcCpUnidadesTbl> getItems() {
         if (items == null) {
-            items = getFacade().findAll();
+            items = delAlcance();
         }
         return items;
     }
@@ -118,12 +131,12 @@ public class RnGcCpUnidadesTblController implements Serializable {
     }
 
     public List<RnGcCpUnidadesTbl> getItemsAvailableSelectMany() {
-        return getFacade().findAll();
+        return delAlcance();
     }
 
     public List<RnGcCpUnidadesTbl> getItemsAvailableSelectOne() {
         if (itemsSelectOne == null) {
-            itemsSelectOne = getFacade().findAll();
+            itemsSelectOne = delAlcance();
         }
         return itemsSelectOne;
     }

@@ -74,7 +74,7 @@
                                     style="width:350px"/>
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcCatalogoCuentasTblController.create}" value="#{bundle.Save}" update="display,:RnGcCatalogoCuentasTblListForm:datalist,:growl"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcCatalogoCuentasTblCreateDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcCatalogoCuentasTblCreateDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

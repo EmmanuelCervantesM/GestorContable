@@ -36,7 +36,7 @@
                         <p:inputText id="palabrasSimilares" value="#{rnGcClaveprodservTblController.selected.palabrasSimilares}" title="#{bundle.EditRnGcClaveprodservTblTitle_palabrasSimilares}" />
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcClaveprodservTblController.update}" value="#{bundle.Save}" update="display,:RnGcClaveprodservTblListForm:datalist,:growl" oncomplete="handleSubmit(args, 'RnGcClaveprodservTblEditDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcClaveprodservTblEditDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcClaveprodservTblEditDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

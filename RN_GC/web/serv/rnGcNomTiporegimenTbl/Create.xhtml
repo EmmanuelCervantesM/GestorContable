@@ -26,7 +26,7 @@
                         <p:calendar id="fechaFinVigencia" pattern="MM/dd/yyyy" value="#{rnGcNomTiporegimenTblController.selected.fechaFinVigencia}" title="#{bundle.EditRnGcNomTiporegimenTblTitle_fechaFinVigencia}"  showOn="button"/>
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcNomTiporegimenTblController.create}" value="#{bundle.Save}" update="display,:RnGcNomTiporegimenTblListForm:datalist,:growl" oncomplete="handleSubmit(args,'RnGcNomTiporegimenTblCreateDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcNomTiporegimenTblCreateDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcNomTiporegimenTblCreateDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

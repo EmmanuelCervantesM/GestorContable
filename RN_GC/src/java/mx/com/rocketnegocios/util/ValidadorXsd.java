@@ -90,9 +90,43 @@ public final class ValidadorXsd {
         return errores;
     }
 
+    /**
+     * Los errores del esquema con el dato que falla. El validador reporta cada valor dos veces: la regla que
+     * no cumple (cvc-pattern-valid, cvc-minInclusive-valid…) y luego cvc-attribute.3, que dice en qué dato;
+     * se deja solo la segunda. Lo que no se reconoce queda como viene.
+     */
+    static List<String> enClaro(List<String> errores) {
+        List<String> claros = new ArrayList<>();
+        int pendientes = 0; // reglas sin el nombre del dato, desde el último error ya explicado
+        for (String error : errores) {
+            List<String> partes = new ArrayList<>();
+            java.util.regex.Matcher m = ENTRE_COMILLAS.matcher(error == null ? "" : error);
+            while (m.find()) {
+                partes.add(m.group(1));
+            }
+            if (error != null && error.startsWith("cvc-attribute.3") && partes.size() >= 3) {
+                while (pendientes > 0) {
+                    claros.remove(claros.size() - 1);
+                    pendientes--;
+                }
+                claros.add("el dato «" + partes.get(1) + "» de «" + partes.get(2) + "» no es válido: «" + partes.get(0) + "»");
+            } else if (error != null && error.startsWith("cvc-complex-type.4") && partes.size() >= 2) {
+                pendientes = 0;
+                claros.add("falta el dato «" + partes.get(0) + "» de «" + partes.get(1) + "»");
+            } else {
+                boolean regla = error != null && error.matches("(?s)cvc-(?!complex-type|attribute|elt|type)[\\w.-]+:.*");
+                pendientes = regla ? pendientes + 1 : 0;
+                claros.add(String.valueOf(error));
+            }
+        }
+        return claros;
+    }
+
+    private static final java.util.regex.Pattern ENTRE_COMILLAS = java.util.regex.Pattern.compile("'([^']*)'");
+
     /** Une los errores en un texto de a lo más {@code max} caracteres, para mensajes y la BD. */
     public static String resumen(List<String> errores, int max) {
-        String texto = "El XML no cumple el esquema del SAT: " + String.join(" | ", errores);
+        String texto = "El XML no cumple el esquema del SAT: " + String.join(" | ", enClaro(errores));
         return texto.length() <= max ? texto : texto.substring(0, Math.max(0, max - 3)) + "...";
     }
 

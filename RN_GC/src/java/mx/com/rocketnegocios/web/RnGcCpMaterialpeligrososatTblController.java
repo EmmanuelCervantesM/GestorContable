@@ -6,6 +6,7 @@ import mx.com.rocketnegocios.web.util.JsfUtil.PersistAction;
 import mx.com.rocketnegocios.beans.RnGcCpMaterialpeligrososatTblFacade;
 
 import java.io.Serializable;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.ResourceBundle;
 import java.util.logging.Level;
@@ -27,6 +28,7 @@ public class RnGcCpMaterialpeligrososatTblController implements Serializable {
     private mx.com.rocketnegocios.beans.RnGcCpMaterialpeligrososatTblFacade ejbFacade;
     private List<RnGcCpMaterialpeligrososatTbl> items = null;
     private RnGcCpMaterialpeligrososatTbl selected;
+    private static final int MAXIMO_COINCIDENCIAS = 30;
 
     public RnGcCpMaterialpeligrososatTblController() {
     }
@@ -107,6 +109,22 @@ public class RnGcCpMaterialpeligrososatTblController implements Serializable {
                 JsfUtil.addErrorMessage(ex, ResourceBundle.getBundle("/Bundle").getString("PersistenceErrorOccured"));
             }
         }
+    }
+
+    /** Coincidencias por clave (número ONU) o por descripción, para capturar el producto. */
+    public List<RnGcCpMaterialpeligrososatTbl> buscar(String texto) {
+        String buscado = texto == null ? "" : texto.trim().toLowerCase();
+        List<RnGcCpMaterialpeligrososatTbl> encontrados = new ArrayList<>();
+        for (RnGcCpMaterialpeligrososatTbl material : getItems()) {
+            if (encontrados.size() == MAXIMO_COINCIDENCIAS) {
+                break;
+            }
+            if (String.valueOf(material.getClave()).toLowerCase().startsWith(buscado)
+                    || String.valueOf(material.getDescripcion()).toLowerCase().contains(buscado)) {
+                encontrados.add(material);
+            }
+        }
+        return encontrados;
     }
 
     public RnGcCpMaterialpeligrososatTbl getRnGcCpMaterialpeligrososatTbl(java.lang.Integer id) {

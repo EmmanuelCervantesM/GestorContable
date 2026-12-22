@@ -22,7 +22,7 @@
                         <p:inputText id="CLocalidad" value="#{rnGcCodigospostalesTblController.selected.CLocalidad}" title="#{bundle.CreateRnGcCodigospostalesTblTitle_CLocalidad}" />
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcCodigospostalesTblController.create}" value="#{bundle.Save}" update="display,:RnGcCodigospostalesTblListForm:datalist,:growl" oncomplete="handleSubmit(args,'RnGcCodigospostalesTblCreateDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcCodigospostalesTblCreateDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcCodigospostalesTblCreateDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

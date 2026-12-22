@@ -123,8 +123,8 @@
                                  var="linea" selectionMode="single" selection="#{rnGcCfdisLineasTblController.selected}"
                                  paginator="true" rowKey="#{linea.id}" rows="10">
 
-                        <p:ajax event="rowSelect" update="editButton"/>
-                        <p:ajax event="rowUnselect" update="editButton"/>
+                        <p:ajax event="rowSelect" update="editButton deleteButton"/>
+                        <p:ajax event="rowUnselect" update="editButton deleteButton"/>
 
                         <p:column headerText="Clave Producto/Servicio">
                             <h:outputText value="#{linea.claveProdServ}"/>
@@ -183,15 +183,13 @@
                             </h:outputText>
                         </p:column>
                         <f:facet name="footer">
-                            <p:commandButton id="editButton" icon="ui-icon-pencil" value="Editar Concepto" update="conceptosEditForm" oncomplete="PF('conceptosEditDialog').show()" disabled="#{empty FacturacionController.lineas}"/>
-                            <p:commandButton id="deleteButton" icon="ui-icon-pencil" value="Eliminar Concepto" update="RnGcCfdisTblEditForm:conceptosList, growl" actionListener="#{FacturacionController.destroyLinea()}"/>
+                            <p:commandButton id="editButton" icon="ui-icon-pencil" value="Editar Concepto" process="@this" update=":conceptosEditForm" oncomplete="PF('conceptosEditDialog').show()" disabled="#{rnGcCfdisLineasTblController.selected == null or not rnGcCfdisLineasTblController.conceptosEditables}"/>
+                            <p:commandButton id="deleteButton" icon="ui-icon-trash" value="Eliminar Concepto" process="@this" update=":RnGcCfdisTblEditForm:conceptosList :RnGcCfdisTblEditForm:growlFactura" actionListener="#{rnGcCfdisLineasTblController.destroy()}" disabled="#{rnGcCfdisLineasTblController.selected == null or not rnGcCfdisLineasTblController.conceptosEditables}"/>
                         </f:facet>
                     </p:dataTable>
                 </p:panel>
-                <h:form id="facturar">
-                    <p:growl id="growlFactura" showDetail="true" life="10000"/>
-                    <p:commandButton value="Facturar" actionListener="#{rnGcCfdisLineasTblController.facturar()}" update="RnGcCfdisTblListForm:datalist, growlFactura"/>
-                </h:form>
+                <p:growl id="growlFactura" showDetail="true" life="10000"/>
+                <p:commandButton id="facturarButton" value="Facturar" actionListener="#{rnGcCfdisLineasTblController.facturar(rnGcCfdisLineasTblController.cfdiId)}" update=":RnGcCfdisTblListForm:datalist growlFactura display conceptosList @this" disabled="#{not rnGcCfdisLineasTblController.conceptosEditables}"/>
             </h:form>
         </p:dialog>
 
@@ -288,7 +286,9 @@
                         </p:selectOneMenu>
 
                         <p:outputLabel value="Descuento1" for="descuento"/>
-                        <p:inputText id="descuento" value="#{rnGcCfdisLineasTblController.selected.descuento}"  style="width: 145px"/>
+                        <p:inputText id="descuento" value="#{rnGcCfdisLineasTblController.selected.descuento}"  style="width: 145px">
+                            <p:ajax update="importeImpuesto importeImpuesto2 importeImpuesto3 importeImpuesto4"/>
+                        </p:inputText>
                     </p:panelGrid>
                     <p:panel header="Impuestos Adicionales" toggleable="true" collapsed="true">
                         <p:panelGrid columns="4">
@@ -406,7 +406,7 @@
                             </p:selectOneMenu>
                         </p:panelGrid>
                     </p:panel>
-                    <p:commandButton id="updateButton" actionListener="#{rnGcCfdisLineasTblController.update()}"  value="Actualizar" update="RnGcCfdisTblEditForm:conceptosList, RnGcCfdisTblListForm:datalist" oncomplete="handleSubmit(args, 'conceptosEditDialog');" disabled="#{rnGcCfdisLineasTblController.selected.cantidad == 0.0}"/>
+                    <p:commandButton id="updateButton" actionListener="#{rnGcCfdisLineasTblController.update()}"  value="Actualizar" update="RnGcCfdisTblEditForm:conceptosList, RnGcCfdisTblEditForm:growlFactura, RnGcCfdisTblListForm:datalist" oncomplete="handleSubmit(args, 'conceptosEditDialog');" disabled="#{rnGcCfdisLineasTblController.selected.cantidad == 0.0}"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

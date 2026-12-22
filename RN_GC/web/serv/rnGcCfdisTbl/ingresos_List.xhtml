@@ -33,8 +33,8 @@
                         <p:ajax event="rowSelect" update="viewButton"/>
                         <p:ajax event="rowUnselect" update="viewButton"/>
                         -->
-                        <p:ajax event="rowSelect" update="viewButton reenviarDocs descargarxml descagaPdf descargaCancelado"/>
-                        <p:ajax event="rowUnselect" update="viewButton reenviarDocs descargarxml descagaPdf descargaCancelado"/>
+                        <p:ajax event="rowSelect" update="viewButton reenviarDocs descargarxml descagaPdf descargaCancelado acusePdf acuseXml"/>
+                        <p:ajax event="rowUnselect" update="viewButton reenviarDocs descargarxml descagaPdf descargaCancelado acusePdf acuseXml"/>
 
                         <f:facet name="header">   <!--______________Busqueda Global____________-->
                             <p:outputPanel>
@@ -145,13 +145,13 @@
                             <f:facet name="header">
                                 <h:outputText value="Estatus"/>
                             </f:facet>
-                            <h:outputText value="#{item.estatus}"/>
+                            <h:outputText value="#{item.estatus}#{empty item.estatusCancelacion ? '' : ' ('}#{item.estatusCancelacion}#{empty item.estatusCancelacion ? '' : ')'}"/>
                         </p:column> 
                         <p:column style="width: 80px" headerText="Cancelar">
                             <p:commandButton style="font-size: 10px !important;" id="cancelButton" value="Cancelar" icon="ui-icon-cancel" title="Cancelar Factura" disabled="#{rnGcCfdisLineasTblController.estadoCFDI(item)}" update="cancelarCfdiForm" oncomplete="PF('cancelCfdiDialog').show()"/>
                         </p:column>
                         <p:column style="width: 80px" headerText="Actualizar">
-                            <p:commandButton style="font-size: 10px !important;" id="refreshButton" value= "Actualizar" icon="ui-icon-refresh" title="Actualizar estatus" disabled="#{rnGcCfdisLineasTblController.estadoCFDI(item)}" update="updateCfdiForm" oncomplete="PF('updateCfdiDialog').show()"/>
+                            <p:commandButton style="font-size: 10px !important;" id="refreshButton" value= "Actualizar" icon="ui-icon-refresh" title="Actualizar estatus" disabled="#{rnGcCfdisLineasTblController.sinConsulta(item)}" update="updateCfdiForm" oncomplete="PF('updateCfdiDialog').show()"/>
                         </p:column>
                         <p:column style="width: 45px" headerText="Abono">
                             <p:link outcome="complementoPago" value="Abonar">
@@ -171,13 +171,23 @@
                             </p:commandButton>
                             <p:commandButton id="descargaCancelado" 
                                         icon="ui-icon-check" 
-                                        value="Descargar Acuse Cancelación" 
-                                        action="#{rnGcCfdisLineasTblController.descargaCancelado2(rnGcCfdisLineasTblController.cfdiId)}"
+                                        value="Descargar PDF Cancelado" 
+                                        actionListener="#{rnGcCfdisLineasTblController.descargaCancelado2(rnGcCfdisLineasTblController.cfdiId)}"
                                         ajax="false"
                                         update="RnGcCfdisTblListForm"
                                         disabled="#{rnGcCfdisLineasTblController.cfdiId.estatus ne 'Cancelado'}">
                            <p:fileDownload value="#{rnGcCfdisLineasTblController.downLoadFileC}"/>
                        </p:commandButton>
+                            <p:commandButton id="acusePdf" icon="ui-icon-document" value="Acuse Cancelación PDF" title="Representación impresa del acuse del SAT"
+                                             actionListener="#{rnGcCfdisLineasTblController.descargarAcuse(true)}" ajax="false"
+                                             disabled="#{rnGcCfdisLineasTblController.cfdiId.estatus ne 'Cancelado'}">
+                                <p:fileDownload value="#{rnGcCfdisLineasTblController.downLoadFileC}"/>
+                            </p:commandButton>
+                            <p:commandButton id="acuseXml" icon="ui-icon-arrowthickstop-1-s" value="Acuse Cancelación XML" title="Acuse con el sello digital del SAT"
+                                             actionListener="#{rnGcCfdisLineasTblController.descargarAcuse(false)}" ajax="false"
+                                             disabled="#{rnGcCfdisLineasTblController.cfdiId.estatus ne 'Cancelado'}">
+                                <p:fileDownload value="#{rnGcCfdisLineasTblController.downLoadFileC}"/>
+                            </p:commandButton>
 
 
 
@@ -255,7 +265,8 @@
                             </f:facet>
                         </p:dataTable>
                         
-                        <p:commandButton actionListener="#{rnGcCfdisLineasTblController.cancelarComplemento()}" ajax="false" value="Cancelar CFDI" update="display, :RnGcCfdisTransaccionesTblListForm:datalist,:growl, :RnGcCfdisTransaccionesTblListForm:datalist:cancelButton" oncomplete="handleSubmit(args,'cancelCfdiDialog');">
+                        <p:commandButton actionListener="#{rnGcCfdisLineasTblController.cancelarComplemento()}" ajax="false" value="Cancelar CFDI"
+                                         onclick="PrimeFaces.monitorDownload(function () {}, function () { location.href = location.pathname; });" update="display, :RnGcCfdisTransaccionesTblListForm:datalist,:growl, :RnGcCfdisTransaccionesTblListForm:datalist:cancelButton" oncomplete="handleSubmit(args,'cancelCfdiDialog');">
                         <p:fileDownload value="#{rnGcCfdisLineasTblController.downLoadFileC}"/>
                         </p:commandButton>
                     </h:panelGroup>
@@ -265,17 +276,7 @@
             <p:dialog id="updateCfdiDlg" widgetVar="updateCfdiDialog" modal="true" resizable="false" appendTo="@(body)" header="Actualizar estatus">
                 <h:form id="updateCfdiForm">
                     <h:panelGroup id="display">
-                        <h:panelGrid columns="4" cellpadding="8">
-                            <h:outputText value="Certificado: " style="font-weight: bold;"/>
-                            <p:selectOneMenu id="certificado" value="#{rnGcCfdisLineasTblController.certificados}" required="true" requiredMessage="El certificado es necesario">
-                                <f:selectItem itemLabel="Selecciona un certificado..."/>
-                                <f:selectItems value="#{rnGcCertificadosTblController.listaCertificadosCsdActivos()}"
-                                               var="certificado"
-                                               itemLabel="#{certificado.nombreCertificado} - #{certificado.numeroCertificado}"
-                                               itemValue="#{certificado}"/>
-                                <p:ajax update="updateCfdiForm"/>
-                            </p:selectOneMenu>
-                        
+                        <h:panelGrid columns="2" cellpadding="8">
                             <h:outputText value="UUID a actualizar: " style="font-weight: bold;"/>
                             <h:outputText value="#{rnGcCfdisLineasTblController.cfdiId.uuid}"/>
                         </h:panelGrid>

@@ -44,6 +44,11 @@ public class RnGcAcusesCancelacionTbl implements Serializable {
     @Column(name = "codigo")
     private String codigo;
 
+    /** Número de serie del CSD con que se pidió la cancelación; el XML del acuse no lo trae. */
+    @Column(name = "numeroCertificado")
+    private String numeroCertificado;
+
+    /** Vacío mientras el SAT no entrega el acuse. */
     @Lob
     @Column(name = "acuseXml")
     private byte[] acuseXml;
@@ -69,6 +74,14 @@ public class RnGcAcusesCancelacionTbl implements Serializable {
 
     public void setCfdiId(RnGcCfdisTbl cfdiId) {
         this.cfdiId = cfdiId;
+    }
+
+    public String getNumeroCertificado() {
+        return numeroCertificado;
+    }
+
+    public void setNumeroCertificado(String numeroCertificado) {
+        this.numeroCertificado = numeroCertificado;
     }
 
     public String getMotivo() {

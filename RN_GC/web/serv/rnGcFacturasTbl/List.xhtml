@@ -16,7 +16,7 @@
         <ui:define name="body">
             <h:form id="RnGcFacturasTblListForm">
                 <p:panel header="#{bundle.ListRnGcFacturasTblTitle}">
-                    <p:dataTable id="datalist" value="#{rnGcFacturasTblController.items}" var="item"
+                    <p:dataTable id="datalist" widgetVar="facturasTable" value="#{rnGcFacturasTblController.items}" var="item"
                                  selectionMode="single" selection="#{rnGcFacturasTblController.selected}"
                                  paginator="true"
                                  rowKey="#{item.id}"

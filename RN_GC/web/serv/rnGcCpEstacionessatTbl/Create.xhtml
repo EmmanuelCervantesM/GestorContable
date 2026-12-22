@@ -40,7 +40,7 @@
                         <p:calendar id="ultimaFechaActualizacion" pattern="MM/dd/yyyy HH:mm:ss" value="#{rnGcCpEstacionessatTblController.selected.ultimaFechaActualizacion}" title="#{bundle.EditRnGcCpEstacionessatTblTitle_ultimaFechaActualizacion}"  showOn="button"/>
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcCpEstacionessatTblController.create}" value="#{bundle.Save}" update="display,:RnGcCpEstacionessatTblListForm:datalist,:growl" oncomplete="handleSubmit(args,'RnGcCpEstacionessatTblCreateDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcCpEstacionessatTblCreateDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcCpEstacionessatTblCreateDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

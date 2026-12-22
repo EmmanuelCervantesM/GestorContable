@@ -131,31 +131,23 @@ public class RnGcTimbresTblFacade extends AbstractFacade<RnGcTimbresTbl> {
             return 0L;
         }
         actualizarTimbresVencidos(usuario);
+        return obtenerTotalTimbresXUsuario(usuario);
+    }
+
+    /** Timbres que el usuario puede usar hoy: el mismo número que ve en su pantalla. Solo consulta. */
+    public long obtenerTotalTimbresXUsuario(RnGcUsuariosTbl usuario) {
+        if (usuario == null) {
+            return 0L;
+        }
         Long total = 0L;
         try {
             total = em.createNamedQuery("RnGcTimbresTbl.SUMTimbresVigentesByUsuario", Long.class)
                     .setParameter("usuarioId", usuario)
                     .getSingleResult();
         } catch (NoResultException ex) {
-            System.out.println("Error en obtenerTotalTimbresVigentesXUsuario: " + ex.getMessage());
-        }
-        return total != null ? total : 0L;
-    }
-
-    public long obtenerTotalTimbresXUsuario(RnGcUsuariosTbl usuario) {
-        if (usuario == null) {
-            return 0L;
-        }
-
-        Long totaltimbres = 0L;
-        try {
-            totaltimbres = em.createNamedQuery("RnGcTimbresTbl.findTotalTimbresByUsuario", Long.class)
-                    .setParameter("usuarioId", usuario)
-                    .getSingleResult();
-        } catch (NoResultException ex) {
             System.out.println("Error en obtenerTotalTimbresXUsuario: " + ex.getMessage());
         }
-        return totaltimbres != null ? totaltimbres : 0L;
+        return total != null ? total : 0L;
     }
 
 }

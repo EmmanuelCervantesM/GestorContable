@@ -31,7 +31,7 @@
                         <h:outputText value="#{bundle.ViewRnGcNomTrabajadorCfdisTblLabel_cfdiId}"/>
                         <h:outputText value="#{rnGcNomTrabajadorCfdisTblController.selected.cfdiId}" title="#{bundle.ViewRnGcNomTrabajadorCfdisTblTitle_cfdiId}"/>
                     </p:panelGrid>
-                    <p:commandButton value="#{bundle.Close}" onclick="RnGcNomTrabajadorCfdisTblViewDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Close}" type="button" onclick="PF('RnGcNomTrabajadorCfdisTblViewDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

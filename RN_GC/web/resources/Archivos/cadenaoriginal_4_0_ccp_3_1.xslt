@@ -4,42 +4,42 @@
 <!-- 
 		En esta sección se define la inclusión de las plantillas de utilerías para colapsar espacios
 	 -->
-<xsl:include href="http://www.sat.gob.mx/sitio_internet/cfd/2/cadenaoriginal_2_0/utilerias.xslt"/>
+<xsl:include href="sat/utilerias.xslt"/>
 <!--  
 		En esta sección se define la inclusión de las demás plantillas de transformación para 
 		la generación de las cadenas originales de los complementos fiscales 
 	 -->
-<xsl:include href="http://www.sat.gob.mx/sitio_internet/cfd/donat/donat11.xslt"/>
-<xsl:include href="http://www.sat.gob.mx/sitio_internet/cfd/divisas/divisas.xslt"/>
-<xsl:include href="http://www.sat.gob.mx/sitio_internet/cfd/implocal/implocal.xslt"/>
-<xsl:include href="http://www.sat.gob.mx/sitio_internet/cfd/leyendasFiscales/leyendasFisc.xslt"/>
-<xsl:include href="http://www.sat.gob.mx/sitio_internet/cfd/pfic/pfic.xslt"/>
-<xsl:include href="http://www.sat.gob.mx/sitio_internet/cfd/TuristaPasajeroExtranjero/TuristaPasajeroExtranjero.xslt"/>
-<xsl:include href="http://www.sat.gob.mx/sitio_internet/cfd/nomina/nomina12.xslt"/>
-<xsl:include href="http://www.sat.gob.mx/sitio_internet/cfd/cfdiregistrofiscal/cfdiregistrofiscal.xslt"/>
-<xsl:include href="http://www.sat.gob.mx/sitio_internet/cfd/pagoenespecie/pagoenespecie.xslt"/>
-<xsl:include href="http://www.sat.gob.mx/sitio_internet/cfd/aerolineas/aerolineas.xslt"/>
-<xsl:include href="http://www.sat.gob.mx/sitio_internet/cfd/valesdedespensa/valesdedespensa.xslt"/>
-<xsl:include href="http://www.sat.gob.mx/sitio_internet/cfd/notariospublicos/notariospublicos.xslt"/>
-<xsl:include href="http://www.sat.gob.mx/sitio_internet/cfd/vehiculousado/vehiculousado.xslt"/>
-<xsl:include href="http://www.sat.gob.mx/sitio_internet/cfd/servicioparcialconstruccion/servicioparcialconstruccion.xslt"/>
-<xsl:include href="http://www.sat.gob.mx/sitio_internet/cfd/renovacionysustitucionvehiculos/renovacionysustitucionvehiculos.xslt"/>
-<xsl:include href="http://www.sat.gob.mx/sitio_internet/cfd/certificadodestruccion/certificadodedestruccion.xslt"/>
-<xsl:include href="http://www.sat.gob.mx/sitio_internet/cfd/arteantiguedades/obrasarteantiguedades.xslt"/>
-<xsl:include href="http://www.sat.gob.mx/sitio_internet/cfd/ComercioExterior11/ComercioExterior11.xslt"/>
-<xsl:include href="http://www.sat.gob.mx/sitio_internet/cfd/ComercioExterior20/ComercioExterior20.xslt"/>
-<xsl:include href="http://www.sat.gob.mx/sitio_internet/cfd/ine/ine11.xslt"/>
-<xsl:include href="http://www.sat.gob.mx/sitio_internet/cfd/iedu/iedu.xslt"/>
-<xsl:include href="http://www.sat.gob.mx/sitio_internet/cfd/ventavehiculos/ventavehiculos11.xslt"/>
-<xsl:include href="http://www.sat.gob.mx/sitio_internet/cfd/detallista/detallista.xslt"/>
-<xsl:include href="http://www.sat.gob.mx/sitio_internet/cfd/EstadoDeCuentaCombustible/ecc12.xslt"/>
-<xsl:include href="http://www.sat.gob.mx/sitio_internet/cfd/consumodecombustibles/consumodeCombustibles11.xslt"/>
-<xsl:include href="http://www.sat.gob.mx/sitio_internet/cfd/GastosHidrocarburos10/GastosHidrocarburos10.xslt"/>
-<xsl:include href="http://www.sat.gob.mx/sitio_internet/cfd/IngresosHidrocarburos10/IngresosHidrocarburos.xslt"/>
-<xsl:include href="http://www.sat.gob.mx/sitio_internet/cfd/CartaPorte/CartaPorte20.xslt"/>
-<xsl:include href="http://www.sat.gob.mx/sitio_internet/cfd/Pagos/Pagos20.xslt"/>
-<xsl:include href="http://www.sat.gob.mx/sitio_internet/cfd/CartaPorte/CartaPorte30.xslt"/>
-<xsl:include href="http://www.sat.gob.mx/sitio_internet/cfd/CartaPorte/CartaPorte31.xslt"/>
+<xsl:include href="sat/donat11.xslt"/>
+<xsl:include href="sat/divisas.xslt"/>
+<xsl:include href="sat/implocal.xslt"/>
+<xsl:include href="sat/leyendasFisc.xslt"/>
+<xsl:include href="sat/pfic.xslt"/>
+<xsl:include href="sat/TuristaPasajeroExtranjero.xslt"/>
+<xsl:include href="sat/nomina12.xslt"/>
+<xsl:include href="sat/cfdiregistrofiscal.xslt"/>
+<xsl:include href="sat/pagoenespecie.xslt"/>
+<xsl:include href="sat/aerolineas.xslt"/>
+<xsl:include href="sat/valesdedespensa.xslt"/>
+<xsl:include href="sat/notariospublicos.xslt"/>
+<xsl:include href="sat/vehiculousado.xslt"/>
+<xsl:include href="sat/servicioparcialconstruccion.xslt"/>
+<xsl:include href="sat/renovacionysustitucionvehiculos.xslt"/>
+<xsl:include href="sat/certificadodedestruccion.xslt"/>
+<xsl:include href="sat/obrasarteantiguedades.xslt"/>
+<xsl:include href="sat/ComercioExterior11.xslt"/>
+<xsl:include href="sat/ComercioExterior20.xslt"/>
+<xsl:include href="sat/ine11.xslt"/>
+<xsl:include href="sat/iedu.xslt"/>
+<xsl:include href="sat/ventavehiculos11.xslt"/>
+<xsl:include href="sat/detallista.xslt"/>
+<xsl:include href="sat/ecc12.xslt"/>
+<xsl:include href="sat/consumodeCombustibles11.xslt"/>
+<xsl:include href="sat/GastosHidrocarburos10.xslt"/>
+<xsl:include href="sat/IngresosHidrocarburos.xslt"/>
+<xsl:include href="sat/CartaPorte20.xslt"/>
+<xsl:include href="sat/Pagos20.xslt"/>
+<xsl:include href="sat/CartaPorte30.xslt"/>
+<xsl:include href="sat/CartaPorte31.xslt"/>
 <!--  Aquí iniciamos el procesamiento de la cadena original con su | inicial y el terminador ||  -->
 <xsl:template match="/">|<xsl:apply-templates select="/cfdi:Comprobante"/>||</xsl:template>
 <!--   Aquí iniciamos el procesamiento de los datos incluidos en el comprobante  -->

@@ -130,6 +130,35 @@ public final class SubsidioEmpleoNomina {
         return resultado;
     }
 
+    /**
+     * Renglón del recibo con los otros pagos (van en el total) y el subsidio que se restó del ISR, solo
+     * informativo: en el XML su importe es 0. Lo que está en cero no se imprime.
+     *
+     * @return el texto, o {@code null} si no hay nada que decir
+     */
+    public static String textoRecibo(List<RnGcNomSolicitudesLineasTbl> otrosPagos, List<RnGcNomSolicitudesLineasTbl> deducciones) {
+        List<String> partes = new ArrayList<>();
+        java.text.DecimalFormat pesos = new java.text.DecimalFormat("$#,##0.00", java.text.DecimalFormatSymbols.getInstance(java.util.Locale.US));
+        if (otrosPagos != null) {
+            for (RnGcNomSolicitudesLineasTbl o : otrosPagos) {
+                if (!esSubsidio(o) && importe(o).signum() != 0) {
+                    String concepto = o.getTipoConcepto() != null && !o.getTipoConcepto().trim().isEmpty() ? o.getTipoConcepto().trim()
+                            : o.getTipoOtroPagoId() == null ? "" : o.getTipoOtroPagoId().getDescripcion();
+                    partes.add((o.getTipoOtroPagoId() == null ? "" : o.getTipoOtroPagoId().getCveTipoOtroPago() + " ")
+                            + concepto + ": " + pesos.format(dos(importe(o))));
+                }
+            }
+        }
+        String texto = partes.isEmpty() ? "" : "Otros pagos (incluidos en el total): " + String.join("; ", partes) + ".";
+        BigDecimal aplicado = totalDeducciones(deducciones)
+                .subtract(totalDeducciones(deducciones(deducciones, subsidioCausado(otrosPagos))));
+        if (aplicado.signum() > 0) {
+            texto += (texto.isEmpty() ? "" : "\n") + "Subsidio para el empleo aplicado al ISR: " + pesos.format(aplicado)
+                    + " (informativo, ya restado del ISR).";
+        }
+        return texto.isEmpty() ? null : texto;
+    }
+
     /** TotalDeducciones: la suma de las deducciones que van en el XML. */
     public static BigDecimal totalDeducciones(List<RnGcNomSolicitudesLineasTbl> deducciones) {
         BigDecimal total = BigDecimal.ZERO;
@@ -158,6 +187,9 @@ public final class SubsidioEmpleoNomina {
         c.setTipoIncapacidadId(d.getTipoIncapacidadId());
         c.setTipoOtroPagoId(d.getTipoOtroPagoId());
         c.setDiasIncapacidad(d.getDiasIncapacidad());
+        c.setDiasHorasExtra(d.getDiasHorasExtra());
+        c.setHorasExtra(d.getHorasExtra());
+        c.setTipoHorasId(d.getTipoHorasId());
         return c;
     }
 }

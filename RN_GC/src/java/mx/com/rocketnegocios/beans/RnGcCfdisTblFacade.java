@@ -150,6 +150,16 @@ public class RnGcCfdisTblFacade extends AbstractFacade<RnGcCfdisTbl> {
         return listaRecibidos;
     }
 
+    /**
+     * CFDI del receptor que otro CFDI puede relacionar. Entran también los ya pagados (una devolución puede ser
+     * posterior al pago) y los cargados desde su XML, que no tienen estatus.
+     */
+    public List<RnGcCfdisTbl> obtenerParaRelacionar(String rfcReceptor) {
+        return em.createNamedQuery("RnGcCfdisTbl.findParaRelacionar", RnGcCfdisTbl.class)
+                .setParameter("rfcReceptor", rfcReceptor)
+                .getResultList();
+    }
+
     public List<RnGcCfdisTbl> obtenerCfdisParaComplementos(String rfcReceptor) {
         List<RnGcCfdisTbl> listaCfdis = null;
         try {
@@ -266,12 +276,30 @@ public class RnGcCfdisTblFacade extends AbstractFacade<RnGcCfdisTbl> {
     public List<RnGcCfdisTbl> obtenerCreadoPorLista(List<Integer> ids) {
         List<RnGcCfdisTbl> lista = null; 
         try {
-            lista = em.createQuery("SELECT r FROM RnGcCfdsTbl r WHERE r r.creadoPor IN :ids", RnGcCfdisTbl.class).setParameter("ids", ids).getResultList();
+            lista = em.createQuery("SELECT r FROM RnGcCfdisTbl r WHERE r.creadoPor IN :ids", RnGcCfdisTbl.class).setParameter("ids", ids).getResultList();
         } catch (NoResultException ex) {
             System.out.println("No hay CFDIs para ese grupo de ususarios");
         }
         return lista;
     }
+    /** Ingresos que el usuario guardó sin timbrar. */
+    public List<RnGcCfdisTbl> obtenerIngresosGuardados(int creadoPor) {
+        return em.createQuery("SELECT r FROM RnGcCfdisTbl r WHERE r.creadoPor = :creadoPor AND r.uuid IS NULL"
+                + " AND r.estatus = 'Guardado' AND r.tipoComprobante = 'I'", RnGcCfdisTbl.class)
+                .setParameter("creadoPor", creadoPor)
+                .getResultList();
+    }
+
+    /** CFDI del usuario que se mandaron al PAC y no regresaron timbre. Los recibos del lote se reenvían en Nómina. */
+    public List<RnGcCfdisTbl> obtenerSinRespuesta(int creadoPor) {
+        return em.createQuery("SELECT r FROM RnGcCfdisTbl r WHERE r.creadoPor = :creadoPor AND r.uuid IS NULL"
+                + " AND r.estatus = :estatus AND NOT EXISTS"
+                + " (SELECT t FROM RnGcNomTrabajadorCfdisTbl t WHERE t.cfdiId = r)", RnGcCfdisTbl.class)
+                .setParameter("creadoPor", creadoPor)
+                .setParameter("estatus", mx.com.rocketnegocios.util.TimbradoUtil.SIN_RESPUESTA)
+                .getResultList();
+    }
+
     public List<RnGcCfdisTbl> obtenerEmitidosPorRfcs(List<String> rfcs) {
         List<RnGcCfdisTbl> lista = null; 
         try {

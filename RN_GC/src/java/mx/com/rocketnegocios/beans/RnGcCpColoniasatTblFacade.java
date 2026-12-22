@@ -44,6 +44,12 @@ public class RnGcCpColoniasatTblFacade extends AbstractFacade<RnGcCpColoniasatTb
         return cod;
     }
     
+    public List<String> codigosPostales(String inicial, String fin) {
+        return em.createQuery("SELECT DISTINCT r.codigoPostal FROM RnGcCpColoniasatTbl r"
+                + " WHERE r.codigoPostal >= :inicial AND r.codigoPostal <= :fin ORDER BY r.codigoPostal", String.class)
+                .setParameter("inicial", inicial).setParameter("fin", fin).getResultList();
+    }
+
     public List<RnGcCpColoniasatTbl> obtenerXcpFI(String inicial, String finals){
         List<RnGcCpColoniasatTbl> lista = null;
         try {

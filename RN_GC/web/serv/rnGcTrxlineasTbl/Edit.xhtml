@@ -38,7 +38,7 @@
                         <p:inputText id="tipoTasa" value="#{rnGcTrxlineasTblController.selected.tipoTasa}" title="#{bundle.EditRnGcTrxlineasTblTitle_tipoTasa}" required="true" requiredMessage="#{bundle.EditRnGcTrxlineasTblRequiredMessage_tipoTasa}"/>                        
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcTrxlineasTblController.update}" value="#{bundle.Save}" update="display,:RnGcTrxlineasTblListForm:datalist,:growl" oncomplete="handleSubmit(args, 'RnGcTrxlineasTblEditDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcTrxlineasTblEditDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcTrxlineasTblEditDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

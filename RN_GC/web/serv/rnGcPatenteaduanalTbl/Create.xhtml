@@ -24,7 +24,7 @@
                         <p:inputText id="versionCatalogo" value="#{rnGcPatenteaduanalTblController.selected.versionCatalogo}" title="#{bundle.CreateRnGcPatenteaduanalTblTitle_versionCatalogo}" />
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcPatenteaduanalTblController.create}" value="#{bundle.Save}" update="display,:RnGcPatenteaduanalTblListForm:datalist,:growl" oncomplete="handleSubmit(args,'RnGcPatenteaduanalTblCreateDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcPatenteaduanalTblCreateDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcPatenteaduanalTblCreateDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

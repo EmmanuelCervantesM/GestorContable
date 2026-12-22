@@ -70,7 +70,7 @@
                     <br/>                                        
                     <p:commandButton actionListener="#{rnGcTransaccionesTblController.create}" value="#{bundle.Save}" update="display,:RnGcTransaccionesTblListForm:datalist,:growl" oncomplete="handleSubmit(args,'RnGcTransaccionesTblCreateDialog');"/>
                     <p:commandButton actionListener="#{rnGcTransaccionesTblController.addRow()}" value="#{bundle.Add}" process="@this" oncomplete="PF('concepto').addRow();" />
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcTransaccionesTblCreateDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcTransaccionesTblCreateDialog').hide()"/>
 
             </h:form>
         </p:dialog>

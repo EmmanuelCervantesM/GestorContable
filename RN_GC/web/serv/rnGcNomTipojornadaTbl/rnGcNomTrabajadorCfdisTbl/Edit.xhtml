@@ -38,7 +38,7 @@
                         </p:selectOneMenu>
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcNomTrabajadorCfdisTblController.update}" value="#{bundle.Save}" update="display,:RnGcNomTrabajadorCfdisTblListForm:datalist,:growl" oncomplete="handleSubmit(args, 'RnGcNomTrabajadorCfdisTblEditDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcNomTrabajadorCfdisTblEditDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcNomTrabajadorCfdisTblEditDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

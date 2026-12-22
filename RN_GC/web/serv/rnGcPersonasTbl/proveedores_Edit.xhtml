@@ -42,7 +42,7 @@
                     <p:inputText id="edad" value="#{rnGcPersonas_proveedoresTblController.selected.edad}" title="#{bundle.EditRnGcPersonasTblTitle_edad}" />                   
                 </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcPersonas_proveedoresTblController.update}" value="#{bundle.Save}" update="display,:RnGcPersonasTblListForm,:growl" oncomplete="handleSubmit(args, 'RnGcPersonasTblEditDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcPersonasTblEditDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcPersonasTblEditDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

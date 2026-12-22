@@ -109,10 +109,10 @@ public class RnGcCpOrigendestinoTbl implements Serializable {
     @Size(max = 100)
     @Column(name = "calle")
     private String calle;
-    @Size(max = 10)
+    @Size(max = 25)
     @Column(name = "noExt")
     private String noExt;
-    @Size(max = 10)
+    @Size(max = 25)
     @Column(name = "noInt")
     private String noInt;
     @OneToMany(mappedBy = "destinoId")

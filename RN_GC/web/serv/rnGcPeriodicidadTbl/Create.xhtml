@@ -26,7 +26,7 @@
                         <p:inputText id="versioCatalogo" value="#{rnGcPeriodicidadTblController.selected.versioCatalogo}" title="#{bundle.CreateRnGcPeriodicidadTblTitle_versioCatalogo}" />
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcPeriodicidadTblController.create}" value="#{bundle.Save}" update="display,:RnGcPeriodicidadTblListForm:datalist,:growl" oncomplete="handleSubmit(args,'RnGcPeriodicidadTblCreateDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcPeriodicidadTblCreateDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcPeriodicidadTblCreateDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

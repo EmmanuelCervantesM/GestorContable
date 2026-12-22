@@ -13,7 +13,9 @@
                 <h:panelGroup id="display">
                     <p:panelGrid columns="4" rendered="#{rnGcPersonas_clientesTblController.selected != null}">
                         <p:outputLabel value="RFC" for="rfc" />
-                        <p:inputText id="rfc" value="#{rnGcPersonas_clientesTblController.selected.rfc}"  title="#{bundle.CreateRnGcPersonasTblTitle_rfc}" required="true" requiredMessage="#{bundle.CreateRnGcPersonasTblRequiredMessage_rfc}"/>
+                        <p:inputText id="rfc" value="#{rnGcPersonas_clientesTblController.selected.rfc}"  title="#{bundle.CreateRnGcPersonasTblTitle_rfc}" required="true" requiredMessage="#{bundle.CreateRnGcPersonasTblRequiredMessage_rfc}">
+                            <p:ajax listener="#{rnGcPersonas_clientesTblController.elegirRfc()}" update="nombre regimen uso codigoPostal numRegIdTrib"/>
+                        </p:inputText>
                         <p:outputLabel value="#{bundle.CreateRnGcPersonasTblLabel_nombre}" for="nombre" />
                         <p:inputText id="nombre" value="#{rnGcPersonas_clientesTblController.selected.nombre}" style="width: 500px" title="#{bundle.CreateRnGcPersonasTblTitle_nombre}" required="true" requiredMessage="#{bundle.CreateRnGcPersonasTblRequiredMessage_nombre}"/>
                         <p:outputLabel value="#{bundle.CreateRnGcPersonasTblLabel_telefono}" for="telefono" />
@@ -68,6 +70,8 @@
                                                itemValue="#{paisItem.CPais} - #{paisItem.descripcion}"/>
                                 <p:ajax update="estado codigoPostal"/>
                             </p:selectOneMenu>
+                            <p:outputLabel value="Registro fiscal extranjero" for="numRegIdTrib" />
+                            <p:inputText id="numRegIdTrib" maxlength="40" style="width: 160px" value="#{rnGcPersonas_clientesTblController.selected.numRegIdTrib}" disabled="#{not rnGcPersonas_clientesTblController.extranjero}" title="Solo con RFC XEXX010101000; es opcional"/>
                             <p:outputLabel value="#{bundle.CreateRnGcPersonasTblLabel_estado}" for="estado" />
                             <p:selectOneMenu id="estado" style="width: 160px" filter="true" filterMatchMode="contains" value="#{rnGcPersonas_clientesTblController.selected.estado}" title="#{bundle.CreateRnGcPersonasTblTitle_estado}" required="true" requiredMessage="#{bundle.CreateRnGcPersonasTblRequiredMessage_estado}">
                                 <f:selectItem itemLabel="#{bundle.SelectOneMessage}"/>
@@ -82,7 +86,7 @@
                             <p:outputLabel value="#{bundle.CreateRnGcPersonasTblLabel_localidad}" for="localidad" />
                             <p:inputText id="localidad" style="width: 160px" value="#{rnGcPersonas_clientesTblController.selected.localidad}" title="#{bundle.CreateRnGcPersonasTblTitle_localidad}"/>
                             <p:outputLabel value="#{bundle.CreateRnGcPersonasTblLabel_codigoPostal}" for="codigoPostal" />
-                            <p:selectOneMenu id="codigoPostal" filter="true" filterMatchMode="contains" style="width: 145px" value="#{rnGcPersonas_clientesTblController.selected.codigoPostal}" required="true" requiredMessage="#{bundle.CreateRnGcPersonasTblRequiredMessage_codigoPostal}">
+                            <p:selectOneMenu id="codigoPostal" filter="true" filterMatchMode="contains" style="width: 145px" value="#{rnGcPersonas_clientesTblController.selected.codigoPostal}" required="#{not rnGcPersonas_clientesTblController.rfcGenerico}" requiredMessage="#{bundle.CreateRnGcPersonasTblRequiredMessage_codigoPostal}">
                                 <f:selectItem itemLabel="#{bundle.SelectOneMessage}"/>
                                 <f:selectItems value="#{rnGcCodigospostalesTblController.obetenerCodigosPorEstado(rnGcPersonas_clientesTblController.selected.estado)}"
                                                var="codPostal"
@@ -106,7 +110,7 @@
                     -->
                     <p:remoteCommand name="refrescarListaClientes" process="@this" update=":RnGcPersonasTblListForm"/>
                     <p:commandButton actionListener="#{rnGcPersonas_clientesTblController.create()}" value="#{bundle.Save}" update="display,:growl" oncomplete="handleSubmit(args,'RnGcPersonasTblCreateDialog'); if (!args.validationFailed) { refrescarListaClientes(); }"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcPersonasTblCreateDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcPersonasTblCreateDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

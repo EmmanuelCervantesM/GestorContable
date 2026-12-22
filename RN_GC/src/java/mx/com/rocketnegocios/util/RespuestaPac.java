@@ -12,6 +12,7 @@ import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.Map;
 import javax.imageio.ImageIO;
 import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilder;
@@ -48,6 +49,9 @@ public final class RespuestaPac {
         private String rfcReceptor;
         private String total;
         private String sello;
+        private String version;
+        private String leyenda;
+        private String noCertificado;
 
         public String getUuid() {
             return uuid;
@@ -88,6 +92,11 @@ public final class RespuestaPac {
         public String getSello() {
             return sello;
         }
+
+        /** Número de serie del CSD del emisor. */
+        public String getNoCertificado() {
+            return noCertificado;
+        }
     }
 
     /**
@@ -127,7 +136,10 @@ public final class RespuestaPac {
         t.fechaTimbrado = tfd.getAttribute("FechaTimbrado");
         t.selloCfd = tfd.getAttribute("SelloCFD");
         t.rfcProvCertif = tfd.getAttribute("RfcProvCertif");
+        t.version = tfd.getAttribute("Version");
+        t.leyenda = tfd.getAttribute("Leyenda");
         Element comprobante = doc.getDocumentElement();
+        t.noCertificado = comprobante.getAttribute("NoCertificado");
         t.total = comprobante.getAttribute("Total");
         t.sello = comprobante.getAttribute("Sello");
         t.rfcEmisor = atributoDeHijo(comprobante, "Emisor", "Rfc");
@@ -135,17 +147,40 @@ public final class RespuestaPac {
         return t;
     }
 
+    /**
+     * Cadena original del complemento de certificación digital del SAT, que la regla 2.7.1.7, fracción
+     * V, de la RMF pide en el impreso. Lleva los datos del timbre en el orden de
+     * {@code cadenaoriginal_TFD_1_1.xslt}: la leyenda es opcional y los espacios se normalizan.
+     */
+    public static String cadenaOriginal(Timbre timbre) {
+        if (timbre == null) {
+            return null;
+        }
+        StringBuilder cadena = new StringBuilder("|");
+        for (String dato : new String[]{timbre.version, timbre.uuid, timbre.fechaTimbrado, timbre.rfcProvCertif}) {
+            cadena.append('|').append(normalizar(dato));
+        }
+        if (!normalizar(timbre.leyenda).isEmpty()) {
+            cadena.append('|').append(normalizar(timbre.leyenda));
+        }
+        return cadena.append('|').append(normalizar(timbre.selloCfd))
+                .append('|').append(normalizar(timbre.noCertificadoSat)).append("||").toString();
+    }
+
+    private static String normalizar(String dato) {
+        return dato == null ? "" : dato.trim().replaceAll("\\s+", " ");
+    }
+
+    /** Pone en el reporte los datos de la certificación que se leen del XML timbrado. */
+    public static void ponerEnReporte(Map<String, Object> parametros, String xmlTimbrado) {
+        Timbre timbre = leer(xmlTimbrado);
+        parametros.put("cadenaOriginal", cadenaOriginal(timbre));
+        parametros.put("noCertificadoEmisor", timbre == null ? null : timbre.noCertificado);
+    }
+
     private static String atributoDeHijo(Element comprobante, String hijo, String atributo) {
         NodeList nodos = comprobante.getElementsByTagNameNS(NS_CFDI, hijo);
         return nodos.getLength() == 0 ? "" : ((Element) nodos.item(0)).getAttribute(atributo);
-    }
-
-    /**
-     * F1: al reenviar el mismo XML sellado, el PAC regresa el timbre que ya tenía, marcado «CFDI
-     * previamente timbrado», y no lo cobra.
-     */
-    public static boolean esPreviamenteTimbrado(String resultado) {
-        return resultado != null && resultado.toLowerCase().contains("previamente timbrado");
     }
 
     /**
@@ -188,7 +223,7 @@ public final class RespuestaPac {
         }
     }
 
-    private static byte[] generarQr(String contenido) {
+    static byte[] generarQr(String contenido) {
         try {
             Image awt = new BarcodeQRCode(contenido, 300, 300, null).createAwtImage(Color.BLACK, Color.WHITE);
             BufferedImage imagen = new BufferedImage(awt.getWidth(null), awt.getHeight(null), BufferedImage.TYPE_INT_RGB);

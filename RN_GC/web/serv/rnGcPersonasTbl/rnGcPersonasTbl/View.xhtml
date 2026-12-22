@@ -59,7 +59,7 @@
                         <h:outputText value="#{bundle.ViewRnGcPersonasTblLabel_tipoPersonaId}"/>
                         <h:outputText value="#{rnGcPersonasTblController.selected.tipoPersonaId}" title="#{bundle.ViewRnGcPersonasTblTitle_tipoPersonaId}"/>
                     </p:panelGrid>
-                    <p:commandButton value="#{bundle.Close}" onclick="RnGcPersonasTblViewDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Close}" type="button" onclick="PF('RnGcPersonasTblViewDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

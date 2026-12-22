@@ -23,7 +23,7 @@
                             <f:convertDateTime pattern="dd/MM/yyyy" />
                         </h:outputText>
                     </p:panelGrid>
-                    <p:commandButton value="#{bundle.Close}" onclick="RnGcTipofactorTblViewDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Close}" type="button" onclick="PF('RnGcTipofactorTblViewDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

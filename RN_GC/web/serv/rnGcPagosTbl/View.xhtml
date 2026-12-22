@@ -67,7 +67,7 @@
                         <h:outputText value="#{bundle.ViewRnGcPagosTblLabel_rngcfacturastblId1}"/>
                         <h:outputText value="#{rnGcPagosTblController.selected.rngcfacturastblId1}" title="#{bundle.ViewRnGcPagosTblTitle_rngcfacturastblId1}"/>
                     </p:panelGrid>
-                    <p:commandButton value="#{bundle.Close}" onclick="RnGcPagosTblViewDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Close}" type="button" onclick="PF('RnGcPagosTblViewDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

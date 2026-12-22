@@ -53,7 +53,7 @@ public class RnGcCatalogosusosTbl implements Serializable {
     private Integer id;
     @Basic(optional = false)
     @NotNull
-    @Size(min = 1, max = 3)
+    @Size(min = 1, max = 4)
     @Column(name = "c_UsoCFDI")
     private String cUsoCFDI;
     @Basic(optional = false)

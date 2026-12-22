@@ -67,7 +67,7 @@
                     <br/>                       
                     
                     <p:commandButton actionListener="#{rnGcFacturasTblController.create}" value="#{bundle.Save}" update="display,:RnGcFacturasTblListForm:datalist,:growl" oncomplete="handleSubmit(args,'RnGcFacturasTblCreateDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcFacturasTblCreateDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcFacturasTblCreateDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

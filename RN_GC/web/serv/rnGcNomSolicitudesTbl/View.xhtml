@@ -25,7 +25,7 @@
                         <h:outputText value="#{bundle.ViewRnGcNomSolicitudesTblLabel_periodoNominaId}"/>
                         <h:outputText value="#{rnGcNomSolicitudesTblController.selected.periodoNominaId}" title="#{bundle.ViewRnGcNomSolicitudesTblTitle_periodoNominaId}"/>
                     </p:panelGrid>
-                    <p:commandButton value="#{bundle.Close}" onclick="RnGcNomSolicitudesTblViewDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Close}" type="button" onclick="PF('RnGcNomSolicitudesTblViewDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

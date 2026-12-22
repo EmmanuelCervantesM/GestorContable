@@ -161,6 +161,10 @@ public final class SeparacionIndemnizacionNomina {
         c.ingresoNoAcumulable = dos(noAcumulableCapturado != null ? noAcumulableCapturado
                 : c.gravado.subtract(c.ultimoSueldoMensOrd).max(BigDecimal.ZERO));
         BigDecimal uma = fin == null ? null : umaDiaria(fin);
+        if (uma == null && fin != null && c.exento.signum() > 0) {
+            c.aviso = "el sistema no tiene la UMA vigente en la fecha de pago, así que no revisó si el exento de la indemnización ("
+                    + dos(c.exento).toPlainString() + ") pasa de 90 UMA por año de servicio (art. 93, fr. XIII LISR). Revíselo a mano.";
+        }
         if (uma != null) {
             BigDecimal maximo = dos(NOVENTA.multiply(uma).multiply(new BigDecimal(c.numAnosServicio)));
             if (c.exento.compareTo(maximo) > 0) {
