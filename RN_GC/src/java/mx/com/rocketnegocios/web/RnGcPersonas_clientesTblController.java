@@ -1,5 +1,8 @@
 package mx.com.rocketnegocios.web;
 
+import mx.com.rocketnegocios.entities.RnGcCatalogosusosTbl;
+import mx.com.rocketnegocios.entities.RnGcRegimenfiscalTbl;
+import mx.com.rocketnegocios.util.RfcGenerico;
 import mx.com.rocketnegocios.entities.RnGcPersonasTbl;
 import mx.com.rocketnegocios.web.util.JsfUtil;
 import mx.com.rocketnegocios.web.util.JsfUtil.PersistAction;
@@ -34,6 +37,12 @@ import mx.com.rocketnegocios.util.listanegra.CoincidenciaListaNegra;
 @ManagedBean(name = "rnGcPersonas_clientesTblController")
 @SessionScoped
 public class RnGcPersonas_clientesTblController implements Serializable {
+
+    @EJB
+    private mx.com.rocketnegocios.beans.RnGcRegimenfiscalTblFacade regimenFacade;
+
+    @EJB
+    private mx.com.rocketnegocios.beans.RnGcCatalogosusosTblFacade usosFacade;
 
     @EJB
     private RnGcTipospersonasTblFacade rnGcTipospersonasTblFacade;
@@ -82,6 +91,32 @@ public class RnGcPersonas_clientesTblController implements Serializable {
         selected.setUsuarioId(usuarioFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario()));
         selected.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
         selected.setUltimaFechaActualizacion(new Date());
+    }
+
+    public boolean isRfcGenerico() {
+        return selected != null && RfcGenerico.es(selected.getRfc());
+    }
+
+    public boolean isExtranjero() {
+        return selected != null && RfcGenerico.esExtranjero(selected.getRfc());
+    }
+
+    /** Con RFC genérico propone los datos que fija el SAT: régimen 616, uso S01 y, con XAXX, el nombre. */
+    public void elegirRfc() {
+        if (!isRfcGenerico()) {
+            return;
+        }
+        selected.setNombre(RfcGenerico.nombre(selected.getRfc(), selected.getNombre()));
+        for (RnGcRegimenfiscalTbl regimen : regimenFacade.findAll()) {
+            if (RfcGenerico.REGIMEN.equals(String.valueOf(regimen.getClaveRegimenFiscal()))) {
+                selected.setRegimenFiscalId(regimen);
+            }
+        }
+        for (RnGcCatalogosusosTbl uso : usosFacade.findAll()) {
+            if (RfcGenerico.USO.equals(uso.getCUsoCFDI())) {
+                selected.setUsocfdiId(uso);
+            }
+        }
     }
 
     protected void initializeEmbeddableKey() {
