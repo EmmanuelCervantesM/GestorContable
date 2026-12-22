@@ -41,21 +41,42 @@ public class RnGcAcusesCancelacionTblFacade extends AbstractFacade<RnGcAcusesCan
     }
 
     /**
-     * Guarda el acuse en su propia transacción: si falla (por ejemplo, falta la
-     * tabla), la cancelación ya registrada en el CFDI no se revierte.
+     * Guarda la solicitud de cancelación y su acuse en su propia transacción: si falla (por ejemplo, falta
+     * la tabla), la cancelación ya registrada en el CFDI no se revierte. Si el SAT todavía no entrega el
+     * acuse, {@code acuseXml} va en {@code null}: así no se pierden el motivo ni el folio, que el XML no
+     * trae. Cuando llega, completa esa misma fila.
      */
     @TransactionAttribute(TransactionAttributeType.REQUIRES_NEW)
     public void guardar(RnGcCfdisTbl cfdi, String motivo, String folioSustitucion, String codigo,
-            String acuseXml, int usuarioId) {
-        RnGcAcusesCancelacionTbl acuse = new RnGcAcusesCancelacionTbl();
-        acuse.setCfdiId(em.getReference(RnGcCfdisTbl.class, cfdi.getId()));
-        acuse.setMotivo(motivo);
-        acuse.setFolioSustitucion(folioSustitucion == null || folioSustitucion.isEmpty() ? null : folioSustitucion);
-        acuse.setCodigo(codigo);
-        acuse.setAcuseXml(acuseXml.getBytes(StandardCharsets.UTF_8));
-        acuse.setCreadoPor(usuarioId);
+            String numeroCertificado, String acuseXml, int usuarioId) {
+        RnGcAcusesCancelacionTbl acuse = obtenerPorCfdi(cfdi);
+        if (acuse == null || acuse.getAcuseXml() != null) {
+            acuse = new RnGcAcusesCancelacionTbl();
+            acuse.setCfdiId(em.getReference(RnGcCfdisTbl.class, cfdi.getId()));
+            acuse.setMotivo("");
+            acuse.setCreadoPor(usuarioId);
+        }
+        completar(acuse, motivo, folioSustitucion, codigo, numeroCertificado, acuseXml);
         acuse.setFechaCreacion(new Date());
-        em.persist(acuse);
+        if (acuse.getId() == null) {
+            em.persist(acuse);
+        }
         em.flush();
+    }
+
+    /** Pasa los datos a la fila. Sin motivo es un acuse recuperado después: se conservan los de la solicitud. */
+    static void completar(RnGcAcusesCancelacionTbl acuse, String motivo, String folioSustitucion, String codigo,
+            String numeroCertificado, String acuseXml) {
+        if (motivo != null && !motivo.isEmpty()) {
+            acuse.setMotivo(motivo);
+            acuse.setFolioSustitucion(folioSustitucion == null || folioSustitucion.isEmpty() ? null : folioSustitucion);
+            acuse.setNumeroCertificado(numeroCertificado);
+        }
+        if (codigo != null) {
+            acuse.setCodigo(codigo);
+        }
+        if (acuseXml != null) {
+            acuse.setAcuseXml(acuseXml.getBytes(StandardCharsets.UTF_8));
+        }
     }
 }

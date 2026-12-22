@@ -153,6 +153,20 @@ public final class ReglasNomina {
         return (10 - suma % 10) % 10 == clabe.charAt(17) - '0';
     }
 
+    /**
+     * Solo NOM35. Con las fechas invertidas los días pagados salen negativos y el XSD lo rechaza antes con
+     * un texto que no dice cuál es la causa; por eso se revisa primero.
+     */
+    public static List<String> fechasInvertidas(String xml) {
+        List<String> errores = new ArrayList<>();
+        for (String error : revisar(xml)) {
+            if (error.startsWith("NOM35:")) {
+                errores.add(error);
+            }
+        }
+        return errores;
+    }
+
     /** NOM35 y NOM53: FechaInicialPago y FechaInicioRelLaboral no pueden ser posteriores a FechaFinalPago. */
     private static void revisarFechas(Element nomina, Element receptor, List<String> errores) {
         String fin = nomina.getAttribute("FechaFinalPago");
@@ -409,14 +423,15 @@ public final class ReglasNomina {
 
     /**
      * NOM82 a NOM85: la percepción {@code clave} lleva el nodo {@code nodo} (HorasExtra con 019,
-     * AccionesOTitulos con 045) y ninguna otra percepción lo lleva. El sistema todavía no arma esos
-     * nodos, así que esos recibos se frenan antes del PAC.
+     * AccionesOTitulos con 045) y ninguna otra percepción lo lleva. {@link HorasExtraNomina} arma el
+     * primero si la línea trae sus datos; el segundo todavía no se arma y esos recibos se frenan antes del PAC.
      */
     private static void revisarNodoDePercepcion(Element percepcion, String tipo, String clave, String nodo,
             String reglaFalta, String reglaSobra, List<String> errores) {
         boolean conNodo = hijo(percepcion, nodo) != null;
         if (clave.equals(tipo) && !conNodo) {
-            errores.add(reglaFalta + ": la percepción " + clave + " debe llevar el nodo " + nodo + ".");
+            errores.add(reglaFalta + ": la percepción " + clave + " debe llevar el nodo " + nodo + "."
+                    + ("019".equals(clave) ? " Capture los días, el tipo y el número de horas extra." : ""));
         } else if (!clave.equals(tipo) && conNodo) {
             errores.add(reglaSobra + ": el nodo " + nodo + " solo va con la percepción " + clave + " (está en la " + tipo + ").");
         }

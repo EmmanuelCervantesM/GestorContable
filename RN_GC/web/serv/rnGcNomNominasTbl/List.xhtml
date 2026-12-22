@@ -165,6 +165,55 @@
                 </h:form>
             </p:dialog>
 
+            <!-- El No. empleado de la plantilla es de otra persona: el usuario decide por cada una; nada viene elegido. -->
+            <p:dialog id="NombresDistintosDlg" widgetVar="NombresDistintosDialog" modal="true" resizable="false" appendTo="@(body)"
+                      header="El No. empleado es de otra persona" width="860">
+                <h:form id="NombresDistintosForm">
+                    <p style="margin-top: 0">En estas filas el nombre del Excel no es el del trabajador que tiene ese número. Elige qué hacer con cada una.</p>
+                    <p:dataTable id="distintos" value="#{rnGcNomNominasTblController.nombresDistintos}" var="distinto"
+                                 scrollable="true" scrollHeight="340" emptyMessage="Sin diferencias.">
+                        <p:column headerText="No." style="width: 50px">
+                            <h:outputText value="#{distinto.numero}"/>
+                        </p:column>
+                        <p:column headerText="Nombre en el Excel">
+                            <h:outputText value="#{distinto.nombreCompleto} (#{distinto.filasTexto})"/>
+                        </p:column>
+                        <p:column headerText="Nombre en Trabajadores">
+                            <h:outputText value="#{distinto.nombreRegistrado}"/>
+                        </p:column>
+                        <p:column headerText="Qué hacer" style="width: 330px">
+                            <h:outputText value="Se carga con el No. #{distinto.otroNumero}, recién dado de alta."
+                                          rendered="#{rnGcNomNominasTblController.numeroAsignado(distinto.clave) != null}"/>
+                            <h:panelGroup id="opciones" layout="block" rendered="#{rnGcNomNominasTblController.numeroAsignado(distinto.clave) == null}">
+                                <p:selectOneRadio id="decision" value="#{distinto.decision}" layout="pageDirection">
+                                    <f:selectItem itemLabel="Es la misma persona" itemValue="MISMA"/>
+                                    <f:selectItem itemLabel="Asignar otro No. empleado" itemValue="OTRO"/>
+                                    <f:selectItem itemLabel="No subirlo" itemValue="NO"/>
+                                    <p:ajax update="otro"/>
+                                </p:selectOneRadio>
+                                <h:panelGroup id="otro" layout="block">
+                                    <h:panelGroup rendered="#{distinto.decision == 'OTRO'}">
+                                        <p:selectOneMenu id="otroNumero" value="#{distinto.otroNumero}" filter="true" filterMatchMode="contains" style="width: 200px">
+                                            <f:selectItem itemLabel="Elegir trabajador" itemValue=""/>
+                                            <f:selectItems value="#{rnGcNomNominasTblController.trabajadoresParaElegir}" var="t"
+                                                           itemLabel="#{t.noTrabajador} - #{t.nombreCompleto}" itemValue="#{t.noTrabajador}"/>
+                                            <p:ajax process="@this"/>
+                                        </p:selectOneMenu>
+                                        <p:commandButton value="Dar de alta" icon="ui-icon-plus" process="@this"
+                                                         actionListener="#{rnGcTrabajadoresTblController.prepararAltaDesdeNomina(distinto.clave, distinto.nombre, distinto.apPaterno, distinto.apMaterno)}"
+                                                         update=":RnGcTrabajadoresTblCreateForm, :growl"/>
+                                    </h:panelGroup>
+                                </h:panelGroup>
+                            </h:panelGroup>
+                        </p:column>
+                    </p:dataTable>
+                    <p:commandButton value="Continuar" icon="ui-icon-check" actionListener="#{rnGcNomNominasTblController.aplicarNombresDistintos()}"
+                                     update=":RnGcNomNominasTblListForm:datalist, :growl"/>
+                    <p:commandButton value="Cancelar" icon="ui-icon-close" process="@this" actionListener="#{rnGcNomNominasTblController.cancelarNombresDistintos()}"
+                                     update=":growl" oncomplete="PF('NombresDistintosDialog').hide()"/>
+                </h:form>
+            </p:dialog>
+
             <!-- No. empleado de la plantilla que no están en Trabajadores: se dan de alta aquí y se vuelve a cargar el mismo archivo. -->
             <p:dialog id="TrabajadoresNuevosDlg" widgetVar="TrabajadoresNuevosDialog" modal="true" resizable="false" appendTo="@(body)"
                       header="Trabajadores que no están dados de alta" width="680">
@@ -200,7 +249,7 @@
 
             <!-- Formulario de alta de Trabajadores; al guardar refresca la ventana de trabajadores nuevos. -->
             <ui:include src="/serv/rnGcTrabajadoresTbl/Create.xhtml">
-                <ui:param name="trasCrearTrabajador" value=":TrabajadoresNuevosForm"/>
+                <ui:param name="trasCrearTrabajador" value=":TrabajadoresNuevosForm,:NombresDistintosForm"/>
             </ui:include>
 
             <!-- «Buscar»: todos los trabajadores de la cuenta que faltan en la nómina, con filtros y casillas. -->
@@ -509,7 +558,12 @@
                                                  process="@this" update=":CancelarTimbreNominaForm" oncomplete="PF('CancelarTimbreNominaDialog').show()"/>
                             </p:column>
                             <p:column style="width:26px;text-align:center">
-                                <p:commandButton icon="ui-icon-document" title="Descargar acuse de cancelación" disabled="#{rnGcNomSolicitudTrabajadorTblController.estatusCfdi(item) != 'UUID CANCELADO CORRECTAMENTE'}" actionListener="#{rnGcNomSolicitudTrabajadorTblController.descargarAcuseCancelacion(item)}" ajax="false" process="@this" immediate="true">
+                                <p:commandButton icon="ui-icon-document" title="Descargar acuse de cancelación (PDF)" disabled="#{rnGcNomSolicitudTrabajadorTblController.estatusCfdi(item) != 'UUID CANCELADO CORRECTAMENTE'}" actionListener="#{rnGcNomSolicitudTrabajadorTblController.descargarAcuseCancelacion(item)}" ajax="false" process="@this" immediate="true">
+                                    <p:fileDownload value="#{rnGcNomSolicitudTrabajadorTblController.downLoadFileAcuse}"/>
+                                </p:commandButton>
+                            </p:column>
+                            <p:column style="width:26px;text-align:center">
+                                <p:commandButton icon="ui-icon-script" title="Descargar acuse de cancelación (XML)" disabled="#{rnGcNomSolicitudTrabajadorTblController.estatusCfdi(item) != 'UUID CANCELADO CORRECTAMENTE'}" actionListener="#{rnGcNomSolicitudTrabajadorTblController.descargarAcuseXml(item)}" ajax="false" process="@this" immediate="true">
                                     <p:fileDownload value="#{rnGcNomSolicitudTrabajadorTblController.downLoadFileAcuse}"/>
                                 </p:commandButton>
                             </p:column>
@@ -525,7 +579,11 @@
                                 <!-- CTR-12: primero revisa listas negras (bloquea si el RFC de la cuenta es Presunto o Definitivo;
                                      si lo es algún trabajador, lista esos recibos y pide confirmar) y, si puede seguir,
                                      dispara el botón oculto que timbra. -->
+                                <!-- Primero ve que haya recibos marcados; si no, avisa sin pedir la confirmación. -->
                                 <p:commandButton value="Facturar" style="margin-right:10px;" process="@form" update=":growl :RnGcSolicitudTrabajadorTblListForm:mensajesTimbrado"
+                                                 actionListener="#{rnGcNomSolicitudTrabajadorTblController.revisarMarcados()}"
+                                                 oncomplete="if (args &amp;&amp; !args.validationFailed &amp;&amp; args.continuar) { PF('confirmarFacturarNomina').jq.click(); }"/>
+                                <p:commandButton widgetVar="confirmarFacturarNomina" value="Facturar" style="display:none" process="@form" update=":growl :RnGcSolicitudTrabajadorTblListForm:mensajesTimbrado"
                                                  actionListener="#{rnGcNomSolicitudTrabajadorTblController.revisarAntesDeTimbrarLote()}"
                                                  oncomplete="if (args &amp;&amp; !args.validationFailed &amp;&amp; args.continuar) { PF('facturarNominaTimbrar').jq.click(); }">
                                     <!-- El PAC cobra también los intentos que rechaza: se pide revisar antes de timbrar. -->
@@ -533,7 +591,7 @@
                                 </p:commandButton>
                                 <!-- Timbra por AJAX (la tabla, el folio y los mensajes se actualizan) y luego baja el ZIP. -->
                                 <p:commandButton id="facturar" widgetVar="facturarNominaTimbrar" action="#{rnGcNomSolicitudTrabajadorTblController.obtenerSeleccionados()}"
-                                                 process="@form" update="@form :growl" value="Facturar" style="display:none"
+                                                 process="@form" update="@form :growl :formTimbres:totalTimbres" value="Facturar" style="display:none"
                                                  oncomplete="if (args &amp;&amp; args.hayZip) { PF('descargarZipTimbrados').jq.click(); }">
                                 </p:commandButton>
                                 <p:commandButton id="descargarZipTimbrados" widgetVar="descargarZipTimbrados" ajax="false" immediate="true"
@@ -554,7 +612,7 @@
 
             <p:dialog id="dialogEditarPercepciones" widgetVar="dialogEditarPercepciones"
                       header="Editar Percepciones y Deducciones" modal="true" resizable="false"
-                      appendTo="@(body)" closable="true" width="700" styleClass="dialogConceptos">
+                      appendTo="@(body)" closable="true" width="860" styleClass="dialogConceptos">
 
                 <h:form id="formPercepcionesDeducciones">
                     <!-- Los campos son obligatorios solo al guardar: agregar o quitar filas no pide llenarlas.
@@ -623,8 +681,8 @@
                     <p:dataTable value="#{rnGcNomSolicitudTrabajadorTblController.listaPercepciones}" var="p" editable="true"
                                  style="margin-top:4px">
 
-                        <p:column headerText="Tipo Clave">
-                            <p:selectOneMenu id="tipoClavePercepcion"  style="width: 150px" value="#{p.percepcionId}"  required="#{param['javax.faces.source'] eq 'formPercepcionesDeducciones:guardarLineas'}" >
+                        <p:column headerText="Tipo Clave" width="185">
+                            <p:selectOneMenu id="tipoClavePercepcion"  style="width: 180px" value="#{p.percepcionId}"  required="#{param['javax.faces.source'] eq 'formPercepcionesDeducciones:guardarLineas'}" >
                                 <f:selectItem itemLabel="Selecciona Tipo de percepción"/>
                                 <f:selectItems value="#{rnGcNomPercepcionesTblController.items}" var="percepcion"
                                                itemLabel="#{percepcion.cveTipoPercepcion} - #{percepcion.descripcion}"
@@ -640,6 +698,24 @@
                         <p:column headerText="Exento">
                             <p:inputNumber id="exentoPercepcion" value="#{p.totalExento}" required="#{param['javax.faces.source'] eq 'formPercepcionesDeducciones:guardarLineas'}" decimalSeparator="." decimalPlaces="2" thousandSeparator="" inputStyle="width: 90px"/>
 
+                        </p:column>
+
+                        <!-- Solo en la percepción 019 (nodo HorasExtra); en las demás se ignoran. -->
+                        <p:column headerText="Días h. extra (019)">
+                            <p:inputText id="diasHorasExtra" value="#{p.diasHorasExtra}" style="width: 50px"
+                                         converterMessage="Los días de horas extra deben ser un número entero."/>
+                        </p:column>
+                        <p:column headerText="Tipo de horas (019)">
+                            <p:selectOneMenu id="tipoHorasExtra" style="width: 95px" value="#{p.tipoHorasId}">
+                                <f:selectItem itemLabel="" itemValue="#{null}"/>
+                                <f:selectItems value="#{rnGcNomTipohorasTblController.items}" var="tipoHoras"
+                                               itemLabel="#{tipoHoras.cveTipoHoras} - #{tipoHoras.descripcion}"
+                                               itemValue="#{tipoHoras}"/>
+                            </p:selectOneMenu>
+                        </p:column>
+                        <p:column headerText="No. de horas (019)">
+                            <p:inputText id="horasExtra" value="#{p.horasExtra}" style="width: 50px"
+                                         converterMessage="El número de horas extra debe ser un número entero."/>
                         </p:column>
 
                         <p:column style="width:40px">
@@ -780,6 +856,16 @@
                         </h:panelGrid>
                     </h:panelGroup>
 
+                    <h3>Sustitución</h3>
+                    <h:panelGrid columns="2" cellpadding="4">
+                        <p:outputLabel for="uuidSustituye" value="UUID del recibo que sustituye"/>
+                        <p:inputText id="uuidSustituye" value="#{rnGcNomSolicitudTrabajadorTblController.selected.uuidSustituye}"
+                                     maxlength="36" style="width: 300px"/>
+                        <h:outputText value=""/>
+                        <h:outputText style="font-size: 0.9em; color: #555"
+                                      value="Solo si este recibo corrige a otro ya timbrado. Después de timbrarlo, cancele el anterior con motivo 01."/>
+                    </h:panelGrid>
+
                     <!-- Solo se usa en el recibo de indemnización (022, 023 o 025). -->
                     <h3>Indemnización</h3>
                     <h:panelGrid columns="2" cellpadding="4">
@@ -892,7 +978,7 @@
                             <h:outputLabel for="folioSustitucion" value="UUID del recibo que lo sustituye:"/>
                             <p:inputText id="folioSustitucion" value="#{rnGcNomSolicitudTrabajadorTblController.folioSustitucion}" size="40"/>
                         </h:panelGrid>
-                        <p style="font-size:smaller">Con 01, timbre primero el recibo nuevo relacionado (TipoRelacion 04) con el que se cancela.</p>
+                        <p style="font-size:smaller">Con 01, timbre primero el recibo nuevo: en su lápiz de edición escriba el UUID de este en «UUID del recibo que sustituye» (TipoRelacion 04). Después cancele este con el UUID del nuevo.</p>
                     </h:panelGroup>
                     <p:commandButton value="Cancelar recibo" icon="ui-icon-cancel" style="margin-top:10px"
                                      actionListener="#{rnGcNomSolicitudTrabajadorTblController.cancelarTimbre()}"

@@ -28,5 +28,14 @@ public class RnGcNomTipohorasTblFacade extends AbstractFacade<RnGcNomTipohorasTb
     public RnGcNomTipohorasTblFacade() {
         super(RnGcNomTipohorasTbl.class);
     }
+
+    /** Tipo de horas por su clave del SAT (01, 02 o 03), o {@code null} si no está en el catálogo. */
+    public RnGcNomTipohorasTbl obtenerXClave(String clave) {
+        java.util.List<RnGcNomTipohorasTbl> tipos = em.createNamedQuery("RnGcNomTipohorasTbl.findByCveTipoHoras", RnGcNomTipohorasTbl.class)
+                .setParameter("cveTipoHoras", clave)
+                .setMaxResults(1)
+                .getResultList();
+        return tipos.isEmpty() ? null : tipos.get(0);
+    }
     
 }

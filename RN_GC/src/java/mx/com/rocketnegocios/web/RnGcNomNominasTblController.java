@@ -7,6 +7,7 @@ import java.io.InputStream;
 import mx.com.rocketnegocios.util.ReglasNomina;
 import mx.com.rocketnegocios.util.CargaPlantillaNomina;
 import mx.com.rocketnegocios.util.ConsultasCarga;
+import mx.com.rocketnegocios.util.HorasExtraNomina;
 import java.io.IOException;
 import org.primefaces.PrimeFaces;
 import mx.com.rocketnegocios.entities.RnGcNomNominasTbl;
@@ -87,6 +88,14 @@ public class RnGcNomNominasTblController implements Serializable {
     private byte[] plantillaPendiente;
     private List<CargaPlantillaNomina.Repetido> repetidosPendientes = new ArrayList<>();
     /** Plantilla que trae No. empleado que no existen; se vuelve a procesar tras darlos de alta. */
+    /** Plantilla con números que son de otro trabajador, mientras el usuario decide. */
+    private byte[] plantillaConNombres;
+    private List<CargaPlantillaNomina.NombreDistinto> nombresDistintos = new ArrayList<>();
+    private List<RnGcTrabajadoresTbl> trabajadoresParaElegir = new ArrayList<>();
+    /** Lo que se eligió no subir: filas del Excel (columna A) y números (listas K, P y U). */
+    private final java.util.Set<Integer> filasOmitidas = new java.util.HashSet<>();
+    private final java.util.Set<String> numerosOmitidos = new java.util.HashSet<>();
+    private final List<String> avisosDecisiones = new ArrayList<>();
     private byte[] plantillaConNuevos;
     private List<CargaPlantillaNomina.TrabajadorNuevo> trabajadoresNuevos = new ArrayList<>();
     /** Da de alta a los trabajadores nuevos y recuerda con qué No. quedó cada uno. */
@@ -130,6 +139,8 @@ public class RnGcNomNominasTblController implements Serializable {
 
     @EJB
     private RnGcNomTipoincapacidadTblFacade incapacidadFacade;
+    @EJB
+    private mx.com.rocketnegocios.beans.RnGcNomTipohorasTblFacade tipoHorasFacade;
 
     @EJB
     private RnGcNomTipootropagoTblFacade otroPagoFacade;
@@ -651,6 +662,8 @@ public class RnGcNomNominasTblController implements Serializable {
 
     public void leerPlantilla(FileUploadEvent event) {
         trabajadoresController.olvidarNumerosAsignadosDesdeNomina();
+        avisoNumerosAsignados = null;
+        olvidarDecisiones();
         procesarPlantilla(event.getFile().getContents());
     }
 
@@ -668,6 +681,18 @@ public class RnGcNomNominasTblController implements Serializable {
                 trabajadoresNuevos = nuevos;
                 PrimeFaces.current().ajax().update("TrabajadoresNuevosForm");
                 PrimeFaces.current().executeScript("PF('RnGcNominaTblDocDialog').hide(); PF('TrabajadoresNuevosDialog').show()");
+                return;
+            }
+
+            // El No. empleado es de otra persona: el usuario decide antes de validar lo demás.
+            List<CargaPlantillaNomina.NombreDistinto> distintos = CargaPlantillaNomina.nombresDistintos(filasDe(archivo),
+                    numero -> consultasCarga().trabajador(numero));
+            if (!distintos.isEmpty()) {
+                plantillaConNombres = archivo;
+                nombresDistintos = distintos;
+                trabajadoresParaElegir = trabajadorFacade.trabajadoresCreadoPor(usuarioFirmado.obtenerIdUsuario());
+                PrimeFaces.current().ajax().update("NombresDistintosForm");
+                PrimeFaces.current().executeScript("PF('RnGcNominaTblDocDialog').hide(); PF('NombresDistintosDialog').show()");
                 return;
             }
 
@@ -696,6 +721,9 @@ public class RnGcNomNominasTblController implements Serializable {
             JsfUtil.addErrorMessage("Error al procesar plantilla: " + ex.getMessage());
         }
     }
+
+    /** Aviso de «Volver a cargar», pendiente hasta que la nómina se guarde. */
+    private String avisoNumerosAsignados;
 
     /** «Cargar así» en el aviso de trabajadores repetidos: carga la plantilla que quedó pendiente. */
     public void cargarPlantillaPendiente() {
@@ -726,6 +754,7 @@ public class RnGcNomNominasTblController implements Serializable {
     private void cargarPlantilla(byte[] archivo, List<CargaPlantillaNomina.Repetido> repetidos) throws IOException {
         inicializar();
         avisosCarga = new ArrayList<>();
+        avisosCarga.addAll(avisosDecisiones);
         for (CargaPlantillaNomina.Repetido r : repetidos) {
             avisosCarga.add(r.aviso());
         }
@@ -735,6 +764,10 @@ public class RnGcNomNominasTblController implements Serializable {
             return; // el error ya está en pantalla; la ventana sigue abierta para cargar otro archivo
         }
         PrimeFaces.current().executeScript("PF('RnGcNominaTblDocDialog').hide()");
+        if (avisoNumerosAsignados != null) {
+            JsfUtil.addWarningMessage(avisoNumerosAsignados);
+            avisoNumerosAsignados = null;
+        }
         if (!avisosCarga.isEmpty()) {
             PrimeFaces.current().ajax().update("ResultadoCargaForm");
             PrimeFaces.current().executeScript("PF('ResultadoCargaDialog').show()");
@@ -777,6 +810,11 @@ public class RnGcNomNominasTblController implements Serializable {
 
     /** Trabajadores que vienen en más de una fila de la plantilla (desde la fila 17, columna A). */
     private List<CargaPlantillaNomina.Repetido> repetidosDe(byte[] archivo) throws IOException {
+        return CargaPlantillaNomina.repetidos(filasDe(archivo));
+    }
+
+    /** Filas de la columna A, sin las que se eligió no subir. */
+    private List<CargaPlantillaNomina.FilaTrabajador> filasDe(byte[] archivo) throws IOException {
         List<CargaPlantillaNomina.FilaTrabajador> filas = new ArrayList<>();
         try (XSSFWorkbook excel = new XSSFWorkbook(new ByteArrayInputStream(archivo))) {
             XSSFSheet sheet = excel.getSheetAt(0);
@@ -785,12 +823,103 @@ public class RnGcNomNominasTblController implements Serializable {
                 if (row == null || esCeldaVacia(row.getCell(0))) {
                     break;
                 }
+                if (filasOmitidas.contains(fila + 1)) {
+                    continue;
+                }
                 filas.add(new CargaPlantillaNomina.FilaTrabajador(fila + 1, getValorCelda(row.getCell(0)),
                         getValorCelda(row.getCell(1)), getValorCelda(row.getCell(2)), getValorCelda(row.getCell(3)),
                         getValorCelda(row.getCell(9))));
             }
         }
-        return CargaPlantillaNomina.repetidos(filas);
+        return filas;
+    }
+
+    /** «Continuar» en la ventana de números que son de otra persona: aplica lo elegido y sigue con la carga. */
+    public void aplicarNombresDistintos() {
+        if (plantillaConNombres == null) {
+            JsfUtil.addErrorMessage("No hay plantilla pendiente; vuelve a cargar el archivo.");
+            return;
+        }
+        boolean completo = true;
+        for (CargaPlantillaNomina.NombreDistinto d : nombresDistintos) {
+            String pendiente = d.pendiente();
+            if (pendiente == null && CargaPlantillaNomina.NombreDistinto.OTRO_NUMERO.equals(d.getDecision())
+                    && consultasCarga().trabajador(d.getOtroNumero().trim()) == null) {
+                pendiente = "El No. empleado " + d.getOtroNumero().trim() + " no está en Trabajadores.";
+            }
+            if (pendiente != null) {
+                JsfUtil.addErrorMessage(pendiente);
+                completo = false;
+            }
+        }
+        if (!completo) {
+            return;
+        }
+        try {
+            java.util.Set<Integer> omitir = new java.util.HashSet<>();
+            for (CargaPlantillaNomina.NombreDistinto d : nombresDistintos) {
+                if (CargaPlantillaNomina.NombreDistinto.NO_SUBIR.equals(d.getDecision())) {
+                    omitir.addAll(d.getFilas());
+                }
+            }
+            if (omitir.size() == filasDe(plantillaConNombres).size()) {
+                JsfUtil.addErrorMessage("No quedaría ningún trabajador en la nómina. Corrige el Excel y vuelve a cargarlo.");
+                return;
+            }
+            byte[] archivo = CargaPlantillaNomina.aplicarDecisiones(plantillaConNombres, nombresDistintos,
+                    numero -> consultasCarga().trabajador(numero));
+            filasOmitidas.addAll(omitir);
+            for (CargaPlantillaNomina.NombreDistinto d : nombresDistintos) {
+                if (CargaPlantillaNomina.NombreDistinto.NO_SUBIR.equals(d.getDecision()) && d.isUnicoConEseNumero()) {
+                    numerosOmitidos.add(d.getNumero());
+                }
+                avisosDecisiones.add(d.aviso());
+            }
+            plantillaConNombres = null;
+            nombresDistintos = new ArrayList<>();
+            PrimeFaces.current().executeScript("PF('NombresDistintosDialog').hide()");
+            procesarPlantilla(archivo);
+        } catch (IOException ex) {
+            Logger.getLogger(RnGcNomNominasTblController.class.getName()).log(Level.SEVERE, "No se pudo aplicar lo elegido a la plantilla", ex);
+            JsfUtil.addErrorMessage("No se pudo usar la plantilla; vuelve a cargar el archivo.");
+        }
+    }
+
+    /** «Cancelar» en la ventana de números que son de otra persona: no se carga nada. */
+    public void cancelarNombresDistintos() {
+        olvidarDecisiones();
+        trabajadoresController.olvidarNumerosAsignadosDesdeNomina();
+        JsfUtil.addSuccessMessage("No se cargó la nómina. Corrige el Excel y vuelve a cargarlo.");
+    }
+
+    private void olvidarDecisiones() {
+        plantillaConNombres = null;
+        nombresDistintos = new ArrayList<>();
+        filasOmitidas.clear();
+        numerosOmitidos.clear();
+        avisosDecisiones.clear();
+    }
+
+    /** Si la fila, o el número en las listas de deducciones, otros pagos e incapacidades, se eligió no subir. */
+    private boolean omitida(Row row, int columna) {
+        return columna == 0 ? filasOmitidas.contains(row.getRowNum() + 1)
+                : numerosOmitidos.contains(CargaPlantillaNomina.numeroEmpleado(getValorCelda(row.getCell(columna))));
+    }
+
+    /** Personas de la plantilla con el número de otro; si ya se dieron de alta, llevan su número nuevo. */
+    public List<CargaPlantillaNomina.NombreDistinto> getNombresDistintos() {
+        for (CargaPlantillaNomina.NombreDistinto d : nombresDistintos) {
+            String asignado = numeroAsignado(d.getClave());
+            if (asignado != null) {
+                d.setDecision(CargaPlantillaNomina.NombreDistinto.OTRO_NUMERO);
+                d.setOtroNumero(asignado);
+            }
+        }
+        return nombresDistintos;
+    }
+
+    public List<RnGcTrabajadoresTbl> getTrabajadoresParaElegir() {
+        return trabajadoresParaElegir;
     }
 
     /**
@@ -842,6 +971,7 @@ public class RnGcNomNominasTblController implements Serializable {
             JsfUtil.addErrorMessage("No hay plantilla pendiente; vuelve a cargar el archivo.");
             return;
         }
+        avisoNumerosAsignados = null;
         java.util.Map<String, String> asignados = new java.util.LinkedHashMap<>(trabajadoresController.getNumerosAsignadosDesdeNomina());
         byte[] archivo = plantillaConNuevos;
         if (!asignados.isEmpty()) {
@@ -856,7 +986,7 @@ public class RnGcNomNominasTblController implements Serializable {
             for (java.util.Map.Entry<String, String> e : asignados.entrySet()) {
                 cambios.append(cambios.length() == 0 ? "" : ", ").append(e.getKey()).append(" → ").append(e.getValue());
             }
-            JsfUtil.addWarningMessage("Se cargó con el No. empleado asignado. Corrige tu Excel para la próxima nómina: " + cambios + ".");
+            avisoNumerosAsignados = "Se cargó con el No. empleado asignado. Corrige tu Excel para la próxima nómina: " + cambios + ".";
         }
         procesarPlantilla(archivo);
     }
@@ -886,7 +1016,7 @@ public class RnGcNomNominasTblController implements Serializable {
             // Procesar percepciones y deducciones
             for (int fila = 16; fila <= sheet.getLastRowNum(); fila++) {
                 Row row = sheet.getRow(fila);
-                if (row == null || esCeldaVacia(row.getCell(0))) {
+                if (row == null || esCeldaVacia(row.getCell(0)) || omitida(row, 0)) {
                     continue; // Saltar filas vacías
                 }
 
@@ -942,6 +1072,12 @@ public class RnGcNomNominasTblController implements Serializable {
                         percepcionLinea.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
                         percepcionLinea.setUltimaFechaActualizacion(new Date());
                         percepcionLinea.setTipoRegistro("PERCEPCION");
+                        String tipoHoras = HorasExtraNomina.claveTipo(getValorCelda(row.getCell(HorasExtraNomina.COLUMNA_TIPO)));
+                        if (HorasExtraNomina.PERCEPCION.equals(clavePercepcion) && tipoHoras != null) {
+                            percepcionLinea.setDiasHorasExtra(HorasExtraNomina.dias(getValorCelda(row.getCell(HorasExtraNomina.COLUMNA_DIAS))));
+                            percepcionLinea.setTipoHorasId(tipoHorasFacade.obtenerXClave(tipoHoras));
+                            percepcionLinea.setHorasExtra(HorasExtraNomina.horas(getValorCelda(row.getCell(HorasExtraNomina.COLUMNA_HORAS))));
+                        }
 
                         solicitudesLineasFacade.refreshFromDB(percepcionLinea);
                         System.out.println("✅ Percepción guardada para No. de trabajador" + noEmpleado);
@@ -954,7 +1090,7 @@ public class RnGcNomNominasTblController implements Serializable {
             for (int fila = 16; fila <= sheet.getLastRowNum(); fila++) {
                 System.out.print("Paso deducciones");
                 Row row = sheet.getRow(fila);
-                if (row == null || esCeldaVacia(row.getCell(10))) {
+                if (row == null || esCeldaVacia(row.getCell(10)) || omitida(row, 10)) {
                     continue; // Saltar filas vacías
                 }
 
@@ -1028,7 +1164,7 @@ public class RnGcNomNominasTblController implements Serializable {
             // Procesar otros pagos
             for (int fila = 16; fila <= sheet.getLastRowNum(); fila++) {
                 Row row = sheet.getRow(fila);
-                if (row == null || esCeldaVacia(row.getCell(15))) {
+                if (row == null || esCeldaVacia(row.getCell(15)) || omitida(row, 15)) {
                     continue; // Saltar filas vacías
                 }
 
@@ -1091,7 +1227,7 @@ public class RnGcNomNominasTblController implements Serializable {
             // Procesar incapacidad
             for (int fila = 16; fila <= sheet.getLastRowNum(); fila++) {
                 Row row = sheet.getRow(fila);
-                if (row == null || esCeldaVacia(row.getCell(20))) {
+                if (row == null || esCeldaVacia(row.getCell(20)) || omitida(row, 20)) {
                     continue; // Saltar filas vacías
                 }
 
@@ -1310,6 +1446,10 @@ public class RnGcNomNominasTblController implements Serializable {
                 if (fila == null || esCeldaVacia(fila.getCell(0))) {
                     break;
                 }
+                if (omitida(fila, 0)) {
+                    filaActual++;
+                    continue;
+                }
 
                 String noTrabajador = CargaPlantillaNomina.numeroEmpleado(getValorCelda(fila.getCell(0)));
                 try {
@@ -1341,7 +1481,10 @@ public class RnGcNomNominasTblController implements Serializable {
             System.out.println("Nomina: " + selected.getId() + " | Periodo: " + periodoNomina.getId() + " | Solicitud: " + solicitud.getId());
 
         } catch (Exception ex) {
-            JsfUtil.addErrorMessage("Error al procesar plantilla: " + ex.getMessage());
+            Logger.getLogger(RnGcNomNominasTblController.class.getName()).log(Level.SEVERE, "Error al cargar la plantilla", ex);
+            JsfUtil.addErrorMessage("Error al procesar plantilla: " + ex.getMessage()
+                    + (selected != null && selected.getId() != null
+                    ? " La nómina «" + selected.getNombreNomina() + "» quedó incompleta: no la timbre; corrija el dato y vuelva a cargar el archivo." : ""));
         }
     }
 
@@ -1454,6 +1597,10 @@ public class RnGcNomNominasTblController implements Serializable {
                 if (row == null || esCeldaVacia(row.getCell(0))) {
                     break;
                 }
+                if (omitida(row, 0)) {
+                    filaActual++;
+                    continue;
+                }
 
                 validarCeldaNoVacia(row, 0, filaActual, "No. Empleado", errores);
                 String errorMonto = mx.com.rocketnegocios.util.PlantillaNomina.errorMontoRecursoPropio(ingresosMixtos,
@@ -1526,6 +1673,12 @@ public class RnGcNomNominasTblController implements Serializable {
                             errores.add("Fila " + (filaActual + 1) + ": La clave de percepción '" + clave + "' no existe en el catálogo.");
                             return errores;
                         }
+                        String errorHoras = HorasExtraNomina.errorFila(filaActual + 1, clave,
+                                textoOpcional(row, HorasExtraNomina.COLUMNA_DIAS), textoOpcional(row, HorasExtraNomina.COLUMNA_TIPO),
+                                textoOpcional(row, HorasExtraNomina.COLUMNA_HORAS));
+                        if (errorHoras != null) {
+                            errores.add(errorHoras);
+                        }
                     } catch (Exception e) {
                         errores.add("Fila " + (filaActual + 1) + ": Error al validar la clave de percepción. Verifica que sea un valor válido.");
                         return errores;
@@ -1541,6 +1694,10 @@ public class RnGcNomNominasTblController implements Serializable {
                 Row row = sheet.getRow(filaActual);
                 if (row == null || esCeldaVacia(row.getCell(10))) {
                     break;
+                }
+                if (omitida(row, 10)) {
+                    filaActual++;
+                    continue;
                 }
 
                 validarCeldaNoVacia(row, 10, filaActual, "No de Empleado", errores);
@@ -1601,6 +1758,10 @@ public class RnGcNomNominasTblController implements Serializable {
                 if (row == null || esCeldaVacia(row.getCell(15))) {
                     break;
                 }
+                if (omitida(row, 15)) {
+                    filaActual++;
+                    continue;
+                }
 
                 validarCeldaNoVacia(row, 15, filaActual, "No de Empleado", errores);
                 validarCeldaNoVacia(row, 16, filaActual, "Clave SAT Otros Ingresos", errores);
@@ -1659,6 +1820,10 @@ public class RnGcNomNominasTblController implements Serializable {
                 Row row = sheet.getRow(filaActual);
                 if (row == null || esCeldaVacia(row.getCell(20))) {
                     break;
+                }
+                if (omitida(row, 20)) {
+                    filaActual++;
+                    continue;
                 }
 
                 validarCeldaNoVacia(row, 20, filaActual, "No de Empleado", errores);
@@ -1779,6 +1944,10 @@ public class RnGcNomNominasTblController implements Serializable {
             default:
                 return "(tipo desconocido)";
         }
+    }
+
+    private String textoOpcional(Row row, int columna) {
+        return esCeldaVacia(row.getCell(columna)) ? "" : getValorCelda(row.getCell(columna));
     }
 
     private boolean esCeldaVacia(Cell cell) {

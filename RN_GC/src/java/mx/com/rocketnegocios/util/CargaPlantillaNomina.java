@@ -164,6 +164,97 @@ public final class CargaPlantillaNomina {
                 + "», pero la plantilla dice «" + enPlantilla + "». Revisa el número.";
     }
 
+    /**
+     * Personas de la columna A cuyo nombre no es el del trabajador que tiene ese No. empleado. Las filas de una
+     * misma persona con el mismo número van juntas. No se decide nada: lo elige el usuario.
+     */
+    public static List<NombreDistinto> nombresDistintos(List<FilaTrabajador> filas,
+            java.util.function.Function<String, RnGcTrabajadoresTbl> trabajador) {
+        Map<String, NombreDistinto> distintos = new LinkedHashMap<>();
+        Map<String, java.util.Set<String>> personasPorNumero = new LinkedHashMap<>();
+        for (FilaTrabajador fila : filas) {
+            String numero = numeroEmpleado(fila.numero);
+            RnGcTrabajadoresTbl registrado = trabajador.apply(numero);
+            boolean distinto = errorNombre(fila.filaExcel, numero, fila.dato(0), fila.dato(1), fila.dato(2), registrado) != null;
+            String persona = distinto ? sinAcentos(nombreCompleto(fila.dato(0), fila.dato(1), fila.dato(2))) : "";
+            personasPorNumero.computeIfAbsent(numero, k -> new java.util.HashSet<>()).add(persona);
+            if (distinto) {
+                distintos.computeIfAbsent(numero + "|" + persona, k -> new NombreDistinto(k, numero, fila, registrado))
+                        .filas.add(fila.filaExcel);
+            }
+        }
+        for (NombreDistinto d : distintos.values()) {
+            d.unicoConEseNumero = personasPorNumero.get(d.numero).size() == 1;
+        }
+        return new ArrayList<>(distintos.values());
+    }
+
+    /**
+     * Pone en la plantilla lo que se eligió: el nombre registrado si es la misma persona, o el número y nombre
+     * del otro trabajador. Las listas (K, P y U) solo traen el número: se cambian si nadie más lo usa en la
+     * columna A. Las filas no se mueven, para que los avisos sigan diciendo la fila del Excel.
+     */
+    public static byte[] aplicarDecisiones(byte[] archivo, List<NombreDistinto> decididos,
+            java.util.function.Function<String, RnGcTrabajadoresTbl> trabajador) throws IOException {
+        byte[] resultado = archivo;
+        try (XSSFWorkbook excel = new XSSFWorkbook(new ByteArrayInputStream(archivo));
+                ByteArrayOutputStream salida = new ByteArrayOutputStream()) {
+            XSSFSheet hoja = excel.getSheetAt(0);
+            for (NombreDistinto d : decididos) {
+                if (NombreDistinto.NO_SUBIR.equals(d.decision)) {
+                    continue;
+                }
+                String numero = d.numeroFinal();
+                RnGcTrabajadoresTbl t = trabajador.apply(numero);
+                for (Integer filaExcel : d.filas) {
+                    Row row = hoja.getRow(filaExcel - 1);
+                    ponerNumero(row.getCell(0), numero);
+                    ponerTexto(row, 1, t.getNombre());
+                    ponerTexto(row, 2, t.getApPaterno());
+                    ponerTexto(row, 3, t.getApMaterno());
+                }
+                if (d.unicoConEseNumero && !numero.equals(d.numero)) {
+                    for (int i = 1; i < COLUMNAS_NUMERO.length; i++) {
+                        for (int fila = PRIMERA_FILA;; fila++) {
+                            Row row = hoja.getRow(fila);
+                            Cell celda = row == null ? null : row.getCell(COLUMNAS_NUMERO[i]);
+                            String valor = textoDe(celda);
+                            if (valor.isEmpty()) {
+                                break;
+                            }
+                            // Se marca aparte: si el número nuevo también cambia, no se cambia dos veces.
+                            if (numeroEmpleado(valor).equals(d.numero)) {
+                                d.pendientes.add(celda);
+                            }
+                        }
+                    }
+                }
+            }
+            for (NombreDistinto d : decididos) {
+                for (Cell celda : d.pendientes) {
+                    ponerNumero(celda, d.numeroFinal());
+                }
+                d.pendientes.clear();
+            }
+            excel.write(salida);
+            resultado = salida.toByteArray();
+        }
+        return resultado;
+    }
+
+    private static void ponerNumero(Cell celda, String numero) {
+        if (celda.getCellType() == Cell.CELL_TYPE_NUMERIC) {
+            celda.setCellValue(Double.parseDouble(numero));
+        } else {
+            celda.setCellValue(numero);
+        }
+    }
+
+    private static void ponerTexto(Row row, int columna, String texto) {
+        Cell celda = row.getCell(columna) == null ? row.createCell(columna) : row.getCell(columna);
+        celda.setCellValue(limpio(texto));
+    }
+
     private static String nombreCompleto(String nombre, String apPaterno, String apMaterno) {
         return (limpio(nombre) + " " + limpio(apPaterno) + " " + limpio(apMaterno)).trim().replaceAll("\\s+", " ").toUpperCase();
     }
@@ -193,11 +284,7 @@ public final class CargaPlantillaNomina {
                     if (nuevo == null) {
                         continue;
                     }
-                    if (celda.getCellType() == Cell.CELL_TYPE_NUMERIC) {
-                        celda.setCellValue(Double.parseDouble(nuevo));
-                    } else {
-                        celda.setCellValue(nuevo);
-                    }
+                    ponerNumero(celda, nuevo);
                 }
             }
             excel.write(salida);
@@ -216,6 +303,129 @@ public final class CargaPlantillaNomina {
             return celda.getStringCellValue().trim();
         }
         return "";
+    }
+
+    /** Una persona de la plantilla cuyo No. empleado es de otro trabajador, y qué se eligió hacer con ella. */
+    public static final class NombreDistinto {
+
+        public static final String MISMA_PERSONA = "MISMA";
+        public static final String OTRO_NUMERO = "OTRO";
+        public static final String NO_SUBIR = "NO";
+
+        private final String clave;
+        private final String numero;
+        private final String nombre;
+        private final String apPaterno;
+        private final String apMaterno;
+        private final String nombreRegistrado;
+        private final List<Integer> filas = new ArrayList<>();
+        private final List<Cell> pendientes = new ArrayList<>();
+        private boolean unicoConEseNumero;
+        private String decision;
+        private String otroNumero;
+
+        NombreDistinto(String clave, String numero, FilaTrabajador fila, RnGcTrabajadoresTbl registrado) {
+            this.clave = clave;
+            this.numero = numero;
+            this.nombre = limpio(fila.dato(0));
+            this.apPaterno = limpio(fila.dato(1));
+            this.apMaterno = limpio(fila.dato(2));
+            this.nombreRegistrado = CargaPlantillaNomina.nombreCompleto(registrado.getNombre(), registrado.getApPaterno(),
+                    registrado.getApMaterno());
+        }
+
+        /** Número y nombre: lo distingue de otra persona con el mismo número. */
+        public String getClave() {
+            return clave;
+        }
+
+        public String getNumero() {
+            return numero;
+        }
+
+        public String getNombre() {
+            return nombre;
+        }
+
+        public String getApPaterno() {
+            return apPaterno;
+        }
+
+        public String getApMaterno() {
+            return apMaterno;
+        }
+
+        public String getNombreCompleto() {
+            return CargaPlantillaNomina.nombreCompleto(nombre, apPaterno, apMaterno);
+        }
+
+        public String getNombreRegistrado() {
+            return nombreRegistrado;
+        }
+
+        /** «fila 17» o «filas 17, 20» */
+        public String getFilasTexto() {
+            StringBuilder texto = new StringBuilder(filas.size() == 1 ? "fila " : "filas ");
+            for (int i = 0; i < filas.size(); i++) {
+                texto.append(i == 0 ? "" : ", ").append(filas.get(i));
+            }
+            return texto.toString();
+        }
+
+        public List<Integer> getFilas() {
+            return filas;
+        }
+
+        /** Si nadie más de la columna A usa ese número; entonces también son suyas las listas K, P y U. */
+        public boolean isUnicoConEseNumero() {
+            return unicoConEseNumero;
+        }
+
+        public String getDecision() {
+            return decision;
+        }
+
+        public void setDecision(String decision) {
+            this.decision = decision;
+        }
+
+        public String getOtroNumero() {
+            return otroNumero;
+        }
+
+        public void setOtroNumero(String otroNumero) {
+            this.otroNumero = otroNumero;
+        }
+
+        /** Con qué No. empleado se carga. */
+        String numeroFinal() {
+            return OTRO_NUMERO.equals(decision) ? otroNumero.trim() : numero;
+        }
+
+        /** Qué falta elegir, o {@code null} si ya está completo. */
+        public String pendiente() {
+            if (decision == null || decision.isEmpty()) {
+                return "Elige qué hacer con «" + getNombreCompleto() + "» (No. " + numero + ").";
+            }
+            if (OTRO_NUMERO.equals(decision) && (otroNumero == null || otroNumero.trim().isEmpty())) {
+                return "Elige el No. empleado de «" + getNombreCompleto() + "» o dalo de alta.";
+            }
+            return null;
+        }
+
+        /** Lo que se hizo, para el resultado de la carga. */
+        public String aviso() {
+            String quien = "«" + getNombreCompleto() + "» (No. " + numero + ", " + getFilasTexto() + ")";
+            String listas = unicoConEseNumero ? ""
+                    : " Las deducciones, otros pagos e incapacidades con el No. " + numero + " se quedaron en ese número: revísalas.";
+            if (NO_SUBIR.equals(decision)) {
+                return quien + " no se subió" + (unicoConEseNumero ? ", ni sus deducciones, otros pagos e incapacidades." : "." + listas);
+            }
+            if (OTRO_NUMERO.equals(decision)) {
+                return quien + " se cargó con el No. " + otroNumero.trim() + ". Corrige tu Excel para la próxima nómina." + listas;
+            }
+            return quien + " se cargó como «" + nombreRegistrado + "», el nombre de Trabajadores.";
+        }
     }
 
     /** Un No. empleado de la plantilla que no existe en Trabajadores. */

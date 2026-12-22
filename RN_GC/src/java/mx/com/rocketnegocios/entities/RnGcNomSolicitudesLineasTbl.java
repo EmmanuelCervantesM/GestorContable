@@ -105,6 +105,15 @@ public class RnGcNomSolicitudesLineasTbl implements Serializable {
     @Column(name = "diasIncapacidad")
     private Integer diasIncapacidad;
 
+    /** Solo en la percepción 019: días, número y tipo de horas extra (nodo HorasExtra). */
+    @Column(name = "diasHorasExtra")
+    private Integer diasHorasExtra;
+    @Column(name = "horasExtra")
+    private Integer horasExtra;
+    @JoinColumn(name = "tipoHorasId", referencedColumnName = "id")
+    @ManyToOne
+    private RnGcNomTipohorasTbl tipoHorasId;
+
     @JoinColumn(name = "percepcionId", referencedColumnName = "id")
     @ManyToOne(optional = false)
     private RnGcNomPercepcionesTbl percepcionId;
@@ -236,6 +245,30 @@ public class RnGcNomSolicitudesLineasTbl implements Serializable {
 
     public void setDeduccionId(RnGcNomDeduccionesTbl deduccionId) {
         this.deduccionId = deduccionId;
+    }
+
+    public Integer getDiasHorasExtra() {
+        return diasHorasExtra;
+    }
+
+    public void setDiasHorasExtra(Integer diasHorasExtra) {
+        this.diasHorasExtra = diasHorasExtra;
+    }
+
+    public Integer getHorasExtra() {
+        return horasExtra;
+    }
+
+    public void setHorasExtra(Integer horasExtra) {
+        this.horasExtra = horasExtra;
+    }
+
+    public RnGcNomTipohorasTbl getTipoHorasId() {
+        return tipoHorasId;
+    }
+
+    public void setTipoHorasId(RnGcNomTipohorasTbl tipoHorasId) {
+        this.tipoHorasId = tipoHorasId;
     }
 
     public RnGcNomTipoincapacidadTbl getTipoIncapacidadId() {
