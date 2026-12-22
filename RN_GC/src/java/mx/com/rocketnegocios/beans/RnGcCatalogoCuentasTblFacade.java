@@ -434,6 +434,13 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
    
     @PermitAll
     public List<BalanceGeneralRow> reporteBalanceGeneralPadreHijos(Date fechaDesde, Date fechaHasta, Integer idUsuario) {
+        return reporteBalanceGeneralPadreHijos(fechaDesde, fechaHasta, idUsuario, false, false);
+    }
+
+    // soloMayor: solo cuentas de nivel 1 (acumuladas). soloConSaldo: quita las cuentas en cero. Los títulos y totales siempre salen.
+    @PermitAll
+    public List<BalanceGeneralRow> reporteBalanceGeneralPadreHijos(Date fechaDesde, Date fechaHasta, Integer idUsuario,
+            boolean soloMayor, boolean soloConSaldo) {
 
         if (fechaDesde == null || fechaHasta == null || idUsuario == null) {
             return new ArrayList<>();
@@ -521,6 +528,12 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
             pasivoCapital.add(new Object[]{"300.01", "   RESULTADO DE EJERCICIOS ANTERIORES", resultadoAnterior});
         }
         pasivoCapital.add(new Object[]{"300.02", resultado.signum() < 0 ? "   PÉRDIDA DEL EJERCICIO" : "   UTILIDAD DEL EJERCICIO", resultado});
+
+        // Se filtra antes de juntar las dos columnas, para que no queden huecos
+        java.util.function.Predicate<Object[]> quitar = f -> !((String) f[0]).matches("[123]00(\\.\\d+)?")
+                && ((soloMayor && ((String) f[0]).contains("-")) || (soloConSaldo && ((BigDecimal) f[2]).signum() == 0));
+        activos.removeIf(quitar);
+        pasivoCapital.removeIf(quitar);
 
         List<BalanceGeneralRow> out = new ArrayList<>();
         for (int i = 0; i < Math.max(activos.size(), pasivoCapital.size()); i++) {
@@ -828,19 +841,16 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
         Date fechaHastaMasUno = cal.getTime();
 
         String sql =
-                "WITH meses AS ( " +
-                "    SELECT 1 AS mesNumero, 'ENERO' AS mesNombre " +
-                "    UNION ALL SELECT 2, 'FEBRERO' " +
-                "    UNION ALL SELECT 3, 'MARZO' " +
-                "    UNION ALL SELECT 4, 'ABRIL' " +
-                "    UNION ALL SELECT 5, 'MAYO' " +
-                "    UNION ALL SELECT 6, 'JUNIO' " +
-                "    UNION ALL SELECT 7, 'JULIO' " +
-                "    UNION ALL SELECT 8, 'AGOSTO' " +
-                "    UNION ALL SELECT 9, 'SEPTIEMBRE' " +
-                "    UNION ALL SELECT 10, 'OCTUBRE' " +
-                "    UNION ALL SELECT 11, 'NOVIEMBRE' " +
-                "    UNION ALL SELECT 12, 'DICIEMBRE' " +
+                // Un renglón por cada mes del rango, aunque cruce de año (nov 2026 a feb 2027)
+                "WITH RECURSIVE meses AS ( " +
+                "    SELECT CAST(DATE_FORMAT(?, '%Y-%m-01') AS DATE) AS inicio " +
+                "    UNION ALL SELECT inicio + INTERVAL 1 MONTH FROM meses WHERE inicio + INTERVAL 1 MONTH <= ? " +
+                "), " +
+                "m AS ( " +
+                "    SELECT YEAR(inicio) * 100 + MONTH(inicio) AS mesNumero, " +
+                "           ELT(MONTH(inicio), 'ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', " +
+                "               'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE') AS mesNombre " +
+                "    FROM meses " +
                 "), " +
 
                 "cuentas AS ( " +
@@ -888,7 +898,7 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
                 "mov_mensual AS ( " +
                 "    SELECT " +
                 "        c.id AS cuentaId, " +
-                "        MONTH(ph.fecha) AS mesNumero, " +
+                "        YEAR(ph.fecha) * 100 + MONTH(ph.fecha) AS mesNumero, " +
                 "        COALESCE(SUM(COALESCE(pl.cargo, 0)), 0) AS cargo, " +
                 "        COALESCE(SUM(COALESCE(pl.abono, 0)), 0) AS abono " +
                 "    FROM cuentas c " +
@@ -900,7 +910,7 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
                 "      AND ph.fecha < ? " +
                 "      AND ph.creadoPor = ? AND COALESCE(ph.estatus, 'V') <> 'C' " +
                 "      AND pl.creadoPor = ? " +
-                "    GROUP BY c.id, MONTH(ph.fecha) " +
+                "    GROUP BY c.id, YEAR(ph.fecha) * 100 + MONTH(ph.fecha) " +
                 ") " +
 
                 "SELECT " +
@@ -913,19 +923,21 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
                 "    COALESCE(mm.abono, 0) AS abono, " +
                 "    c.id " +
                 "FROM cuentas c " +
-                "CROSS JOIN meses m " +
+                "CROSS JOIN m " +
                 "LEFT JOIN saldo_inicial si " +
                 "    ON si.cuentaId = c.id " +
                 "LEFT JOIN mov_mensual mm " +
                 "    ON mm.cuentaId = c.id " +
                 "   AND mm.mesNumero = m.mesNumero " +
-                "WHERE m.mesNumero BETWEEN MONTH(?) AND MONTH(?) " +
                 "ORDER BY c.numeroCuenta, m.mesNumero";
 
         Query q = em.createNativeQuery(sql);
 
         int idx = 1;
 
+        q.setParameter(idx++, fechaDesde, TemporalType.DATE);
+        q.setParameter(idx++, fechaHasta, TemporalType.DATE);
+
         q.setParameter(idx++, idUsuario);
 
         q.setParameter(idx++, fechaHastaMasUno, TemporalType.TIMESTAMP);
@@ -940,15 +952,15 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
         q.setParameter(idx++, fechaHastaMasUno, TemporalType.TIMESTAMP);
         q.setParameter(idx++, idUsuario);
         q.setParameter(idx++, idUsuario);
-
-        // Estos son los nuevos para limitar los meses visibles
-        q.setParameter(idx++, fechaDesde, TemporalType.TIMESTAMP);
-        q.setParameter(idx++, fechaHasta, TemporalType.TIMESTAMP);
 
         @SuppressWarnings("unchecked")
         List<Object[]> result = q.getResultList();
 
         List<LibroMayorRow> out = new ArrayList<>();
+        Calendar desde = Calendar.getInstance();
+        desde.setTime(fechaDesde);
+        cal.setTime(fechaHasta);
+        boolean variosAnios = desde.get(Calendar.YEAR) != cal.get(Calendar.YEAR);
         Map<Integer, BigDecimal> iniciales = saldosIniciales(idUsuario);
 
         String cuentaActual = null;
@@ -963,8 +975,9 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
 
             String numeroCuenta = r[0] == null ? "" : r[0].toString();
             String descripcionCuenta = r[1] == null ? "" : r[1].toString();
-            Integer mesNumero = r[2] == null ? 0 : ((Number) r[2]).intValue();
-            String mesNombre = r[3] == null ? "" : r[3].toString();
+            int anioMes = r[2] == null ? 0 : ((Number) r[2]).intValue();
+            Integer mesNumero = anioMes % 100;
+            String mesNombre = (r[3] == null ? "" : r[3].toString()) + (variosAnios ? " " + anioMes / 100 : "");
             //polizas anteriores al rango + saldo inicial del catalogo
             BigDecimal inicialCatalogo = iniciales.getOrDefault(((Number) r[7]).intValue(), BigDecimal.ZERO);
             BigDecimal saldoInicialRow = toBigDecimal(r[4]).add(esCuentaDeudoraLibroMayor(numeroCuenta) ? inicialCatalogo : inicialCatalogo.negate());
