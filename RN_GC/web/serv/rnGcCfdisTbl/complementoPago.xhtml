@@ -812,12 +812,6 @@
                                     <f:convertDateTime type="date" dateStyle="medium" />
                                 </h:outputText>
                             </p:column>
-                            <!--<p:column filterBy="#{item.saldoPagar}" headerText="Saldo Inicial" filterMatchMode="contains" sortBy="#{item.saldoPagar}"
-                                       style="#{facturarContoller.isFacturaEnLista(item) ? 'background-color: #EAFAF1;' : ''}">
-                                <h:outputText value="#{item.saldoPagar}">
-                                    <f:convertNumber type="currency" currencySymbol="$"/>
-                                </h:outputText>
-                            </p:column>-->
                             <p:column filterBy="#{item.saldoPagado}" headerText="Abonos" filterMatchMode="contains" sortBy="#{item.saldoPagado}"
                                        style="#{facturarContoller.isFacturaEnLista(item) ? 'background-color: #EAFAF1;' : ''}">
                                 <h:outputText value="#{item.saldoPagado}">

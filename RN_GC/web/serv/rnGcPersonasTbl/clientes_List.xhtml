@@ -63,12 +63,6 @@
                             </f:facet>
                             <h:outputText value="#{item.noExt}"/>
                         </p:column>
-                        <!--<p:column sortBy="#{item.noInt}">
-                            <f:facet name="header">
-                                <h:outputText value="#{bundle.ListRnGcPersonasTblTitle_noInt}"/>
-                            </f:facet>
-                            <h:outputText value="#{item.noInt}"/>
-                        </p:column>-->
                         <p:column filterMatchMode="contains" filterBy="#{item.localidad}" width="100">
                             <f:facet name="header">
                                 <h:outputText value="#{bundle.ListRnGcPersonasTblTitle_localidad}"/>
@@ -87,18 +81,6 @@
                             </f:facet>
                             <h:outputText value="#{item.ciudad}"/>
                         </p:column>
-                        <!--<p:column sortBy="#{item.estado}">
-                            <f:facet name="header">
-                                <h:outputText value="#{bundle.ListRnGcPersonasTblTitle_estado}"/>
-                            </f:facet>
-                            <h:outputText value="#{item.estado}"/>
-                        </p:column>
-                        <p:column sortBy="#{item.pais}">
-                            <f:facet name="header">
-                                <h:outputText value="#{bundle.ListRnGcPersonasTblTitle_pais}"/>
-                            </f:facet>
-                            <h:outputText value="#{item.pais}"/>
-                        </p:column>-->
                         <p:column width="60">
                             <f:facet name="header">
                                 <h:outputText value="#{bundle.ListRnGcPersonasTblTitle_telefono}"/>
@@ -111,24 +93,6 @@
                             </f:facet>
                             <h:outputText value="#{item.email}"/>
                         </p:column>
-                        <!--<p:column sortBy="#{item.email2}">
-                            <f:facet name="header">
-                                <h:outputText value="#{bundle.ListRnGcPersonasTblTitle_email} 2"/>
-                            </f:facet>
-                            <h:outputText value="#{item.email2}"/>
-                        </p:column>
-                        <p:column sortBy="#{item.tipoPersona}">
-                            <f:facet name="header">
-                                <h:outputText value="Tipo"/>
-                            </f:facet>
-                            <h:outputText value="#{item.tipoPersona}"/>
-                        </p:column>
-                        <p:column>
-                            <f:facet name="header">
-                                <h:outputText value="Sucursales"/>
-                            </f:facet>
-                            <h:outputText value="#{rnGcDireccionesTblController.obtenerSucursales(item.id)}"  />
-                        </p:column>-->
                         <f:facet name="footer">
                             <p:commandButton id="createButton" icon="ui-icon-plus"   value="#{bundle.Create}" actionListener="#{rnGcPersonas_clientesTblController.prepareCreate}" update=":RnGcPersonasTblCreateForm" oncomplete="PF('RnGcPersonasTblCreateDialog').show()"/>
                             <p:commandButton id="viewButton" icon="ui-icon-search" value="#{bundle.View}" update=":RnGcPersonasTblViewForm" oncomplete="PF('RnGcPersonasTblViewDialog').show()" disabled="#{empty rnGcPersonas_clientesTblController.selected}"/>

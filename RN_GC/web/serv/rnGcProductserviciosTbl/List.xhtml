@@ -77,78 +77,12 @@
                             </f:facet>
                             <h:outputText value="#{item.tipoImpuesto}"/>
                         </p:column>
-                        <!--<p:column sortBy="#{item.impuesto}">
-                            <f:facet name="header">
-                                <h:outputText value="Impuesto"/>
-                            </f:facet>
-                            <h:outputText value="#{item.impuesto}"/>
-                        </p:column>
-                        <p:column sortBy="#{item.tipofactor}">
-                            <f:facet name="header">
-                                <h:outputText value="Tipo Factor"/>
-                            </f:facet>
-                            <h:outputText value="#{item.tipofactor}"/>
-                        </p:column>-->
                         <p:column width="50">
                             <f:facet name="header">
                                 <h:outputText value="Tasa o Cuota"/>
                             </f:facet>
                             <h:outputText value="#{item.tipoTasa}"/>
                         </p:column>
-                        <!--<p:column sortBy="#{item.impuesto2}">
-                            <f:facet name="header">
-                                <h:outputText value="Impuesto 2"/>
-                            </f:facet>
-                            <h:outputText value="#{item.impuesto2}"/>
-                        </p:column>
-                        <p:column sortBy="#{item.tipoFactor2}">
-                            <f:facet name="header">
-                                <h:outputText value="Tipo Factor 2"/>
-                            </f:facet>
-                            <h:outputText value="#{item.tipoFactor2}"/>
-                        </p:column>
-                        <p:column sortBy="#{item.tipoTasa2}">
-                            <f:facet name="header">
-                                <h:outputText value="Tasa o Cuota 2"/>
-                            </f:facet>
-                            <h:outputText value="#{item.tipoTasa2}"/>
-                        </p:column>
-                        <p:column sortBy="#{item.impuesto3}">
-                            <f:facet name="header">
-                                <h:outputText value="Impuesto 3"/>
-                            </f:facet>
-                            <h:outputText value="#{item.impuesto3}"/>
-                        </p:column>
-                        <p:column sortBy="#{item.tipoFactor3}">
-                            <f:facet name="header">
-                                <h:outputText value="Tipo Factor 3"/>
-                            </f:facet>
-                            <h:outputText value="#{item.tipoFactor3}"/>
-                        </p:column>
-                        <p:column sortBy="#{item.tipoTasa3}">
-                            <f:facet name="header">
-                                <h:outputText value="Tasa o Cuota 3"/>
-                            </f:facet>
-                            <h:outputText value="#{item.tipoTasa3}"/>
-                        </p:column>
-                        <p:column sortBy="#{item.impuesto4}">
-                            <f:facet name="header">
-                                <h:outputText value="Impuesto 4"/>
-                            </f:facet>
-                            <h:outputText value="#{item.impuesto4}"/>
-                        </p:column>
-                        <p:column sortBy="#{item.tipoFactor4}">
-                            <f:facet name="header">
-                                <h:outputText value="Tipo Factor 4"/>
-                            </f:facet>
-                            <h:outputText value="#{item.tipoFactor4}"/>
-                        </p:column>
-                        <p:column sortBy="#{item.tipoTasa4}">
-                            <f:facet name="header">
-                                <h:outputText value="Tasa o Cuota 4"/>
-                            </f:facet>
-                            <h:outputText value="#{item.tipoTasa4}"/>
-                        </p:column>-->
                         <f:facet name="footer">
                             <p:commandButton id="createButton" icon="ui-icon-plus"   value="#{bundle.Create}" actionListener="#{rnGcProductserviciosTblController.prepareCreate}" update=":RnGcProductserviciosTblCreateForm" oncomplete="PF('RnGcProductserviciosTblCreateDialog').show()"/>
                             <p:commandButton id="viewButton"   icon="ui-icon-search" value="#{bundle.View}" update=":RnGcProductserviciosTblViewForm" oncomplete="PF('RnGcProductserviciosTblViewDialog').show()" disabled="#{empty rnGcProductserviciosTblController.selected}"/>

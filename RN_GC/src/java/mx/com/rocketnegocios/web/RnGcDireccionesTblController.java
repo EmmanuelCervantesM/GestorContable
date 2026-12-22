@@ -19,7 +19,6 @@ import javax.faces.component.UIComponent;
 import javax.faces.context.FacesContext;
 import javax.faces.convert.Converter;
 import javax.faces.convert.FacesConverter;
-import mx.com.rocketnegocios.beans.RnGcPersonasTblFacade;
 import mx.com.rocketnegocios.entities.RnGcPersonasTbl;
 import mx.com.rocketnegocios.util.UsuarioFirmado;
 
@@ -29,9 +28,6 @@ public class RnGcDireccionesTblController implements Serializable {
 
     @EJB
     private mx.com.rocketnegocios.beans.RnGcDireccionesTblFacade ejbFacade;
-
-    @EJB
-    private RnGcPersonasTblFacade personasFacade;
 
     private List<RnGcDireccionesTbl> items = null;
     private RnGcDireccionesTbl selected;
@@ -192,17 +188,6 @@ public class RnGcDireccionesTblController implements Serializable {
     public void prepararItemsPersona(RnGcPersonasTbl personaId) {
         this.personaId = personaId;
         System.out.println("personaId: " + personaId);
-    }
-
-    public String obtenerSucursales(Integer Id) {
-        System.out.println("Id: " + Id);
-        personaId = personasFacade.obtenerPersona(Id);
-        itemsDirecciones = getFacade().obtenerDireccionesPorPersona(personaId);
-        if (itemsDirecciones.size() > 0) {
-            return "El cliente " + personaId.getNombre() + " tiene " + itemsDirecciones.size() + " sucursal registradas";
-        } else {
-            return "El cliente " + personaId.getNombre() + " no tiene sucursales registradas";
-        }
     }
 
     public List<RnGcDireccionesTbl> getItemsSelectOne(RnGcPersonasTbl personaId) {
