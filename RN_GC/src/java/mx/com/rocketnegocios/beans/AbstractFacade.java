@@ -8,6 +8,9 @@ package mx.com.rocketnegocios.beans;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+import javax.ejb.EJBException;
 import javax.ejb.EJBTransactionRolledbackException;
 import javax.persistence.EntityManager;
 import javax.validation.ConstraintViolation;
@@ -48,28 +51,35 @@ public abstract class AbstractFacade<T> {
     }
 }
 
+    /**
+     * Guarda el registro. Si no cumple sus restricciones, lanza {@link EJBException}: los controladores
+     * muestran el mensaje de su causa. Antes solo se imprimía y la pantalla decía que se había guardado.
+     */
     public void edit(T entity) {
-        //getEntityManager().merge(entity);
         try {
             getEntityManager().merge(entity);
-        } catch (EJBTransactionRolledbackException e) {
+            // Un registro que ya existe se valida al escribirlo: sin esto el error saldría al cerrar la
+            // transacción, fuera de aquí, y el aviso no diría qué campo falló.
+            getEntityManager().flush();
+        } catch (ConstraintViolationException e) {
+            throw noSeGuardo(e);
+        } catch (RuntimeException e) {
             Throwable t = e.getCause();
             while ((t != null) && !(t instanceof ConstraintViolationException)) {
                 t = t.getCause();
             }
-            if (t instanceof ConstraintViolationException) {
-                // Here you're sure you have a ConstraintViolationException, you can handle it
-                System.out.println("Sucedio ConstraintViolationException");
-                for (ConstraintViolation actual : ((ConstraintViolationException) t).getConstraintViolations()) {
-                    System.out.println("1 ACTUAL VIOLATION:" + actual.toString());
-                }
-            }
-        } catch (ConstraintViolationException e) {
-            // Aqui tira los errores de constraint
-            for (ConstraintViolation actual : e.getConstraintViolations()) {
-                System.out.println("2 ACTUAL VIOLATION: " + actual.toString() + " | " + e.getMessage());
-            }
+            throw t == null ? e : noSeGuardo((ConstraintViolationException) t);
         }
+    }
+
+    private static EJBException noSeGuardo(ConstraintViolationException e) {
+        StringBuilder campos = new StringBuilder();
+        for (ConstraintViolation<?> actual : e.getConstraintViolations()) {
+            campos.append(campos.length() == 0 ? "" : "; ").append(actual.getPropertyPath()).append(' ').append(actual.getMessage());
+        }
+        String mensaje = "No se guardó el registro: " + campos;
+        Logger.getLogger(AbstractFacade.class.getName()).log(Level.WARNING, mensaje, e);
+        return new EJBException(mensaje, new IllegalArgumentException(mensaje, e));
     }
 
     public void remove(T entity) {
@@ -78,6 +88,12 @@ public abstract class AbstractFacade<T> {
 
     public T find(Object id) {
         return getEntityManager().find(entityClass, id);
+    }
+
+    /** Registros dados de alta por esas cuentas; la entidad debe tener {@code creadoPor}. */
+    public List<T> findByCreadoPor(List<Integer> ids) {
+        return getEntityManager().createQuery("SELECT r FROM " + entityClass.getSimpleName()
+                + " r WHERE r.creadoPor IN :ids", entityClass).setParameter("ids", ids).getResultList();
     }
 
     public List<T> findAll() {
