@@ -248,8 +248,7 @@ public class RnGcTimbresTblController implements Serializable {
                 if (persistAction.equals(PersistAction.UPDATE)) {
                     System.out.println("Update");
                     if (usuarioFirmado.esAdministrador()) {
-                        selected.setTimbresRestantes(totalTimbres + selected.getTimbresRestantes());
-                        selected.setTimbresTotal(selected.getTimbresRestantes());
+                        selected.agregar(totalTimbres);
                         getFacade().edit(selected);
                         JsfUtil.addSuccessMessage(successMessage);
                     } else {
