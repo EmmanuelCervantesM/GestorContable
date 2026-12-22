@@ -130,9 +130,16 @@ public class RnGcRegimenfiscalTblController implements Serializable {
 
     public List<RnGcRegimenfiscalTbl> getItemsAvailableSelectOne() {
         if (itemsSelectOne == null) {
-            itemsSelectOne = getFacade().findAll();
+            itemsSelectOne = vigentes(getFacade().findAll());
         }
         return itemsSelectOne;
+    }
+
+    /** El régimen 609 no está en c_RegimenFiscal del CFDI 4.0. */
+    static List<RnGcRegimenfiscalTbl> vigentes(List<RnGcRegimenfiscalTbl> todos) {
+        List<RnGcRegimenfiscalTbl> lista = new java.util.ArrayList<>(todos);
+        lista.removeIf(r -> r.getClaveRegimenFiscal() == 609);
+        return lista;
     }
 
     @FacesConverter(forClass = RnGcRegimenfiscalTbl.class)

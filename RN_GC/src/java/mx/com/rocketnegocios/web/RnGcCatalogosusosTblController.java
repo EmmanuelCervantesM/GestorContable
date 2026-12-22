@@ -130,9 +130,16 @@ public class RnGcCatalogosusosTblController implements Serializable {
 
     public List<RnGcCatalogosusosTbl> getItemsAvailableSelectOne() {
         if (itemsSelectOne == null) {
-            itemsSelectOne = getFacade().findAll();
+            itemsSelectOne = vigentes(getFacade().findAll());
         }
         return itemsSelectOne;
+    }
+
+    /** El CFDI 4.0 no admite P01; CP01 y CN01 los ponen solos el pago y la nómina. */
+    static List<RnGcCatalogosusosTbl> vigentes(List<RnGcCatalogosusosTbl> todos) {
+        List<RnGcCatalogosusosTbl> lista = new java.util.ArrayList<>(todos);
+        lista.removeIf(u -> u.getCUsoCFDI() != null && u.getCUsoCFDI().trim().matches("P01|CP01|CN01"));
+        return lista;
     }
 
     @FacesConverter(forClass = RnGcCatalogosusosTbl.class)

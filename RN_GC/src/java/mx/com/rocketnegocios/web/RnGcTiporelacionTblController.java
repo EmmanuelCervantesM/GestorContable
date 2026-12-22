@@ -128,11 +128,29 @@ public class RnGcTiporelacionTblController implements Serializable {
         return getFacade().findAll();
     }
 
+    /** Solo la clave 04 (Sustitución de los CFDI previos), la única que admite el CFDI de pago. */
+    public List<RnGcTiporelacionTbl> getSustitucion() {
+        List<RnGcTiporelacionTbl> lista = new java.util.ArrayList<>();
+        for (RnGcTiporelacionTbl relacion : getItemsAvailableSelectOne()) {
+            if (relacion.getClaveTipoRelacion() != null && relacion.getClaveTipoRelacion().matches("0?4")) {
+                lista.add(relacion);
+            }
+        }
+        return lista;
+    }
+
     public List<RnGcTiporelacionTbl> getItemsAvailableSelectOne() {
         if (itemsSelectOne == null) {
-            itemsSelectOne = getFacade().findAll();
+            itemsSelectOne = vigentes(getFacade().findAll());
         }
         return itemsSelectOne;
+    }
+
+    /** Las relaciones 08 y 09 no están en c_TipoRelacion del CFDI 4.0. */
+    static List<RnGcTiporelacionTbl> vigentes(List<RnGcTiporelacionTbl> todos) {
+        List<RnGcTiporelacionTbl> lista = new java.util.ArrayList<>(todos);
+        lista.removeIf(r -> r.getClaveTipoRelacion() != null && r.getClaveTipoRelacion().matches("0?[89]"));
+        return lista;
     }
 
     @FacesConverter(forClass = RnGcTiporelacionTbl.class)
