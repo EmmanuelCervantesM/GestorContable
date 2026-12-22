@@ -32,7 +32,7 @@
                         <p:calendar id="ultimaFechaActualizacion" pattern="MM/dd/yyyy HH:mm:ss" value="#{rnGcCpPartetransportesatTblController.selected.ultimaFechaActualizacion}" title="#{bundle.EditRnGcCpPartetransportesatTblTitle_ultimaFechaActualizacion}"  showOn="button"/>
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcCpPartetransportesatTblController.create}" value="#{bundle.Save}" update="display,:RnGcCpPartetransportesatTblListForm:datalist,:growl" oncomplete="handleSubmit(args,'RnGcCpPartetransportesatTblCreateDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcCpPartetransportesatTblCreateDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcCpPartetransportesatTblCreateDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

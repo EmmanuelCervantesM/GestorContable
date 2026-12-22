@@ -32,7 +32,7 @@
                         </p:selectOneMenu>
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcImpuestosLocalesTblController.create}" value="#{bundle.Save}" update="display,:RnGcImpuestosLocalesTblListForm:datalist,:growl" oncomplete="handleSubmit(args,'RnGcImpuestosLocalesTblCreateDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcImpuestosLocalesTblCreateDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcImpuestosLocalesTblCreateDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

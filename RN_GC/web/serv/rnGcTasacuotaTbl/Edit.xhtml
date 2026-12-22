@@ -30,7 +30,7 @@
                         <p:inputText id="fechaFinVigencia" value="#{rnGcTasacuotaTblController.selected.fechaFinVigencia}" title="#{bundle.CreateRnGcTasacuotaTblTitle_fechaFinVigencia}" />
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcTasacuotaTblController.update}" value="#{bundle.Save}" update="display,:RnGcTasacuotaTblListForm:datalist,:growl" oncomplete="handleSubmit(args, 'RnGcTasacuotaTblEditDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcTasacuotaTblEditDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcTasacuotaTblEditDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

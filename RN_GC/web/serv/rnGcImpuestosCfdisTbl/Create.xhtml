@@ -36,7 +36,7 @@
                         </p:selectOneMenu>
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcImpuestosCfdisTblController.create}" value="#{bundle.Save}" update="display,:RnGcImpuestosCfdisTblListForm:datalist,:growl" oncomplete="handleSubmit(args,'RnGcImpuestosCfdisTblCreateDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcImpuestosCfdisTblCreateDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcImpuestosCfdisTblCreateDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

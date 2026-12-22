@@ -20,7 +20,7 @@
                         <p:inputText id="folioPublicacion" value="#{rnGcTipoListaNegraTblController.selected.folioPublicacion}" required="true" requiredMessage="El folio de publicación es obligatorio." title="#{bundle.EditRnGcTipoListaNegraTblTitle_folioPublicacion}" />
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcTipoListaNegraTblController.update}" value="#{bundle.Save}" update="display,:RnGcTipoListaNegraTblListForm:datalist,:growl" oncomplete="handleSubmit(args, 'RnGcTipoListaNegraTblEditDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcTipoListaNegraTblEditDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcTipoListaNegraTblEditDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

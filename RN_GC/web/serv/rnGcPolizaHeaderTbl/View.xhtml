@@ -62,7 +62,7 @@
                          <h:outputText value="#{rnGcPolizaHeaderTblController.selected.cfdiId}" title="#{bundle.ViewRnGcPolizaHeaderTblTitle_cfdiId}"/>
                         -->
                     </p:panelGrid>
-                    <p:commandButton value="#{bundle.Close}" onclick="RnGcPolizaHeaderTblViewDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Close}" type="button" onclick="PF('RnGcPolizaHeaderTblViewDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

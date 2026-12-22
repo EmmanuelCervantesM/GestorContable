@@ -23,7 +23,7 @@
                         <p:outputLabel value="Tipo periodo: " />
                         <p:outputLabel id="periodo" value="#{rnGcPeriodosTblController.selected.tipoPeriodo}" />
                     </p:panelGrid>
-                    <p:commandButton value="#{bundle.Close}" onclick="RnGcPeriodosTblViewDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Close}" type="button" onclick="PF('RnGcPeriodosTblViewDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

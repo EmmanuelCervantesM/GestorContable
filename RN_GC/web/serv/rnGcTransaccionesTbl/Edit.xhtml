@@ -46,7 +46,7 @@
                         <p:inputText id="importe" value="#{rnGcTransaccionesTblController.selected.importe}" title="#{bundle.EditRnGcTransaccionesTblTitle_importe}" required="true" requiredMessage="#{bundle.EditRnGcTransaccionesTblRequiredMessage_importe}"/>                        
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcTransaccionesTblController.update}" value="#{bundle.Save}" update="display,:RnGcTransaccionesTblListForm:datalist,:growl" oncomplete="handleSubmit(args, 'RnGcTransaccionesTblEditDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcTransaccionesTblEditDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcTransaccionesTblEditDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

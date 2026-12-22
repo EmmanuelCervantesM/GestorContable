@@ -23,7 +23,7 @@
                         <h:outputText value="#{bundle.ViewRnGcImpuestosTblLabel_localFederal}"/>
                         <h:outputText value="#{rnGcImpuestosTblController.selected.localFederal}" title="#{bundle.ViewRnGcImpuestosTblTitle_localFederal}"/>
                     </p:panelGrid>
-                    <p:commandButton value="#{bundle.Close}" onclick="RnGcImpuestosTblViewDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Close}" type="button" onclick="PF('RnGcImpuestosTblViewDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

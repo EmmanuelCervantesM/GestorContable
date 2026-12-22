@@ -24,7 +24,7 @@
                         <p:inputText id="localFederal" value="#{rnGcImpuestosTblController.selected.localFederal}" title="#{bundle.CreateRnGcImpuestosTblTitle_localFederal}" required="true" requiredMessage="#{bundle.CreateRnGcImpuestosTblRequiredMessage_localFederal}"/>
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcImpuestosTblController.create}" value="#{bundle.Save}" update="display,:RnGcImpuestosTblListForm:datalist,:growl" oncomplete="handleSubmit(args,'RnGcImpuestosTblCreateDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcImpuestosTblCreateDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcImpuestosTblCreateDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

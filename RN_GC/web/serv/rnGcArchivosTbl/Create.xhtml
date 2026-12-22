@@ -24,7 +24,7 @@
                         </p:selectOneMenu>
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcArchivosTblController.create}" value="#{bundle.Save}" update="display,:RnGcArchivosTblListForm:datalist,:growl" oncomplete="handleSubmit(args,'RnGcArchivosTblCreateDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcArchivosTblCreateDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcArchivosTblCreateDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

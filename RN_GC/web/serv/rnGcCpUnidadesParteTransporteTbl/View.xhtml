@@ -31,7 +31,7 @@
                         <h:outputText value="#{bundle.ViewRnGcCpUnidadesParteTransporteTblLabel_parteTransId}"/>
                         <h:outputText value="#{rnGcCpUnidadesParteTransporteTblController.selected.parteTransId}" title="#{bundle.ViewRnGcCpUnidadesParteTransporteTblTitle_parteTransId}"/>
                     </p:panelGrid>
-                    <p:commandButton value="#{bundle.Close}" onclick="RnGcCpUnidadesParteTransporteTblViewDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Close}" type="button" onclick="PF('RnGcCpUnidadesParteTransporteTblViewDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

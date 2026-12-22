@@ -27,7 +27,7 @@
                         </p:selectOneMenu>
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcTipoPolizaController.update}" value="#{bundle.Save}" update="display,:RnGcTipoPolizaListForm:datalist,:growl" oncomplete="handleSubmit(args, 'RnGcTipoPolizaEditDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcTipoPolizaEditDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcTipoPolizaEditDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

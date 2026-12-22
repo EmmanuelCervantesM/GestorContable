@@ -82,7 +82,7 @@
                         </p:selectOneMenu>
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcCpCartaPorteTblController.create}" value="#{bundle.Save}" update="display,:RnGcCpCartaPorteTblListForm:datalist,:growl" oncomplete="handleSubmit(args,'RnGcCpCartaPorteTblCreateDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcCpCartaPorteTblCreateDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcCpCartaPorteTblCreateDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

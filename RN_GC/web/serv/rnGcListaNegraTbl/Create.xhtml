@@ -59,7 +59,7 @@
                         </p:selectOneMenu>
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcListaNegraTblController.create}" value="#{bundle.Save}" update="display,:RnGcListaNegraTblListForm:datalist,:growl" oncomplete="handleSubmit(args,'RnGcListaNegraTblCreateDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcListaNegraTblCreateDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcListaNegraTblCreateDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

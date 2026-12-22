@@ -73,7 +73,7 @@
                             </p:selectOneMenu>
                         </p:panelGrid>
                         <p:commandButton actionListener="#{cargarArchivosController.rfcSeleccionados()}" value="#{bundle.Save}" update="display,:growl" oncomplete="handleSubmit(args,'RnGcCatalogoCuentasTblCreateDialog2');" onclick="PF('CuentasDialog').hide()"/>
-                        <p:commandButton value="#{bundle.Cancel}" onclick="RnGcCatalogoCuentasTblCreateDialog2.hide()"/>
+                        <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcCatalogoCuentasTblCreateDialog2').hide()"/>
                     </h:panelGroup>
                 </h:form>
             </p:dialog>

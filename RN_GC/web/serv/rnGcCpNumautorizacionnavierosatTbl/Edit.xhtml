@@ -30,7 +30,7 @@
                         <p:calendar id="ultimaFechaActualizacion" pattern="MM/dd/yyyy HH:mm:ss" value="#{rnGcCpNumautorizacionnavierosatTblController.selected.ultimaFechaActualizacion}" title="#{bundle.EditRnGcCpNumautorizacionnavierosatTblTitle_ultimaFechaActualizacion}"  showOn="button"/>
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcCpNumautorizacionnavierosatTblController.update}" value="#{bundle.Save}" update="display,:RnGcCpNumautorizacionnavierosatTblListForm:datalist,:growl" oncomplete="handleSubmit(args, 'RnGcCpNumautorizacionnavierosatTblEditDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcCpNumautorizacionnavierosatTblEditDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcCpNumautorizacionnavierosatTblEditDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

@@ -31,7 +31,7 @@
                         <p:inputText id="versionCatalogo" value="#{rnGcMunicipiosTblController.selected.versionCatalogo}" title="#{bundle.CreateRnGcMunicipiosTblTitle_versionCatalogo}" />
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcMunicipiosTblController.create}" value="#{bundle.Save}" update="display,:RnGcMunicipiosTblListForm:datalist,:growl" oncomplete="handleSubmit(args,'RnGcMunicipiosTblCreateDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcMunicipiosTblCreateDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcMunicipiosTblCreateDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

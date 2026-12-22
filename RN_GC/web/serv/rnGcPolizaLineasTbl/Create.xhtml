@@ -46,7 +46,7 @@
                         </p:selectOneMenu>
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcPolizaLineasTblController.create}" value="#{bundle.Save}" update="display,:RnGcPolizaLineasTblListForm:datalist,:growl" oncomplete="handleSubmit(args,'RnGcPolizaLineasTblCreateDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcPolizaLineasTblCreateDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcPolizaLineasTblCreateDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

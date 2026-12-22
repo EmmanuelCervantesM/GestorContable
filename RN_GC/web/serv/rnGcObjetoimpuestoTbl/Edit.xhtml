@@ -32,7 +32,7 @@
                         <p:calendar id="ultimaFechaActualizacion" pattern="MM/dd/yyyy HH:mm:ss" value="#{rnGcObjetoimpuestoTblController.selected.ultimaFechaActualizacion}" title="#{bundle.EditRnGcObjetoimpuestoTblTitle_ultimaFechaActualizacion}" required="true" requiredMessage="#{bundle.EditRnGcObjetoimpuestoTblRequiredMessage_ultimaFechaActualizacion}" showOn="button"/>
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcObjetoimpuestoTblController.update}" value="#{bundle.Save}" update="display,:RnGcObjetoimpuestoTblListForm:datalist,:growl" oncomplete="handleSubmit(args, 'RnGcObjetoimpuestoTblEditDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcObjetoimpuestoTblEditDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcObjetoimpuestoTblEditDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

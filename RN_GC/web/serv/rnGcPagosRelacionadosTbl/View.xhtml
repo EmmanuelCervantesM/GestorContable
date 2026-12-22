@@ -49,7 +49,7 @@
                         <h:outputText value="#{bundle.ViewRnGcPagosRelacionadosTblLabel_cfdisId}"/>
                         <h:outputText value="#{rnGcPagosRelacionadosTblController.selected.cfdisId}" title="#{bundle.ViewRnGcPagosRelacionadosTblTitle_cfdisId}"/>
                     </p:panelGrid>
-                    <p:commandButton value="#{bundle.Close}" onclick="RnGcPagosRelacionadosTblViewDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Close}" type="button" onclick="PF('RnGcPagosRelacionadosTblViewDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

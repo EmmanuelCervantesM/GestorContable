@@ -44,7 +44,7 @@
                         </p:selectOneMenu>                                       
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcPerfilesTblController.create}" value="#{bundle.Save}" update="display,:RnGcPerfilesTblListForm:datalist,:growl" oncomplete="handleSubmit(args,'RnGcPerfilesTblCreateDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcPerfilesTblCreateDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcPerfilesTblCreateDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

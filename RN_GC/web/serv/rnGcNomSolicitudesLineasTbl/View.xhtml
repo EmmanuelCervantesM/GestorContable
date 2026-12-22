@@ -27,7 +27,7 @@
                         <h:outputText value="#{bundle.ViewRnGcNomSolicitudesLineasTblLabel_deduccionId}"/>
                         <h:outputText value="#{rnGcNomSolicitudesLineasTblController.selected.deduccionId}" title="#{bundle.ViewRnGcNomSolicitudesLineasTblTitle_deduccionId}"/>
                     </p:panelGrid>
-                    <p:commandButton value="#{bundle.Close}" onclick="RnGcNomSolicitudesLineasTblViewDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Close}" type="button" onclick="PF('RnGcNomSolicitudesLineasTblViewDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

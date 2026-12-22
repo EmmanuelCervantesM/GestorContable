@@ -28,7 +28,7 @@
                         <p:inputText id="cvePais" value="#{rnGcNomEstadosTblController.selected.cvePais}" title="#{bundle.CreateRnGcNomEstadosTblTitle_cvePais}" />
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcNomEstadosTblController.create}" value="#{bundle.Save}" update="display,:RnGcNomEstadosTblListForm:datalist,:growl" oncomplete="handleSubmit(args,'RnGcNomEstadosTblCreateDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcNomEstadosTblCreateDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcNomEstadosTblCreateDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

@@ -34,7 +34,7 @@
                         <p:calendar id="ultimaFechaActualizacion" pattern="MM/dd/yyyy HH:mm:ss" value="#{rnGcCpTipopermisosatTblController.selected.ultimaFechaActualizacion}" title="#{bundle.EditRnGcCpTipopermisosatTblTitle_ultimaFechaActualizacion}"  showOn="button"/>
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcCpTipopermisosatTblController.update}" value="#{bundle.Save}" update="display,:RnGcCpTipopermisosatTblListForm:datalist,:growl" oncomplete="handleSubmit(args, 'RnGcCpTipopermisosatTblEditDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcCpTipopermisosatTblEditDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcCpTipopermisosatTblEditDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

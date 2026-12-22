@@ -24,7 +24,7 @@
                         <p:calendar id="fechaFinVigencia" pattern="MM/dd/yyyy" value="#{rnGcCatalogosusosTblController.selected.fechaFinVigencia}" title="#{bundle.EditRnGcCatalogosusosTblTitle_fechaFinVigencia}" required="true" requiredMessage="#{bundle.EditRnGcCatalogosusosTblRequiredMessage_fechaFinVigencia}" showOn="button"/>
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcCatalogosusosTblController.create}" value="#{bundle.Save}" update="display,:RnGcCatalogosusosTblListForm:datalist,:growl" oncomplete="handleSubmit(args,'RnGcCatalogosusosTblCreateDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcCatalogosusosTblCreateDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcCatalogosusosTblCreateDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

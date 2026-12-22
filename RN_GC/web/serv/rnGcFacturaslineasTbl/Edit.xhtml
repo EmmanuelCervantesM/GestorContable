@@ -48,7 +48,7 @@
                         <p:inputText id="tipoTasa" value="#{rnGcFacturaslineasTblController.selected.tipoTasa}" title="#{bundle.EditRnGcFacturaslineasTblTitle_tipoTasa}" required="true" requiredMessage="#{bundle.EditRnGcFacturaslineasTblRequiredMessage_tipoTasa}"/>                        
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcFacturaslineasTblController.update}" value="#{bundle.Save}" update="display,:RnGcFacturaslineasTblListForm:datalist,:growl" oncomplete="handleSubmit(args, 'RnGcFacturaslineasTblEditDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcFacturaslineasTblEditDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcFacturaslineasTblEditDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

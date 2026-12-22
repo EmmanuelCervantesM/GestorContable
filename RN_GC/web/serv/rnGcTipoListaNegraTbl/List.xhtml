@@ -223,7 +223,7 @@
                             </p:selectOneMenu>
                         </p:panelGrid>
                         <p:commandButton actionListener="#{rnGcTipoListaNegraTblController.createListaNegra()}" value="#{bundle.Save}" update="display, :listaNegraForm:listaNegraTable, :growl" oncomplete="handleSubmit(args,'RnGcListaNegraTblCreateDialog');"/>
-                        <p:commandButton value="#{bundle.Cancel}" onclick="RnGcListaNegraTblCreateDialog.hide()"/>
+                        <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcListaNegraTblCreateDialog').hide()"/>
                     </h:panelGroup>
                 </h:form>
             </p:dialog>
@@ -277,7 +277,7 @@
                             </p:selectOneMenu>
                         </p:panelGrid>
                         <p:commandButton actionListener="#{rnGcTipoListaNegraTblController.updateListaNegra()}" value="#{bundle.Save}" update="display, :listaNegraForm:listaNegraTable, :growl" oncomplete="handleSubmit(args, 'RnGcListaNegraTblEditDialog');"/>
-                        <p:commandButton value="#{bundle.Cancel}" onclick="RnGcListaNegraTblEditDialog.hide()"/>
+                        <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcListaNegraTblEditDialog').hide()"/>
                     </h:panelGroup>
                 </h:form>
             </p:dialog>
@@ -343,7 +343,7 @@
                             <h:outputText value="#{bundle.ViewRnGcListaNegraTblLabel_idTipoLista}"/>
                             <h:outputText value="#{rnGcTipoListaNegraTblController.itemListaNegra.idTipoLista.tipoLista} - #{rnGcTipoListaNegraTblController.itemListaNegra.idTipoLista.folioPublicacion}" title="#{bundle.ViewRnGcListaNegraTblTitle_idTipoLista}"/>
                         </p:panelGrid>
-                        <p:commandButton value="#{bundle.Close}" onclick="RnGcListaNegraTblViewDialog.hide()"/>
+                        <p:commandButton value="#{bundle.Close}" type="button" onclick="PF('RnGcListaNegraTblViewDialog').hide()"/>
                     </h:panelGroup>
                 </h:form>
             </p:dialog>

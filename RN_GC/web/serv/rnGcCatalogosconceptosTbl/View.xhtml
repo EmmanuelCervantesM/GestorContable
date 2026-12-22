@@ -39,7 +39,7 @@
                         <h:outputText value="#{bundle.ViewRnGcCatalogosconceptosTblLabel_rngccfdistblId}"/>
                         <h:outputText value="#{rnGcCatalogosconceptosTblController.selected.rngccfdistblId}" title="#{bundle.ViewRnGcCatalogosconceptosTblTitle_rngccfdistblId}"/>
                     </p:panelGrid>
-                    <p:commandButton value="#{bundle.Close}" onclick="RnGcCatalogosconceptosTblViewDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Close}" type="button" onclick="PF('RnGcCatalogosconceptosTblViewDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

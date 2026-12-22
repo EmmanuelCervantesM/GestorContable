@@ -33,7 +33,7 @@
                         <h:outputText value="Persona: "/>
                         <h:outputText value="#{rnGcDireccionesTblController.selected.personasId.nombre}"/>
                     </p:panelGrid>
-                    <p:commandButton value="#{bundle.Close}" onclick="RnGcDireccionesTblViewDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Close}" type="button" onclick="PF('RnGcDireccionesTblViewDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

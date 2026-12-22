@@ -643,7 +643,7 @@
                         <p:outputLabel value="#{facturarContoller.selectedLinea.descripcion}?" style="font-weight: 900"/>
                     </h:panelGrid>
                     <p:commandButton value="Eliminar" actionListener="#{facturarContoller.eliminarConcepto()}" update="tabEmisorReceptor:conceptosForm, tabEmisorReceptor:total, :growl" oncomplete="handleSubmit(args, 'eliminarConfirmDialog');"/>
-                    <p:commandButton value="Cancelar" onclick="eliminarConfirmDialog.hide()"/>
+                    <p:commandButton value="Cancelar" type="button" onclick="PF('eliminarConfirmDialog').hide()"/>
                 </h:form>
             </p:dialog>
             <!-- Eliminar concepto confirmacion -->
@@ -694,7 +694,7 @@
                         </p:selectOneMenu>
                     </p:panelGrid>
                     <p:commandButton value="Agregar CFDI" actionListener="#{facturarContoller.agregarFactura()}" update="tabEmisorReceptor:CfdisRelacionado, addFacturaGrowl" oncomplete="handleSubmit(args, 'addFacturaDialog');"/>
-                    <p:commandButton value="Cancelar" onclick="addFacturaDialog.hide()"/>
+                    <p:commandButton value="Cancelar" type="button" onclick="PF('addFacturaDialog').hide()"/>
                 </h:form>
             </p:dialog>    
             <!-- Agregar facturas a complementos -->
@@ -712,7 +712,7 @@
                         </p:selectOneMenu>
                     </h:panelGrid>
                     <p:commandButton value="Agregar CFDI Relacionado" actionListener="#{facturarContoller.agregarRelacionados()}" update="tabEmisorReceptor:addRelacionados" oncomplete="handleSubmit(args, 'addRelacionadoDialog');"/>
-                    <p:commandButton value="Cancelar" onclick="addRelacionadoDialog.hide()"/>
+                    <p:commandButton value="Cancelar" type="button" onclick="PF('addRelacionadoDialog').hide()"/>
                 </h:form>
             </p:dialog>
             <!-- Agregar cfdis relacionados -->
@@ -1311,7 +1311,7 @@
                         <p:outputLabel value="#{facturarContoller.cfdiRelacionado.uuid}?" style="font-weight: 900"/>
                     </h:panelGrid>
                     <p:commandButton value="Eliminar" actionListener="#{facturarContoller.eliminarRelacionados()}" update="tabEmisorReceptor:addRelacionados:relacionadosList" oncomplete="handleSubmit(args, 'deleteRelacionadoDialog');"/>
-                    <p:commandButton value="Cancelar" onclick="deleteRelacionadoDialog.hide()"/>
+                    <p:commandButton value="Cancelar" type="button" onclick="PF('deleteRelacionadoDialog').hide()"/>
                 </h:form>
             </p:dialog>
             <!-- Eliminar Relacionado -->
@@ -1323,7 +1323,7 @@
                         <p:outputLabel value="#{rnGcCfdisLineasTblController.cfdiUuid.uuid}?" style="font-weight: 900"/>
                     </h:panelGrid>
                     <p:commandButton value="Eliminar" update="tabEmisorReceptor:CfdisRelacionado:facturasList" actionListener="#{rnGcCfdisLineasTblController.eliminarDocsRelacionados()}" oncomplete="handleSubmit(args, 'deleteDocRelacionadoDialog');"/>
-                    <p:commandButton value="Cancelar" onclick="deleteDocRelacionadoDialog.hide()"/>
+                    <p:commandButton value="Cancelar" type="button" onclick="PF('deleteDocRelacionadoDialog').hide()"/>
                 </h:form>
             </p:dialog>
             <!-- Eliminar Doc Relacionado -->
@@ -1370,7 +1370,7 @@
                         </p:selectOneMenu>
                     </p:panelGrid>
                     <p:commandButton value="Guardar" actionListener="#{facturarContoller.agregarImpuestosCfdis()}" update="ListaImpuestosLocalesForm:impLocalesList, tabEmisorReceptor:total" oncomplete="handleSubmit(args, 'addImpLocalDialog');"/>
-                    <p:commandButton value="Cancelar" onclick="addImpLocalDialog.hide()"/>
+                    <p:commandButton value="Cancelar" type="button" onclick="PF('addImpLocalDialog').hide()"/>
                 </h:form>
             </p:dialog>
             <!-- Agregar impuesto local -->
@@ -1382,7 +1382,7 @@
                         <p:outputLabel value="#{facturarContoller.impuestosCfdis.impuestosLocalesId.nombreImpuesto}?" style="font-weight: 900"/>
                     </h:panelGrid>
                     <p:commandButton value="Eliminar" actionListener="#{facturarContoller.eliminarImpCfdis()}" update="ListaImpuestosLocalesForm:impLocalesList, tabEmisorReceptor:total" oncomplete="handleSubmit(args,'eliminarImpConfirmDialog');"/>
-                    <p:commandButton value="Cancelar" onclick="eliminarConfirmDialog.hide()"/>
+                    <p:commandButton value="Cancelar" type="button" onclick="PF('eliminarConfirmDialog').hide()"/>
                 </h:form>
             </p:dialog>
             <!-- Eliminar impuesto local -->
@@ -1419,7 +1419,7 @@
                         </p:selectOneMenu>
                     </p:panelGrid>
                     <p:commandButton value="Agregar Impuesto Local" actionListener="#{facturarContoller.editarImpCfdis()}" update="ListaImpuestosLocalesForm:impLocalesList, tabEmisorReceptor:conceptosForm, tabEmisorReceptor:total" oncomplete="handleSubmit(args, 'editImpLocalDialog');"/>
-                    <p:commandButton value="Cancelar" onclick="addImpLocalDialog.hide()"/>
+                    <p:commandButton value="Cancelar" type="button" onclick="PF('addImpLocalDialog').hide()"/>
                 </h:form>
             </p:dialog>
             <!-- Editar impuesto local -->

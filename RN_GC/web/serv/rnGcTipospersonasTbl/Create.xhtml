@@ -28,7 +28,7 @@
                         <p:inputText id="personaId" value="#{rnGcTipospersonasTblController.selected.personaId}" title="#{bundle.CreateRnGcTipospersonasTblTitle_personaId}" required="true" requiredMessage="#{bundle.CreateRnGcTipospersonasTblRequiredMessage_personaId}"/>
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcTipospersonasTblController.create}" value="#{bundle.Save}" update="display,:RnGcTipospersonasTblListForm:datalist,:growl" oncomplete="handleSubmit(args,'RnGcTipospersonasTblCreateDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcTipospersonasTblCreateDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcTipospersonasTblCreateDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

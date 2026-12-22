@@ -131,7 +131,7 @@
                             </p:selectOneMenu>    
                         </p:panelGrid>
                         <p:commandButton actionListener="#{rnGcMenuslineasTblController.create}" value="#{bundle.Save}" update="display, RnGcMenuslineasTblListForm:datalist :RnGcMenuslineasTblCreateForm, :RnGcMenuslineasTblListForm:datalist,:growl, :RnGcMenusTblListForm:datalist, :growl" oncomplete="handleSubmit(args,'RnGcMenuslineasTblCreateDialog');"/>
-                        <p:commandButton value="#{bundle.Cancel}" onclick="RnGcMenuslineasTblCreateDialog.hide()"/>
+                        <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcMenuslineasTblCreateDialog').hide()"/>
                     </h:panelGroup>
 
                 </h:form>
@@ -163,7 +163,7 @@
                             </p:selectOneMenu> 
                         </p:panelGrid>
                         <p:commandButton actionListener="#{rnGcMenuslineasTblController.update}" value="#{bundle.Save}" update="display, :RnGcMenuslineasTblEditForm, :RnGcMenuslineasTblListForm:datalist, :growl, :RnGcMenuslineasTblListForm:datalist" oncomplete="handleSubmit(args, 'RnGcMenuslineasTblEditDialog');"/>
-                        <p:commandButton value="#{bundle.Cancel}" onclick="RnGcMenuslineasTblEditDialog.hide()"/>
+                        <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcMenuslineasTblEditDialog').hide()"/>
                     </h:panelGroup>
                 </h:form>
             </p:dialog>
@@ -181,7 +181,7 @@
                             <h:outputText value="#{bundle.ViewRnGcMenuslineasTblLabel_menuId}"/>
                             <h:outputText value="#{rnGcMenuslineasTblController.selected.menuId.menuNombre}" title="#{bundle.ViewRnGcMenuslineasTblTitle_menuId}"/>
                         </p:panelGrid>
-                        <p:commandButton value="#{bundle.Close}" onclick="RnGcMenuslineasTblViewDialog.hide()"/>
+                        <p:commandButton value="#{bundle.Close}" type="button" onclick="PF('RnGcMenuslineasTblViewDialog').hide()"/>
                     </h:panelGroup>
                 </h:form>
             </p:dialog>

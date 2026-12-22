@@ -31,7 +31,7 @@
                             </p:selectOneMenu>
                         </p:panelGrid>
                         <p:commandButton actionListener="#{rnGcFolioserieTblController.create}" value="#{bundle.Save}" update="display,:RnGcFolioserieTblListForm:datalist,:growl" oncomplete="handleSubmit(args,'RnGcFolioserieTblCreateDialog');"/>
-                        <p:commandButton value="#{bundle.Cancel}" onclick="RnGcFolioserieTblCreateDialog.hide()"/>
+                        <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcFolioserieTblCreateDialog').hide()"/>
                     </h:panelGroup>
                 </h:form>
             </p:dialog>

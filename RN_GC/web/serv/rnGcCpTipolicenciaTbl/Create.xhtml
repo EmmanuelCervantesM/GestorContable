@@ -28,7 +28,7 @@
                         <p:calendar id="ultimaFechaActualizacion" pattern="MM/dd/yyyy HH:mm:ss" value="#{rnGcCpTipolicenciaTblController.selected.ultimaFechaActualizacion}" title="#{bundle.EditRnGcCpTipolicenciaTblTitle_ultimaFechaActualizacion}"  showOn="button"/>
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcCpTipolicenciaTblController.create}" value="#{bundle.Save}" update="display,:RnGcCpTipolicenciaTblListForm:datalist,:growl" oncomplete="handleSubmit(args,'RnGcCpTipolicenciaTblCreateDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcCpTipolicenciaTblCreateDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcCpTipolicenciaTblCreateDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

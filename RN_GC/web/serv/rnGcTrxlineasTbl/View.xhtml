@@ -37,7 +37,7 @@
                         <h:outputText value="#{bundle.ViewRnGcTrxlineasTblLabel_tipoTasa}"/>
                         <h:outputText value="#{rnGcTrxlineasTblController.selected.tipoTasa}" title="#{bundle.ViewRnGcTrxlineasTblTitle_tipoTasa}"/>                        
                     </p:panelGrid>
-                    <p:commandButton value="#{bundle.Close}" onclick="RnGcTrxlineasTblViewDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Close}" type="button" onclick="PF('RnGcTrxlineasTblViewDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

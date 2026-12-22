@@ -44,7 +44,7 @@
                         </p:selectOneMenu>
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcPeriodosTblController.create}" value="#{bundle.Save}" update="display,:RnGcPeriodosTblListForm:datalist,:growl" oncomplete="handleSubmit(args,'RnGcPeriodosTblCreateDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcPeriodosTblCreateDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcPeriodosTblCreateDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

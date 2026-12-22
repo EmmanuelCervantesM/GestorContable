@@ -31,7 +31,7 @@
                         <h:outputText value="#{bundle.ViewRnGcNomEstadosTblLabel_cvePais}"/>
                         <h:outputText value="#{rnGcNomEstadosTblController.selected.cvePais}" title="#{bundle.ViewRnGcNomEstadosTblTitle_cvePais}"/>
                     </p:panelGrid>
-                    <p:commandButton value="#{bundle.Close}" onclick="RnGcNomEstadosTblViewDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Close}" type="button" onclick="PF('RnGcNomEstadosTblViewDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

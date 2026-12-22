@@ -36,7 +36,7 @@
                         <p:calendar id="ultimaFechaActualizacion" pattern="MM/dd/yyyy HH:mm:ss" value="#{rnGcCuentasbancariasTblController.selected.ultimaFechaActualizacion}" title="#{bundle.EditRnGcCuentasbancariasTblTitle_ultimaFechaActualizacion}" required="true" requiredMessage="#{bundle.EditRnGcCuentasbancariasTblRequiredMessage_ultimaFechaActualizacion}" showOn="button"/>
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcCuentasbancariasTblController.update}" value="#{bundle.Save}" update="display,:RnGcCuentasbancariasTblListForm:datalist,:growl" oncomplete="handleSubmit(args, 'RnGcCuentasbancariasTblEditDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcCuentasbancariasTblEditDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcCuentasbancariasTblEditDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

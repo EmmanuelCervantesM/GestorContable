@@ -21,7 +21,7 @@
                         <h:outputText value="#{bundle.ViewRnGcCodigospostalesTblLabel_CLocalidad}"/>
                         <h:outputText value="#{rnGcCodigospostalesTblController.selected.CLocalidad}" title="#{bundle.ViewRnGcCodigospostalesTblTitle_CLocalidad}"/>                        
                     </p:panelGrid>
-                    <p:commandButton value="#{bundle.Close}" onclick="RnGcCodigospostalesTblViewDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Close}" type="button" onclick="PF('RnGcCodigospostalesTblViewDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

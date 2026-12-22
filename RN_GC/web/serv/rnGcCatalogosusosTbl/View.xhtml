@@ -27,7 +27,7 @@
                             <f:convertDateTime pattern="dd/MM/yyyy" />
                         </h:outputText>                        
                     </p:panelGrid>
-                    <p:commandButton value="#{bundle.Close}" onclick="RnGcCatalogosusosTblViewDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Close}" type="button" onclick="PF('RnGcCatalogosusosTblViewDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

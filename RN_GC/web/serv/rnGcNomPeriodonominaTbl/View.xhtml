@@ -33,7 +33,7 @@
                         <h:outputText value="#{bundle.ViewRnGcNomPeriodonominaTblLabel_nominaId}"/>
                         <h:outputText value="#{rnGcNomPeriodonominaTblController.selected.nominaId}" title="#{bundle.ViewRnGcNomPeriodonominaTblTitle_nominaId}"/>
                     </p:panelGrid>
-                    <p:commandButton value="#{bundle.Close}" onclick="RnGcNomPeriodonominaTblViewDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Close}" type="button" onclick="PF('RnGcNomPeriodonominaTblViewDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

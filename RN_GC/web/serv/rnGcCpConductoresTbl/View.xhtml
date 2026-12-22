@@ -33,7 +33,7 @@
                         <h:outputText value="#{bundle.ViewRnGcCpConductoresTblLabel_tipoLicenciaId}"/>
                         <h:outputText value="#{rnGcCpConductoresTblController.selected.tipoLicenciaId.descripcion}" title="#{bundle.ViewRnGcCpConductoresTblTitle_tipoLicenciaId}"/>
                     </p:panelGrid>
-                    <p:commandButton value="#{bundle.Close}" onclick="RnGcCpConductoresTblViewDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Close}" type="button" onclick="PF('RnGcCpConductoresTblViewDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

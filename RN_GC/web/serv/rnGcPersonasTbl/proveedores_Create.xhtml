@@ -57,7 +57,7 @@
                         <p:inputText id="email" value="#{rnGcPersonas_proveedoresTblController.selected.email}" title="#{bundle.CreateRnGcPersonasTblTitle_email}" />                                            
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcPersonas_proveedoresTblController.create()}" value="#{bundle.Save}" update="display,:RnGcPersonasTblListForm,:growl" oncomplete="handleSubmit(args,'RnGcPersonasTblCreateDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcPersonasTblCreateDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcPersonasTblCreateDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

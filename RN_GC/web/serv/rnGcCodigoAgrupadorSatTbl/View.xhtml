@@ -19,7 +19,7 @@
                         <h:outputText value="#{bundle.ViewRnGcCodigoAgrupadorSatTblLabel_nombreCuenta}"/>
                         <h:outputText value="#{rnGcCodigoAgrupadorSatTblController.selected.nombreCuenta}" title="#{bundle.ViewRnGcCodigoAgrupadorSatTblTitle_nombreCuenta}"/>
                      </p:panelGrid>
-                    <p:commandButton value="#{bundle.Close}" onclick="RnGcCodigoAgrupadorSatTblViewDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Close}" type="button" onclick="PF('RnGcCodigoAgrupadorSatTblViewDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

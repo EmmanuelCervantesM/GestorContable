@@ -39,7 +39,7 @@
                         <h:outputText value="#{bundle.ViewRnGcRecibosTblLabel_rngctransaccionestblId1}"/>
                         <h:outputText value="#{rnGcRecibosTblController.selected.rngctransaccionestblId1}" title="#{bundle.ViewRnGcRecibosTblTitle_rngctransaccionestblId1}"/>
                     </p:panelGrid>
-                    <p:commandButton value="#{bundle.Close}" onclick="RnGcRecibosTblViewDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Close}" type="button" onclick="PF('RnGcRecibosTblViewDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

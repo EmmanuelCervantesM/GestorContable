@@ -57,7 +57,7 @@
                         </p:selectOneMenu>
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcCfdisLineasTblController.update}" value="#{bundle.Save}" update="display,:RnGcCfdisLineasTblListForm:datalist,:growl" oncomplete="handleSubmit(args, 'RnGcCfdisLineasTblEditDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcCfdisLineasTblEditDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcCfdisLineasTblEditDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

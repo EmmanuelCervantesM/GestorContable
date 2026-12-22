@@ -41,7 +41,7 @@
                         <h:outputText value="#{bundle.ViewRnGcPolizaLineasTblLabel_polizaHeaderId}"/>
                         <h:outputText value="#{rnGcPolizaLineasTblController.selected.polizaHeaderId}" title="#{bundle.ViewRnGcPolizaLineasTblTitle_polizaHeaderId}"/>
                     </p:panelGrid>
-                    <p:commandButton value="#{bundle.Close}" onclick="RnGcPolizaLineasTblViewDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Close}" type="button" onclick="PF('RnGcPolizaLineasTblViewDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

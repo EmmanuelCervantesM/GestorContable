@@ -46,7 +46,7 @@
                         </p:selectOneMenu>
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcClavesunidadesTblController.create}" value="#{bundle.Save}" update="display,:RnGcClavesunidadesTblListForm:datalist,:growl" oncomplete="handleSubmit(args,'RnGcClavesunidadesTblCreateDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcClavesunidadesTblCreateDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcClavesunidadesTblCreateDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

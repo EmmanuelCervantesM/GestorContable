@@ -29,7 +29,7 @@
                         <h:outputText value="#{rnGcPerfilesTblController.selected.tipoPerfil}" title="Tipo Perfil"/>
                         <h:outputText value="#{rnGcPerfilesTblController.selected.estado}" title="Estado"/>
                     </p:panelGrid>
-                    <p:commandButton value="#{bundle.Close}" onclick="RnGcPerfilesTblViewDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Close}" type="button" onclick="PF('RnGcPerfilesTblViewDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

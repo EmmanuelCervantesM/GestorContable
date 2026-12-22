@@ -49,7 +49,7 @@
                         <h:outputText value="#{bundle.ViewRnGcClavesunidadesTblLabel_rngccfdistblId}"/>
                         <h:outputText value="#{rnGcClavesunidadesTblController.selected.rngccfdistblId}" title="#{bundle.ViewRnGcClavesunidadesTblTitle_rngccfdistblId}"/>
                     </p:panelGrid>
-                    <p:commandButton value="#{bundle.Close}" onclick="RnGcClavesunidadesTblViewDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Close}" type="button" onclick="PF('RnGcClavesunidadesTblViewDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

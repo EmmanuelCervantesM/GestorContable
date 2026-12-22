@@ -31,7 +31,7 @@
                         <h:outputText value="#{bundle.ViewRnGcTipoimpuestoTblLabel_cfdiLineaId}"/>
                         <h:outputText value="#{rnGcTipoimpuestoTblController.selected.cfdiLineaId}" title="#{bundle.ViewRnGcTipoimpuestoTblTitle_cfdiLineaId}"/>
                     </p:panelGrid>
-                    <p:commandButton value="#{bundle.Close}" onclick="RnGcTipoimpuestoTblViewDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Close}" type="button" onclick="PF('RnGcTipoimpuestoTblViewDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

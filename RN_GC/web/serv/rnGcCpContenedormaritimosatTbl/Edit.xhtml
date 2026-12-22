@@ -32,7 +32,7 @@
                         <p:calendar id="ultimaFechaActualizacion" pattern="MM/dd/yyyy HH:mm:ss" value="#{rnGcCpContenedormaritimosatTblController.selected.ultimaFechaActualizacion}" title="#{bundle.EditRnGcCpContenedormaritimosatTblTitle_ultimaFechaActualizacion}"  showOn="button"/>
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcCpContenedormaritimosatTblController.update}" value="#{bundle.Save}" update="display,:RnGcCpContenedormaritimosatTblListForm:datalist,:growl" oncomplete="handleSubmit(args, 'RnGcCpContenedormaritimosatTblEditDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcCpContenedormaritimosatTblEditDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcCpContenedormaritimosatTblEditDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

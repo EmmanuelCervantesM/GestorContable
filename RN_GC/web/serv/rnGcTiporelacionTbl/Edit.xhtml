@@ -22,7 +22,7 @@
                         <p:calendar id="finVigencia" pattern="dd/MM/yyyy" value="#{rnGcTiporelacionTblController.selected.finVigencia}" title="#{bundle.EditRnGcTiporelacionTblTitle_finVigencia}"  showOn="button"/>
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcTiporelacionTblController.update}" value="#{bundle.Save}" update="display,:RnGcTiporelacionTblListForm:datalist,:growl" oncomplete="handleSubmit(args, 'RnGcTiporelacionTblEditDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcTiporelacionTblEditDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcTiporelacionTblEditDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

@@ -30,7 +30,7 @@
                         <p:inputText id="versionCatalogo" value="#{rnGcNumpedimentoaduanaTblController.selected.versionCatalogo}" title="#{bundle.EditRnGcNumpedimentoaduanaTblTitle_versionCatalogo}" />
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcNumpedimentoaduanaTblController.update}" value="#{bundle.Save}" update="display,:RnGcNumpedimentoaduanaTblListForm:datalist,:growl" oncomplete="handleSubmit(args, 'RnGcNumpedimentoaduanaTblEditDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcNumpedimentoaduanaTblEditDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcNumpedimentoaduanaTblEditDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>

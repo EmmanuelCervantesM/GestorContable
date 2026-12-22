@@ -44,7 +44,7 @@
                         <p:calendar id="ultimaFechaActualizacion" pattern="MM/dd/yyyy HH:mm:ss" value="#{rnGcDocumentosRelacionadosTblController.selected.ultimaFechaActualizacion}" title="#{bundle.EditRnGcDocumentosRelacionadosTblTitle_ultimaFechaActualizacion}" required="true" requiredMessage="#{bundle.EditRnGcDocumentosRelacionadosTblRequiredMessage_ultimaFechaActualizacion}" showOn="button"/>
                     </p:panelGrid>
                     <p:commandButton actionListener="#{rnGcDocumentosRelacionadosTblController.update}" value="#{bundle.Save}" update="display,:RnGcDocumentosRelacionadosTblListForm:datalist,:growl" oncomplete="handleSubmit(args, 'RnGcDocumentosRelacionadosTblEditDialog');"/>
-                    <p:commandButton value="#{bundle.Cancel}" onclick="RnGcDocumentosRelacionadosTblEditDialog.hide()"/>
+                    <p:commandButton value="#{bundle.Cancel}" type="button" onclick="PF('RnGcDocumentosRelacionadosTblEditDialog').hide()"/>
                 </h:panelGroup>
             </h:form>
         </p:dialog>
