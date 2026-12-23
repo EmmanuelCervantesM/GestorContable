@@ -253,6 +253,15 @@ public class cargarArchivosController implements Serializable {
         System.out.println("Carga de archivos terminado");
     }
 
+    /**
+     * Tipo de cambio del comprobante, o nulo si no lo trae: en pesos puede omitirse y con moneda XXX (pagos y
+     * traslados) no debe existir. Matriz de errores del CFDI 4.0, CFDI40114 y CFDI40116.
+     */
+    static Double tipoCambioDe(Element comprobante) {
+        String valor = comprobante.getAttributeValue("TipoCambio");
+        return valor == null || valor.trim().isEmpty() ? null : Double.valueOf(valor.trim());
+    }
+
     public void leerXML(FileUploadEvent event) throws FileNotFoundException, IOException, ParseException {
         System.out.println("leerXML: " + event.getFile().getFileName() + " | " + event.getComponent() + " | " + event.getPhaseId() + " | " + event.getSource() + " | " + event.hashCode());
         CfdiId = new RnGcCfdisTbl();
@@ -326,7 +335,7 @@ public class cargarArchivosController implements Serializable {
                     CfdiId.setSaldoPagar(0.0);
                     CfdiId.setSaldoPagado(0.0);
                     
-                    double tipoCambio = Double.parseDouble(rootNode.getAttributeValue("TipoCambio"));
+                    Double tipoCambio = tipoCambioDe(rootNode);
                     CfdiId.setTipoCambio(tipoCambio);
                     System.out.println(nombreXml + "\n" + formaPago + "\n" + metodoPago + "\n" + tipoComprobante + "\n" + lugarExpedicion + "\n" + fecha + "\n" + version + "\n" + moneda + "\n" + condicionpago + "\n" + foli + "\n" + subtotal + "\n" + total);
                     boolean tieneImpuestos = false;

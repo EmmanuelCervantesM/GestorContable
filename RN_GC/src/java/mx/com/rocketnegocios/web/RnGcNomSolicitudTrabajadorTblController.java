@@ -3628,7 +3628,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                         "PAC SIMULADO ({0}): la cancelación no es real", mx.com.rocketnegocios.util.PacSimulado.escenario());
                 respuesta = mx.com.rocketnegocios.util.PacSimulado.cancelar(cfdiCancela.getUuid(), motivoCancelacion, folio, rfcEmisor);
             } else {
-                Sefactura sf = mx.com.rocketnegocios.util.ConfigPac.cliente();
+                Sefactura sf = mx.com.rocketnegocios.util.ConfigPac.clienteCancelacion();
                 respuesta = sf.cancelacion40(cfdiCancela.getUuid(), motivoCancelacion, folio,
                         certificado.getLlavePrivada(), certificado.getCertificadoSelloDigital(),
                         certificado.getContraseniaLlavePrivada(), rfcEmisor, rfcReceptor, total);

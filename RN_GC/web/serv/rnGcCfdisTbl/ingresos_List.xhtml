@@ -148,10 +148,16 @@
                             <h:outputText value="#{item.estatus}#{empty item.estatusCancelacion ? '' : ' ('}#{item.estatusCancelacion}#{empty item.estatusCancelacion ? '' : ')'}"/>
                         </p:column> 
                         <p:column style="width: 80px" headerText="Cancelar">
-                            <p:commandButton style="font-size: 10px !important;" id="cancelButton" value="Cancelar" icon="ui-icon-cancel" title="Cancelar Factura" disabled="#{rnGcCfdisLineasTblController.estadoCFDI(item)}" update="cancelarCfdiForm" oncomplete="PF('cancelCfdiDialog').show()"/>
+                            <p:commandButton style="font-size: 10px !important;" id="cancelButton" value="Cancelar" icon="ui-icon-cancel" title="Cancelar Factura" disabled="#{rnGcCfdisLineasTblController.estadoCFDI(item)}" update="cancelarCfdiForm" oncomplete="PF('cancelCfdiDialog').show()">
+                                <!-- El CFDI de esta fila, aunque haya otra seleccionada -->
+                                <f:setPropertyActionListener target="#{rnGcCfdisLineasTblController.cfdiId}" value="#{item}"/>
+                            </p:commandButton>
                         </p:column>
                         <p:column style="width: 80px" headerText="Actualizar">
-                            <p:commandButton style="font-size: 10px !important;" id="refreshButton" value= "Actualizar" icon="ui-icon-refresh" title="Actualizar estatus" disabled="#{rnGcCfdisLineasTblController.sinConsulta(item)}" update="updateCfdiForm" oncomplete="PF('updateCfdiDialog').show()"/>
+                            <p:commandButton style="font-size: 10px !important;" id="refreshButton" value= "Actualizar" icon="ui-icon-refresh" title="Actualizar estatus" disabled="#{rnGcCfdisLineasTblController.sinConsulta(item)}" update="updateCfdiForm" oncomplete="PF('updateCfdiDialog').show()">
+                                <!-- El CFDI de esta fila, aunque haya otra seleccionada -->
+                                <f:setPropertyActionListener target="#{rnGcCfdisLineasTblController.cfdiId}" value="#{item}"/>
+                            </p:commandButton>
                         </p:column>
                         <p:column style="width: 45px" headerText="Abono">
                             <p:link outcome="complementoPago" value="Abonar">

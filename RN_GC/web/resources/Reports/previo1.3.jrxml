@@ -868,7 +868,7 @@ unidad]]></text>
 							</textElement>
 							<textFieldExpression><![CDATA[$F{noPedimento}]]></textFieldExpression>
 						</textField>
-						<textField isBlankWhenNull="true">
+						<textField textAdjust="ScaleFont" isBlankWhenNull="true">
 							<reportElement x="481" y="0" width="73" height="11" uuid="27903317-fac0-4d7e-9998-8029a051bd34"/>
 							<box>
 								<pen lineWidth="0.5"/>

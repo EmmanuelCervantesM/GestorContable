@@ -11,7 +11,7 @@
             <h:outputText value="CFDI (Facturación)"></h:outputText>
         </ui:define>
         <ui:define name="body">
-            <h:outputScript library="js" name="calendar_es.js"/>
+            <h:outputScript library="js" name="textos_es.js"/>
             <script>
                 //<![CDATA[
                 function start() {
@@ -28,9 +28,10 @@
                 <!-- Errores del timbrado (rechazo del PAC con su código y motivo, XSD, listas negras): quedan
                      aquí hasta cerrarlos; el growl de la plantilla se quita solo a los 10 s. -->
                 <p:messages id="mensajesTimbrado" globalOnly="true" severity="error,warn" closable="true"/>
-                        <!-- El timbrado responde con el ZIP: al llegar, se piden los avisos y se refresca el pie. -->
+                        <!-- El timbrado responde con el ZIP: al llegar, se piden los avisos y se refrescan el pie y la
+                             captura; si no, la factura ya timbrada seguía en pantalla como si faltara timbrarla. -->
                         <p:remoteCommand name="mostrarAvisosTimbrado" process="@this" action="#{facturarContoller.mostrarAvisosTimbrado()}"
-                                         update=":growl tabEmisorReceptor:mensajesTimbrado :formTimbres:totalTimbres"/>
+                                         update=":growl tabEmisorReceptor :formTimbres:totalTimbres"/>
                 <p:confirmDialog global="true" appendTo="@(body)">
                     <p:commandButton value="Timbrar" type="button" styleClass="ui-confirmdialog-yes" icon="ui-icon-check"/>
                     <p:commandButton value="Revisar de nuevo" type="button" styleClass="ui-confirmdialog-no" icon="ui-icon-close"/>
@@ -2455,8 +2456,8 @@
                               <p:outputLabel for="autRVOE" value="Autorización RVOE:" style="width: 200px;"/>
                               <p:inputText id="autRVOE" value="#{facturarContoller.autRVOE}" required="true" disabled="#{facturarContoller.complementoSeleccionado ne 'educativo'}" style="width: 300px;" />
 
-                              <p:outputLabel for="rfcPago" value="RFC de Pago:" style="width: 200px;"/>
-                              <p:inputText id="rfcPago" value="#{facturarContoller.rfcPago}" required="true" disabled="#{facturarContoller.complementoSeleccionado ne 'educativo'}"  style="width: 300px;"/>
+                              <p:outputLabel for="rfcPago" value="RFC de Pago (opcional):" style="width: 200px;"/>
+                              <p:inputText id="rfcPago" value="#{facturarContoller.rfcPago}" disabled="#{facturarContoller.complementoSeleccionado ne 'educativo'}"  style="width: 300px;"/>
                           </h:panelGrid>
                       </p:tab>
                       <p:tab id="tabArrendamiento" title="Arrendamiento" disabled="#{facturarContoller.complementoSeleccionado ne 'arrendamiento'}">

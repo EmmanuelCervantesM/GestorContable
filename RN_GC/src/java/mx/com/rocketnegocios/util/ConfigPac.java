@@ -1,6 +1,10 @@
 package mx.com.rocketnegocios.util;
 
 import com.sefactura.pac.client.Sefactura;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 
 /**
  * Datos de conexión al PAC (SeFactura) en un solo lugar; antes estaban repetidos en cada
@@ -33,6 +37,9 @@ public final class ConfigPac {
     private static final String USUARIO = "AFC060520V16";
     private static final String CLAVE = "AFC060520V16";
 
+    private static final String RUTA_CANCELACION = "/sefacturapac/Cancelaciones_33?wsdl";
+    private static final int TIEMPO_COMPROBACION_MS = 30000;
+
     private ConfigPac() {
     }
 
@@ -52,6 +59,52 @@ public final class ConfigPac {
             sf.fijaPathLog(new java.io.File(logs(), "sefacturakit").getPath());
         }
         return sf;
+    }
+
+    /**
+     * Cliente del PAC para cancelar o consultar una cancelación. El kit lee el WSDL de cancelación sin
+     * límite de tiempo la primera vez, y si el PAC no contesta la pantalla se queda esperando. Por eso
+     * antes se comprueba aquí que el servicio responde; si no, falla sin haber enviado nada.
+     */
+    public static Sefactura clienteCancelacion() throws PacNoDisponibleException {
+        comprobarCancelacion(url(), TIEMPO_COMPROBACION_MS);
+        return cliente();
+    }
+
+    static void comprobarCancelacion(String urlBase, int tiempoMs) throws PacNoDisponibleException {
+        String base = urlBase.endsWith("/") ? urlBase.substring(0, urlBase.length() - 1) : urlBase;
+        HttpURLConnection con = null;
+        try {
+            con = (HttpURLConnection) new URL(base + RUTA_CANCELACION).openConnection();
+            con.setConnectTimeout(tiempoMs);
+            con.setReadTimeout(tiempoMs);
+            int estado = con.getResponseCode();
+            if (estado != HttpURLConnection.HTTP_OK) {
+                throw new IOException("HTTP " + estado);
+            }
+            try (InputStream in = con.getInputStream()) {
+                byte[] bloque = new byte[8192];
+                while (in.read(bloque) >= 0) {
+                    // se lee completo: el kit lo va a pedir igual
+                }
+            }
+        } catch (IOException ex) {
+            throw new PacNoDisponibleException(ex);
+        } finally {
+            if (con != null) {
+                con.disconnect();
+            }
+        }
+    }
+
+    /** El servicio de cancelación del PAC no respondió; no se le envió ninguna solicitud. */
+    public static class PacNoDisponibleException extends IOException {
+
+        private static final long serialVersionUID = 1L;
+
+        PacNoDisponibleException(IOException causa) {
+            super("el servicio de cancelación del PAC no responde; intente más tarde", causa);
+        }
     }
 
     public static String usuario() {

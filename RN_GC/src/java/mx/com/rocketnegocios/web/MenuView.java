@@ -385,6 +385,7 @@ public class MenuView implements Serializable{
         model = new DefaultMenuModel();
         usuarioId = usuarioFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario());
         listaPerfilesUsuario = usuarioPerfilFacade.obtenerPerfilesPorUsuario(usuarioId);
+        java.util.Set<Object> perfilesEnMenu = new java.util.HashSet<>();
         for (int i = 0; i < listaPerfilesUsuario.size(); i++) {
             if (mx.com.rocketnegocios.util.UsuarioFirmado.perfilVigente(listaPerfilesUsuario.get(i).getFechaFinal())) {
                 RnGcUsuariosPerfilesTbl up = listaPerfilesUsuario.get(i);
@@ -392,7 +393,9 @@ public class MenuView implements Serializable{
                 if (up.getPerfilesId() != null) {
                     System.out.println("DEBUG menu -> menuId: " + up.getPerfilesId().getMenuId());
                 }
-                if (listaPerfilesUsuario.get(i).getPerfilesId().getMenuId().getId() != null) {
+                // Un perfil asignado dos veces sale una sola vez en el menú
+                if (listaPerfilesUsuario.get(i).getPerfilesId().getMenuId().getId() != null
+                        && perfilesEnMenu.add(up.getPerfilesId().getId())) {
 
                     listaMenuslineas = menufuncionesFacade.obtenerFuncionesPorMenu(listaPerfilesUsuario.get(i).getPerfilesId().getMenuId());
                     DefaultSubMenu moduloSubmenu = new DefaultSubMenu(listaPerfilesUsuario.get(i).getPerfilesId().getMenuId().getMenuNombre());
