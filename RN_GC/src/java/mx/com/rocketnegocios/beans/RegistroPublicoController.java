@@ -263,6 +263,11 @@ public class RegistroPublicoController implements Serializable {
                     new FacesMessage(FacesMessage.SEVERITY_WARN, "Las contraseñas no coinciden", ""));
             return null;
         }
+        String errorPassword = RecuperarContraseniaController.errorMaximo(password);
+        if (errorPassword != null) {
+            FacesContext.getCurrentInstance().addMessage(null, new FacesMessage(FacesMessage.SEVERITY_WARN, errorPassword, ""));
+            return null;
+        }
         if (!correoVerificado()) {
             return null; // el correo no ha sido verificado
         }

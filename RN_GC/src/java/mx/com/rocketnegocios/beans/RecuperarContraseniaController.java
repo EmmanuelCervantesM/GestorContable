@@ -102,8 +102,13 @@ public class RecuperarContraseniaController implements Serializable {
         if (nueva.length() < 8) {
             return "La contraseña nueva debe tener al menos 8 caracteres.";
         }
-        if (nueva.getBytes(StandardCharsets.UTF_8).length > MAX_BYTES_CONTRASENIA) {
-            return "La contraseña nueva es demasiado larga: máximo " + MAX_BYTES_CONTRASENIA
+        return errorMaximo(nueva);
+    }
+
+    /** Mensaje de error si la contraseña, ya cifrada, no cabe donde se guarda; o null. */
+    public static String errorMaximo(String contrasenia) {
+        if (contrasenia != null && contrasenia.getBytes(StandardCharsets.UTF_8).length > MAX_BYTES_CONTRASENIA) {
+            return "La contraseña es demasiado larga: máximo " + MAX_BYTES_CONTRASENIA
                     + " caracteres; la ñ y las letras con acento cuentan como dos.";
         }
         return null;

@@ -313,6 +313,11 @@ public class RnGcUsuariosTblController implements Serializable {
     public void create() {
         usuarioId = usuarioFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario());
         if (selected != null) {
+            String error = RecuperarContraseniaController.errorMaximo(selected.getContrasenia());
+            if (error != null) {
+                JsfUtil.addErrorMessage(error);
+                return;
+            }
             try {
                 //Codificar la Contraseña. Modif 080923 IMUNOZ
                 selected.setContrasenia(encriptarPwd(selected.getContrasenia()));
@@ -354,6 +359,7 @@ public class RnGcUsuariosTblController implements Serializable {
                 return;
             }
             try {
+                conservarContrasenia(selected);
                 selected.setContrasenia(contraseniaAlEditar(selected.getContrasenia(), nueva));
                 if (usuarioId.getTipoUsuario().equals("CO")) {
                     if (selected.getRfc().equals(usuarioId.getRfc())) {
@@ -369,6 +375,18 @@ public class RnGcUsuariosTblController implements Serializable {
             } catch (Exception ex) {
                 Logger.getLogger(RnGcUsuariosTblController.class.getName()).log(Level.SEVERE, null, ex);
             }
+        }
+    }
+
+    /**
+     * Pone en la cuenta la contraseña que está guardada ahora. La pantalla pudo leer la cuenta antes
+     * de un cambio de contraseña y, al guardarla completa, regresaría la anterior.
+     */
+    private void conservarContrasenia(RnGcUsuariosTbl cuenta) {
+        RnGcUsuariosTbl guardada = cuenta.getId() == null ? null : getFacade().find(cuenta.getId());
+        if (guardada != null) {
+            cuenta.setContrasenia(guardada.getContrasenia());
+            cuenta.setFechaContrasenia(guardada.getFechaContrasenia());
         }
     }
 
@@ -482,6 +500,7 @@ public class RnGcUsuariosTblController implements Serializable {
         if (usuarioCert != null) {
             usuarioCert.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
             usuarioCert.setUltimaFechaActualizacion(new Date());
+            conservarContrasenia(usuarioCert);
             getFacade().edit(usuarioCert);
             System.out.print("Datos actualizados correctamente");
             // Vuelve a desactivar el modo edición

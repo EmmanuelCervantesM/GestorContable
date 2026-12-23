@@ -149,7 +149,8 @@ public class RnGcDocumentosFiscalesTblController implements Serializable {
 
         try {
 
-            if (user != null) {
+            // Se lee de nuevo: guardar una copia anterior regresaría la contraseña de la cuenta.
+            if (getUser() != null) {
 
                 user.setContrasenaPortalSat(nuevaContrasena);
 
