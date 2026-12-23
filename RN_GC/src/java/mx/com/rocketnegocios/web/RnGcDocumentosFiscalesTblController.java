@@ -54,6 +54,7 @@ import mx.com.rocketnegocios.entities.RnGcTimbresTbl;
 import mx.com.rocketnegocios.entities.RnGcUsuariosPerfilesTbl;
 import mx.com.rocketnegocios.util.SatDocsAuto.AlmacenDocumentosSat;
 import mx.com.rocketnegocios.util.SatDocsAuto.GeneradorDocumentosSat;
+import mx.com.rocketnegocios.util.SatDocsAuto.ValidacionFiel;
 import mx.com.rocketnegocios.util.TrippleDes;
 import mx.com.rocketnegocios.util.UsuarioFirmado;
 import org.apache.poi.util.IOUtils;
@@ -303,6 +304,12 @@ public class RnGcDocumentosFiscalesTblController implements Serializable {
             if (certificado == null) {
                 JsfUtil.addErrorMessage("Sin FIEL vigente",
                         "No tiene una FIEL activa y vigente registrada. Cárguela primero en Certificados antes de solicitar la " + nombre + ".");
+                return;
+            }
+            String errorFiel = ValidacionFiel.error(certificado.getCertificadoSelloDigital(),
+                    certificado.getLlavePrivada(), certificado.getContraseniaLlavePrivada());
+            if (errorFiel != null) {
+                JsfUtil.addErrorMessage("No se puede solicitar la " + nombre, errorFiel);
                 return;
             }
             // Sin mensaje de confirmacion: la leyenda de la tarjeta ya indica que se esta generando.
