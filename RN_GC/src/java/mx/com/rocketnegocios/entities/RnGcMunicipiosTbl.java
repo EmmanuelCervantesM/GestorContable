@@ -81,7 +81,7 @@ public class RnGcMunicipiosTbl implements Serializable {
     @Column(name = "ultimaFechaActualizacion")
     @Temporal(TemporalType.TIMESTAMP)
     private Date ultimaFechaActualizacion;
-    @Size(max = 45)
+    @Size(max = 50)
     @Column(name = "Descripcion")
     private String descripcion;
     @Column(name = "fechaInicioVigencia")

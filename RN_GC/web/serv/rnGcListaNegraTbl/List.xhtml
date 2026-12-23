@@ -153,7 +153,7 @@
                         el DOF (49 Bis X) cada hora, día por día desde el 01/01/2026; y cada hora cruza los CFDI nuevos o modificados
                         contra las listas. Un CSV con error se reintenta cada hora y un día del DOF en cada revisión, hasta 3 veces;
                         al 3er fallo se avisa al administrador por correo y en esta pantalla.
-                        Diario a las 7:10 también busca un catálogo nuevo del CFDI y actualiza las patentes aduanales y los pedimentos;
+                        Diario a las 7:10 también busca un catálogo nuevo del CFDI y actualiza patentes, pedimentos, municipios, códigos postales, monedas, aduanas, productos y servicios, y las unidades ya cargadas;
                         si falla, lo intenta al día siguiente.
                     </p>
                     <p:dataTable value="#{rnGcListaNegraTblController.revisiones}" var="r" rows="10" paginator="true" paginatorAlwaysVisible="false"

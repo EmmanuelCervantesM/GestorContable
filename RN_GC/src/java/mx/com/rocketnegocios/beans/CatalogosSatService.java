@@ -1,28 +1,33 @@
 package mx.com.rocketnegocios.beans;
 
+import java.nio.charset.Charset;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import javax.ejb.Stateless;
 import javax.ejb.TransactionAttribute;
 import javax.ejb.TransactionAttributeType;
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
-import mx.com.rocketnegocios.entities.RnGcNumpedimentoaduanaTbl;
-import mx.com.rocketnegocios.entities.RnGcPatenteaduanalTbl;
+import mx.com.rocketnegocios.entities.RnGcEstadosTbl;
+import mx.com.rocketnegocios.util.catalogos.CatalogoCfdiSat.Catalogo;
 import mx.com.rocketnegocios.util.catalogos.CatalogoCfdiSat.Clave;
+import mx.com.rocketnegocios.util.catalogos.TablaCatalogo;
 
 /**
- * Guarda los catálogos leídos del SAT: agrega las claves nuevas y corrige la vigencia de las que cambiaron.
- * No borra ninguna. Cada catálogo va en su transacción: se guarda completo o no se guarda.
+ * Guarda los catálogos leídos del SAT: agrega las claves nuevas y corrige las que cambiaron. No borra ninguna.
+ * Cada catálogo va en su transacción: se guarda completo o no se guarda.
  */
 @Stateless
 @TransactionAttribute(TransactionAttributeType.REQUIRES_NEW)
 public class CatalogosSatService {
 
-    private static final String VERSION_CFDI = "4.0";
+    /** Cuántas filas se traen de una vez para corregirlas. */
+    private static final int LOTE = 500;
+    private static final Charset CONEXION = Charset.forName("windows-1252");
 
     @PersistenceContext(unitName = "RN_GCPU")
     private EntityManager em;
@@ -42,93 +47,88 @@ public class CatalogosSatService {
         }
     }
 
-    public long contarPatentes() {
-        return em.createQuery("SELECT COUNT(p) FROM RnGcPatenteaduanalTbl p", Long.class).getSingleResult();
+    public long contar(Catalogo catalogo) {
+        return em.createQuery(TablaCatalogo.de(catalogo, null).get(0).consultaCuenta(), Long.class).getSingleResult();
     }
 
-    public long contarPedimentos() {
-        return em.createQuery("SELECT COUNT(p) FROM RnGcNumpedimentoaduanaTbl p", Long.class).getSingleResult();
-    }
-
-    public Resumen guardarPatentes(List<Clave> claves, String version, int idUsuario) {
-        Map<String, RnGcPatenteaduanalTbl> guardadas = new HashMap<>();
-        for (RnGcPatenteaduanalTbl p : em.createQuery("SELECT p FROM RnGcPatenteaduanalTbl p", RnGcPatenteaduanalTbl.class).getResultList()) {
-            guardadas.put(p.getCPatenteAduanal(), p);
-        }
+    public Resumen guardar(Catalogo catalogo, List<Clave> claves, String version, int idUsuario) {
         Resumen r = new Resumen();
-        Date ahora = new Date();
-        for (Clave c : claves) {
-            RnGcPatenteaduanalTbl p = guardadas.get(c.getClave());
-            boolean nueva = p == null;
-            if (nueva) {
-                p = new RnGcPatenteaduanalTbl();
-                p.setCPatenteAduanal(c.getClave());
-                p.setCreadoPor(idUsuario);
-                p.setFechaCreacion(ahora);
-            } else if (mismoDia(p.getFechaInicioVigencia(), c.getInicio()) && mismoDia(p.getFechaFinVigencia(), c.getFin())) {
-                continue;
-            }
-            p.setFechaInicioVigencia(c.getInicio());
-            p.setFechaFinVigencia(c.getFin());
-            p.setVersionCFDI(VERSION_CFDI);
-            p.setVersionCatalogo(corta(version));
-            p.setUltimaActualizacionPor(idUsuario);
-            p.setUltimaFechaActualizacion(ahora);
-            contar(r, nueva, p);
+        for (TablaCatalogo<?> tabla : TablaCatalogo.de(catalogo, catalogo == Catalogo.MUNICIPIOS ? estadosDeMexico() : null)) {
+            guardar(tabla, claves, version, idUsuario, r);
         }
         return r;
     }
 
-    public Resumen guardarPedimentos(List<Clave> claves, String version, int idUsuario) {
-        Map<String, RnGcNumpedimentoaduanaTbl> guardados = new HashMap<>();
-        for (RnGcNumpedimentoaduanaTbl p : em.createQuery("SELECT p FROM RnGcNumpedimentoaduanaTbl p", RnGcNumpedimentoaduanaTbl.class).getResultList()) {
-            guardados.put(p.getCAduana() + "|" + p.getPatente() + "|" + p.getEjercicio(), p);
+    private Map<String, RnGcEstadosTbl> estadosDeMexico() {
+        Map<String, RnGcEstadosTbl> estados = new HashMap<>();
+        for (RnGcEstadosTbl e : em.createQuery("SELECT e FROM RnGcEstadosTbl e WHERE e.cPais = 'MEX'", RnGcEstadosTbl.class).getResultList()) {
+            estados.put(e.getCEstado(), e);
         }
-        Resumen r = new Resumen();
+        return estados;
+    }
+
+    private <T> void guardar(TablaCatalogo<T> tabla, List<Clave> claves, String version, int idUsuario, Resumen r) {
+        Map<String, Object[]> guardadas = new HashMap<>();
+        for (Object[] fila : em.createQuery(tabla.consulta(), Object[].class).getResultList()) {
+            guardadas.put(clave(fila, tabla.getColumnasClave()), fila);
+        }
         Date ahora = new Date();
+        Map<Integer, Clave> cambios = new HashMap<>();
         for (Clave c : claves) {
-            RnGcNumpedimentoaduanaTbl p = guardados.get(c.getClave());
-            boolean nueva = p == null;
-            if (nueva) {
-                String[] partes = c.getClave().split("\\|");
-                p = new RnGcNumpedimentoaduanaTbl();
-                p.setCAduana(partes[0]);
-                p.setPatente(partes[1]);
-                p.setEjercicio(partes[2]);
-                p.setCreadoPor(idUsuario);
-                p.setFechaCreacion(ahora);
-            } else if (Objects.equals(p.getCantidad(), c.getCantidad()) && mismoDia(p.getFechaInicioVigencia(), c.getInicio())
-                    && mismoDia(p.getFechaFinVigencia(), c.getFin())) {
-                continue;
+            Object[] fila = guardadas.get(c.getClave());
+            if (fila != null) {
+                if (!iguales(fila, 1 + tabla.getColumnasClave(), tabla.valores(c), c)) {
+                    cambios.put((Integer) fila[0], c);
+                }
+            } else if (tabla.agregaNuevas()) {
+                T nueva = tabla.nueva(c.getClave().split("\\|"), idUsuario, ahora);
+                tabla.escribir(nueva, tabla.valores(c), c, version, idUsuario, ahora);
+                em.persist(nueva);
+                r.nuevas++;
             }
-            p.setCantidad(c.getCantidad());
-            p.setFechaInicioVigencia(c.getInicio());
-            p.setFechaFinVigencia(c.getFin());
-            p.setVersionCFDI(VERSION_CFDI);
-            p.setVersionCatalogo(corta(version));
-            p.setUltimaActualizacionPor(idUsuario);
-            p.setUltimaFechaActualizacion(ahora);
-            contar(r, nueva, p);
         }
-        return r;
-    }
-
-    private void contar(Resumen r, boolean nueva, Object fila) {
-        if (nueva) {
-            em.persist(fila);
-            r.nuevas++;
-        } else {
-            r.corregidas++; // ya está administrada: se guarda al confirmar
+        List<Integer> ids = new ArrayList<>(cambios.keySet());
+        for (int i = 0; i < ids.size(); i += LOTE) {
+            List<Integer> lote = ids.subList(i, Math.min(i + LOTE, ids.size()));
+            for (T fila : em.createQuery("SELECT p FROM " + tabla.getEntidad().getSimpleName() + " p WHERE p.id IN :ids", tabla.getEntidad())
+                    .setParameter("ids", lote).getResultList()) {
+                Clave c = cambios.get((Integer) em.getEntityManagerFactory().getPersistenceUnitUtil().getIdentifier(fila));
+                tabla.escribir(fila, tabla.valores(c), c, version, idUsuario, ahora); // está administrada: se guarda al confirmar
+                r.corregidas++;
+            }
         }
     }
 
-    /** La columna versionCatalogo es varchar(4): de «131.0» queda «131». */
-    static String corta(String version) {
-        if (version == null || version.length() <= 4) {
-            return version;
+    private static String clave(Object[] fila, int columnas) {
+        StringBuilder clave = new StringBuilder(texto(fila[1]));
+        for (int i = 2; i <= columnas; i++) {
+            clave.append('|').append(texto(fila[i]));
         }
-        String entera = version.replaceAll("\\..*$", "");
-        return entera.length() <= 4 ? entera : null;
+        return clave.toString();
+    }
+
+    /** Compara los datos y, si la tabla la tiene, la vigencia. Vacío y {@code null} son lo mismo. */
+    static boolean iguales(Object[] fila, int desde, String[] valores, Clave c) {
+        for (int i = 0; i < valores.length; i++) {
+            if (!guardable(texto(fila[desde + i])).equals(guardable(texto(valores[i])))) {
+                return false;
+            }
+        }
+        Object[] vigencia = Arrays.copyOfRange(fila, desde + valores.length, fila.length);
+        return vigencia.length == 0
+                || (mismoDia((Date) vigencia[0], c.getInicio()) && mismoDia((Date) vigencia[1], c.getFin()));
+    }
+
+    /** Como queda al guardarlo: la conexión puede ser latin1 y cambia por «?» signos como «Ω» o «⁻». */
+    private static String guardable(String texto) {
+        return new String(texto.getBytes(CONEXION), CONEXION);
+    }
+
+    static String texto(Object valor) {
+        if (valor instanceof Boolean) {
+            return (Boolean) valor ? "1" : "0";
+        }
+        return valor == null ? "" : valor.toString();
     }
 
     static boolean mismoDia(Date a, Date b) {

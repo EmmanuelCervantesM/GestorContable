@@ -74,7 +74,7 @@ public class RnGcAduanasTbl implements Serializable {
     private int cAduana;
     @Basic(optional = false)
     @NotNull
-    @Size(min = 1, max = 50)
+    @Size(min = 1, max = 150)
     @Column(name = "Descricpion")
     private String descricpion;
     @Basic(optional = false)
