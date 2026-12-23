@@ -23,11 +23,11 @@
                     </p:panelGrid>
                     <h:panelGrid columns="2" id="matchGrid" cellpadding="5">
                         <p:outputLabel value="#{bundle.EditRnGcUsuariosTblLabel_contrasenia}" for="contrasenia" />
-                        <p:password id="contrasenia" value="#{rnGcUsuariosTblController.selected.contrasenia}" match="contraseniaCheck" label="Contraseña" title="#{bundle.EditRnGcUsuariosTblTitle_contrasenia}" required="true" requiredMessage="#{bundle.EditRnGcUsuariosTblRequiredMessage_contrasenia}">
+                        <p:password id="contrasenia" value="#{rnGcUsuariosTblController.nuevaContrasenia}" match="contraseniaCheck" label="Contraseña" title="#{bundle.EditRnGcUsuariosTblTitle_contrasenia}" required="true" requiredMessage="#{bundle.EditRnGcUsuariosTblRequiredMessage_contrasenia}">
                             <f:validateLength minimum="8"/>
                         </p:password>
                         <p:outputLabel value="Repetir Contraseña" for="contraseniaCheck" />
-                        <p:password id="contraseniaCheck" value="#{rnGcUsuariosTblController.selected.contrasenia}" label="Repetir contraseña" title="#{bundle.EditRnGcusuariosTblTitle_contrasenia}" required="true" requiredMessage="#{bundle.EditRnGcUsuariosTblRequiredMessage_contrasenia}" >
+                        <p:password id="contraseniaCheck" value="#{rnGcUsuariosTblController.nuevaContrasenia}" label="Repetir contraseña" title="#{bundle.EditRnGcusuariosTblTitle_contrasenia}" required="true" requiredMessage="#{bundle.EditRnGcUsuariosTblRequiredMessage_contrasenia}" >
                             <f:validateLength minimum="8"/>
                         </p:password>
                     </h:panelGrid>
