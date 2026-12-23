@@ -253,6 +253,20 @@ public class cargarArchivosController implements Serializable {
         System.out.println("Carga de archivos terminado");
     }
 
+    /**
+     * Tipo de cambio del comprobante, o nulo si no lo trae: en pesos puede omitirse y con moneda XXX (pagos y
+     * traslados) no debe existir. Matriz de errores del CFDI 4.0, CFDI40114 y CFDI40116.
+     */
+    static Double tipoCambioDe(Element comprobante) {
+        String valor = comprobante.getAttributeValue("TipoCambio");
+        return valor == null || valor.trim().isEmpty() ? null : Double.valueOf(valor.trim());
+    }
+
+    /** El catálogo de productos regresa «-» cuando el concepto no trae impuesto trasladado. */
+    static boolean traeImpuesto(RnGcProductserviciosTbl producto) {
+        return !"-".equals(producto.getImpuesto());
+    }
+
     public void leerXML(FileUploadEvent event) throws FileNotFoundException, IOException, ParseException {
         System.out.println("leerXML: " + event.getFile().getFileName() + " | " + event.getComponent() + " | " + event.getPhaseId() + " | " + event.getSource() + " | " + event.hashCode());
         CfdiId = new RnGcCfdisTbl();
@@ -326,7 +340,7 @@ public class cargarArchivosController implements Serializable {
                     CfdiId.setSaldoPagar(0.0);
                     CfdiId.setSaldoPagado(0.0);
                     
-                    double tipoCambio = Double.parseDouble(rootNode.getAttributeValue("TipoCambio"));
+                    Double tipoCambio = tipoCambioDe(rootNode);
                     CfdiId.setTipoCambio(tipoCambio);
                     System.out.println(nombreXml + "\n" + formaPago + "\n" + metodoPago + "\n" + tipoComprobante + "\n" + lugarExpedicion + "\n" + fecha + "\n" + version + "\n" + moneda + "\n" + condicionpago + "\n" + foli + "\n" + subtotal + "\n" + total);
                     boolean tieneImpuestos = false;
@@ -555,8 +569,9 @@ public class cargarArchivosController implements Serializable {
                                     nominaVersion = complem.getAttributeValue("Version");
                                 }
                                 //System.out.println("Datos Complemento");
-                                System.out.println("UUID: " + complem.getAttributeValue("UUID"));
-                                CfdiId.setUuid(complem.getAttributeValue("UUID"));
+                                if ("TimbreFiscalDigital".equals(comp)) { // el timbre puede venir antes o después de los otros complementos
+                                    CfdiId.setUuid(complem.getAttributeValue("UUID"));
+                                }
                             }
                         }
                     }
@@ -676,8 +691,8 @@ public class cargarArchivosController implements Serializable {
                         lineasConcepto = null;
                         productoServicio = listaProducServicios.get(i);
                         if (usuarioId.getRfc().equals(CfdiId.getRfcEmisor())) {
-                            // El catálogo exige el tipo de impuesto; nómina, pagos y conceptos sin traslado no lo traen.
-                            if (productoServicio.getTipoImpuesto() != null && !obtenerProductos(productoServicio.getDescripcion())) {
+                            // El catálogo exige el impuesto; nómina, pagos y conceptos sin traslado no lo traen.
+                            if (traeImpuesto(productoServicio) && !obtenerProductos(productoServicio.getDescripcion())) {
                                 productoServicio.setCreadoPor(usuarioFirmado.obtenerIdUsuario());
                                 productoServicio.setFechaCreacion(new Date());
                                 productoServicio.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
@@ -758,6 +773,8 @@ public class cargarArchivosController implements Serializable {
                 return "Traslado";
             case "N":
                 return "Nómina";
+            case "P":
+                return "Pago";
             default:
                 return tipo;
         }

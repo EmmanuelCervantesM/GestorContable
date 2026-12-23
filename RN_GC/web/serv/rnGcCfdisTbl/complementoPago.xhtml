@@ -12,7 +12,7 @@
         <ui:define name="title" >
             <h:outputText value="CFDI (Complemento Pago)"></h:outputText>
         </ui:define>
-        <h:outputScript library="js" name="calendar_es.js"/>
+        <h:outputScript library="js" name="textos_es.js"/>
         <ui:define name="body">
             <script>
                 //<![CDATA[
@@ -32,7 +32,7 @@
                 <p:messages id="mensajesTimbrado" globalOnly="true" severity="error,warn" closable="true"/>
                         <!-- El timbrado responde con el ZIP: al llegar, se piden los avisos y se refresca el pie. -->
                         <p:remoteCommand name="mostrarAvisosTimbrado" process="@this" action="#{facturarContoller.mostrarAvisosTimbrado()}"
-                                         update=":growl tabEmisorReceptor:mensajesTimbrado :formTimbres:totalTimbres"/>
+                                         update=":growl tabEmisorReceptor :formTimbres:totalTimbres"/>
                 <p:confirmDialog global="true" appendTo="@(body)">
                     <p:commandButton value="Timbrar" type="button" styleClass="ui-confirmdialog-yes" icon="ui-icon-check"/>
                     <p:commandButton value="Revisar de nuevo" type="button" styleClass="ui-confirmdialog-no" icon="ui-icon-close"/>
@@ -812,12 +812,6 @@
                                     <f:convertDateTime type="date" dateStyle="medium" />
                                 </h:outputText>
                             </p:column>
-                            <!--<p:column filterBy="#{item.saldoPagar}" headerText="Saldo Inicial" filterMatchMode="contains" sortBy="#{item.saldoPagar}"
-                                       style="#{facturarContoller.isFacturaEnLista(item) ? 'background-color: #EAFAF1;' : ''}">
-                                <h:outputText value="#{item.saldoPagar}">
-                                    <f:convertNumber type="currency" currencySymbol="$"/>
-                                </h:outputText>
-                            </p:column>-->
                             <p:column filterBy="#{item.saldoPagado}" headerText="Abonos" filterMatchMode="contains" sortBy="#{item.saldoPagado}"
                                        style="#{facturarContoller.isFacturaEnLista(item) ? 'background-color: #EAFAF1;' : ''}">
                                 <h:outputText value="#{item.saldoPagado}">

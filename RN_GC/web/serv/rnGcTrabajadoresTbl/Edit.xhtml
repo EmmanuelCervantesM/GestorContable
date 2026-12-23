@@ -69,7 +69,7 @@
                         <p:outputLabel value="Banco" for="banco" />
                         <p:selectOneMenu id="banco" style="width: 117px" value="#{rnGcTrabajadoresTblController.selected.banco}" title="Clave Banco" required="false">
                             <f:selectItem itemLabel="Selecciona un Banco"/>
-                            <f:selectItems value="#{rnGcNomBancosTblController.items}" var="banco"
+                            <f:selectItems value="#{rnGcNomBancosTblController.vigentes(rnGcTrabajadoresTblController.selected.banco)}" var="banco"
                                            itemLabel="#{banco.cveBanco} - #{banco.nombre}"
                                            itemValue="#{banco.cveBanco}"/>
                         </p:selectOneMenu>    

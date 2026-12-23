@@ -24,6 +24,7 @@ import mx.com.rocketnegocios.entities.RnGcUsuariosTbl;
 import mx.com.rocketnegocios.util.SatDocsAuto.AlmacenDocumentosSat;
 import mx.com.rocketnegocios.util.SatDocsAuto.GeneradorDocumentosSat;
 import mx.com.rocketnegocios.util.SatDocsAuto.ReintentosDocumentosSat;
+import mx.com.rocketnegocios.util.SatDocsAuto.ValidacionFiel;
 import org.openqa.selenium.UnhandledAlertException;
 
 /**
@@ -147,16 +148,23 @@ public class EjecutorLotesDocumentosSat {
         String mensajeError = MENSAJE_ERROR_GENERICO;
         Path destino = null;
         try {
+            // Antes de pedir navegador: una e.firma inservible no debe ocupar el turno de otros.
+            RnGcCertificadosTbl fiel = obtenerFielVigente(usuarioId);
+            String errorFiel = fiel == null
+                    ? "No tienes una e.firma (FIEL) activa y vigente registrada. Cárgala en Certificados e intenta de nuevo."
+                    : ValidacionFiel.error(fiel.getCertificadoSelloDigital(), fiel.getLlavePrivada(),
+                            fiel.getContraseniaLlavePrivada());
+            if (errorFiel != null) {
+                if (jobsFacade.marcarEnProceso(jobId)) {
+                    jobsFacade.marcarError(jobId, errorFiel);
+                }
+                terminado = true;
+                return;
+            }
             SESIONES_CHROME.acquire();
             adquirido.set(true);
             if (!jobsFacade.marcarEnProceso(jobId)) {
                 // Ya no estaba PENDIENTE (p.ej. marcado como interrumpido).
-                terminado = true;
-                return;
-            }
-            RnGcCertificadosTbl fiel = obtenerFielVigente(usuarioId);
-            if (fiel == null) {
-                jobsFacade.marcarError(jobId, "No tienes una e.firma (FIEL) activa y vigente registrada. Cárgala en Certificados e intenta de nuevo.");
                 terminado = true;
                 return;
             }

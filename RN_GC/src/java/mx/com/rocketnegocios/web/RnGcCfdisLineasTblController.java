@@ -206,16 +206,12 @@ public class RnGcCfdisLineasTblController implements Serializable {
     private List<RnGcTimbresTbl> timbres;
     private RnGcCertificadosTbl certificados;
     private RnGcCfdisTbl cfdiUuid;
-    private RnGcCfdisTbl cfdi2;
-    private Double saldoPagar = 0.0;
     private int parcialidad = 0;
     private Double monto = 0.0;
     private Double montoTotal = 0.0;
     private Double saldoIinsoluto = 0.0;
     private List<RnGcCfdisTbl> listaCfdisRelacionados;
-    private RnGcCfdisTbl cfdiRelacionado;
     private RnGcFirmasTbl firmas;
-    private RnGcProductserviciosTbl producServicio2;
     private RnGcProductserviciosTbl producServicio;
     private RnGcDocumentosRelacionadosTbl cfdisRelacionados;
     private List<RnGcDocumentosRelacionadosTbl> listaDocumentosRelacionados;
@@ -287,14 +283,6 @@ public class RnGcCfdisLineasTblController implements Serializable {
         this.motivo = motivo;
     }
 
-    public Double getSaldoPagar() {
-        return saldoPagar;
-    }
-
-    public void setSaldoPagar(Double saldoPagar) {
-        this.saldoPagar = saldoPagar;
-    }
-
     public List<RnGcPagosRelacionadosTbl> getListaPagosRelacionados() {
         if (listaPagosRelacionados == null) {
             this.listaPagosRelacionados = new ArrayList<>();
@@ -326,66 +314,6 @@ public class RnGcCfdisLineasTblController implements Serializable {
 
     public void setProducServicio(RnGcProductserviciosTbl producServicio) {
         this.producServicio = producServicio;
-    }
-
-    public RnGcProductserviciosTbl getProducServicio2() {
-        if (producServicio2 == null) {
-            this.producServicio2 = new RnGcProductserviciosTbl();
-        }
-        return producServicio2;
-    }
-
-    public void setProducServicio2(RnGcProductserviciosTbl producServicio2) {
-        this.producServicio2 = producServicio2;
-    }
-
-    public RnGcCfdisTbl getCfdiRelacionado() {
-        if (cfdiRelacionado == null) {
-            this.cfdiRelacionado = new RnGcCfdisTbl();
-        }
-        return cfdiRelacionado;
-    }
-
-    public void setCfdiRelacionado(RnGcCfdisTbl cfdiRelacionado) {
-        this.cfdiRelacionado = cfdiRelacionado;
-    }
-
-    public List<RnGcCfdisTbl> getListaCfdis() {
-        if (listaCfdis == null) {
-            this.listaCfdis = new ArrayList<>();
-        }
-        return listaCfdis;
-    }
-
-    public void setListaCfdis(List<RnGcCfdisTbl> listaCfdis) {
-        this.listaCfdis = listaCfdis;
-    }
-
-    public List<RnGcCfdisTbl> getListaCfdisRelacionados() {
-        if (listaCfdisRelacionados == null) {
-            this.listaCfdisRelacionados = new ArrayList<>();
-        }
-        return listaCfdisRelacionados;
-    }
-
-    public void setListaCfdisRelacionados(List<RnGcCfdisTbl> listaCfdisRelacionados) {
-        this.listaCfdisRelacionados = listaCfdisRelacionados;
-    }
-
-    public RnGcFirmasTbl getFirmas() {
-        return firmas;
-    }
-
-    public void setFirmas(RnGcFirmasTbl firmas) {
-        this.firmas = firmas;
-    }
-
-    public int getParcialidad() {
-        return parcialidad;
-    }
-
-    public void setParcialidad(int parcialidad) {
-        this.parcialidad = parcialidad;
     }
 
     public RnGcCfdisLineasTblController() {
@@ -431,17 +359,6 @@ public class RnGcCfdisLineasTblController implements Serializable {
 
     public void setCfdiUuid(RnGcCfdisTbl cfdiUuid) {
         this.cfdiUuid = cfdiUuid;
-    }
-
-    public RnGcCfdisTbl getCfdi2() {
-        if (cfdi2 == null) {
-            this.cfdi2 = new RnGcCfdisTbl();
-        }
-        return cfdi2;
-    }
-
-    public void setCfdi2(RnGcCfdisTbl cfdi2) {
-        this.cfdi2 = cfdi2;
     }
 
     public RnGcArchivosTbl getArchivo() {
@@ -576,45 +493,8 @@ public class RnGcCfdisLineasTblController implements Serializable {
         archivo.setUltimaFechaActualizacion(new Date());
     }
 
-    protected void initializeEmbeddableKey() {
-        selected.setCreadoPor(usuarioFirmado.obtenerIdUsuario());
-        selected.setFechaCreacion(new Date());
-    }
-
     private RnGcCfdisLineasTblFacade getFacade() {
         return ejbFacade;
-    }
-
-    public RnGcCfdisLineasTbl prepareCreate() {
-        System.out.println("PrepareCreate");
-        selected = new RnGcCfdisLineasTbl();
-        initializeEmbeddableKey();
-        return selected;
-    }
-
-    public void prepareCfdi2() {
-        cfdi2 = new RnGcCfdisTbl();
-    }
-
-    public void actualizarDatos() throws ParseException {
-        if (cfdiId.getSerie() == null || !cfdiId.getSerie().isEmpty()) {
-            cfdiId.setFolio(null);
-        }
-        cfdiId.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
-        cfdiId.setUltimaFechaActualizacion(new Date());
-        cfdiId = cfdisFacade.refreshFromDB(cfdiId);
-        System.out.println("fechaExpedicion: " + cfdiId.getFechaExpedicion());
-        listaCfdisRelacionados = new ArrayList<>();
-        cfdisRelacionados = new RnGcDocumentosRelacionadosTbl();
-        JsfUtil.addSuccessMessage("Datos Actualizados");
-    }
-
-    public void create() {
-        System.out.println("Probando");
-        persist(PersistAction.CREATE, ResourceBundle.getBundle("/Bundle").getString("RnGcCfdisLineasTblCreated"));
-        if (!JsfUtil.isValidationFailed()) {
-            items = null;    // Invalidate list of items to trigger re-query.
-        }
     }
 
     public void update() {
@@ -915,59 +795,6 @@ public class RnGcCfdisLineasTblController implements Serializable {
         System.out.println("cfdiId: " + cfdiId.getUuid() + " | " + cfdiId.getRespuestaTimbrado() + " | " + cfdiId + " | " + emitidos);
     }
 
-    private void persist(PersistAction persistAction, String successMessage) {
-        System.out.println("persist | " + persistAction);
-        try {
-            if (persistAction != PersistAction.DELETE) {
-                embeddable();
-                System.out.println("cfdiId1: " + cfdiId.getFechaExpedicion() + " | " + cfdiId.getRfcReceptor()
-                        + " | " + cfdiId.getNombreReceptor());
-                cfdiId.setImporte(calcularTotal());
-                cfdisFacade.edit(cfdiId);
-                if (crearXML()) {
-                    cfdisFacade.edit(cfdiId);
-                    archivo.setCfdiId(cfdiId);
-                    archivosFacade.edit(archivo);
-                    System.out.println("cfdiId2: " + cfdiId.getFechaExpedicion() + " | " + cfdiId.getRfcReceptor()
-                            + " | " + cfdiId.getNombreReceptor());
-                    System.out.println("archivo: " + archivo.getArchivoPdf() + " | " + archivo.getArchivoXml()
-                            + " | " + archivo.getArchivoQR() + " | " + archivo.getCfdiId());
-                    System.out.println("getFacade().edit(selected)");
-                    JsfUtil.addSuccessMessage(cfdiId.getRespuestaTimbrado());
-                    cfdiId = null;
-                    archivo = null;
-                    selected = null;
-                    itemsLineas.clear();
-                } else {
-                    cfdisFacade.edit(cfdiId);
-                    System.out.println("cfdiId3: " + cfdiId.getFechaExpedicion() + " | " + cfdiId.getRfcReceptor()
-                            + " | " + cfdiId.getNombreReceptor());
-                    JsfUtil.addSuccessMessage(cfdiId.getRespuestaTimbrado());
-                    cfdiId = null;
-                    selected = null;
-                    itemsLineas.clear();
-                }
-            } else {
-                getFacade().remove(selected);
-                System.out.println("getFacade().remove(selected)");
-            }
-        } catch (EJBException ex) {
-            String msg = "";
-            Throwable cause = ex.getCause();
-            if (cause != null) {
-                msg = cause.getLocalizedMessage();
-            }
-            if (msg.length() > 0) {
-                JsfUtil.addErrorMessage(msg);
-            } else {
-                JsfUtil.addErrorMessage(ex, ResourceBundle.getBundle("/Bundle").getString("PersistenceErrorOccured"));
-            }
-        } catch (Exception ex) {
-            Logger.getLogger(this.getClass().getName()).log(Level.SEVERE, null, ex);
-            JsfUtil.addErrorMessage(ex, ResourceBundle.getBundle("/Bundle").getString("PersistenceErrorOccured"));
-        }
-    }
-
     public RnGcCfdisLineasTbl getRnGcCfdisLineasTbl(java.lang.Integer id) {
         return getFacade().find(id);
     }
@@ -1100,154 +927,6 @@ public class RnGcCfdisLineasTblController implements Serializable {
         return new DecimalFormat("0.00").format(importeImpuesto);
     }
 
-    public String calcularSubtotal() {
-        Double subTotal = 0.0;
-        if (itemsLineas != null) {
-            for (int i = 0; i < itemsLineas.size(); i++) {
-                System.out.println("itemsLineas: " + itemsLineas.get(i).getImporte() + " | " + itemsLineas.size());
-                subTotal += itemsLineas.get(i).getImporte();
-            }
-        }
-        return new DecimalFormat("0.00").format(subTotal);
-    }
-
-    public Double calcularTotal() {
-        Double total = 0.0;
-        total = Double.parseDouble(calcularSubtotal()) + Double.parseDouble(trasladadoISR()) + Double.parseDouble(trasladadoIva()) + Double.parseDouble(trasladadoIEPS()) - Double.parseDouble(retenidosISR()) - Double.parseDouble(retenidosIva()) - Double.parseDouble(retenidosIEPS()) - Double.parseDouble(calcularDescuento());
-        total += FacturarController.sumaLocales(impuestosLocales, "Traslado") - FacturarController.sumaLocales(impuestosLocales, "Retención");
-        cfdiId.setImporte(total);
-        cfdiId.setSaldoInsoluto(total);
-        cfdiId.setSaldoPagado(total);
-        cfdiId.setSaldoPagar(0.0);
-        return total;
-    }
-
-    public String trasladadoIva() {
-        Double trasladosIva = 0.0;
-        if (itemsLineas != null) {
-            for (int i = 0; i < itemsLineas.size(); i++) {
-                if (itemsLineas.get(i).getImpuesto().equals("002") && itemsLineas.get(i).getTipoImpuesto().equals("Traslado")) {
-                    trasladosIva += itemsLineas.get(i).getImporteimpuesto();
-                }
-                if (itemsLineas.get(i).getImpuesto2() != null && itemsLineas.get(i).getImpuesto2().equals("002") && itemsLineas.get(i).getImpuesto2() != null && itemsLineas.get(i).getTipoImpuesto2().equals("Traslado")) {
-                    trasladosIva += itemsLineas.get(i).getImporteImpuesto2();
-                }
-                if (itemsLineas.get(i).getImpuesto3().equals("002") && itemsLineas.get(i).getTipoImpuesto3().equals("Traslado")) {
-                    trasladosIva += itemsLineas.get(i).getImporteImpuesto3();
-                }
-                if (itemsLineas.get(i).getImpuesto4().equals("002") && itemsLineas.get(i).getTipoImpuesto4().equals("Traslado")) {
-                    trasladosIva += itemsLineas.get(i).getImporteImpuesto4();
-                }
-            }
-        }
-        return new DecimalFormat("0.00").format(trasladosIva);
-    }
-
-    public String trasladadoISR() {
-        Double trasladosIsr = 0.0;
-        if (itemsLineas != null) {
-            for (int i = 0; i < itemsLineas.size(); i++) {
-                if (itemsLineas.get(i).getImpuesto().equals("001") && itemsLineas.get(i).getTipoImpuesto().equals("Traslado")) {
-                    trasladosIsr += itemsLineas.get(i).getImporteimpuesto();
-                }
-                if (itemsLineas.get(i).getImpuesto2() != null && itemsLineas.get(i).getImpuesto2().equals("001") && itemsLineas.get(i).getTipoImpuesto2().equals("Traslado")) {
-                    trasladosIsr += itemsLineas.get(i).getImporteImpuesto2();
-                }
-                if (itemsLineas.get(i).getImpuesto3().equals("001") && itemsLineas.get(i).getTipoImpuesto3().equals("Traslado")) {
-                    trasladosIsr += itemsLineas.get(i).getImporteImpuesto3();
-                }
-                if (itemsLineas.get(i).getImpuesto4().equals("001") && itemsLineas.get(i).getTipoImpuesto4().equals("Traslado")) {
-                    trasladosIsr += itemsLineas.get(i).getImporteImpuesto4();
-                }
-            }
-        }
-        return new DecimalFormat("0.00").format(trasladosIsr);
-    }
-
-    public String trasladadoIEPS() {
-        Double trasladadosIEPS = 0.0;
-        if (itemsLineas != null) {
-            for (int i = 0; i < itemsLineas.size(); i++) {
-                if (itemsLineas.get(i).getImpuesto().equals("003") && itemsLineas.get(i).getTipoImpuesto().equals("Traslado")) {
-                    trasladadosIEPS += itemsLineas.get(i).getImporteimpuesto();
-                }
-                if (itemsLineas.get(i).getImpuesto2() != null && itemsLineas.get(i).getImpuesto2().equals("003") && itemsLineas.get(i).getTipoImpuesto2().equals("Traslado")) {
-                    trasladadosIEPS += itemsLineas.get(i).getImporteImpuesto2();
-                }
-                if (itemsLineas.get(i).getImpuesto3().equals("003") && itemsLineas.get(i).getTipoImpuesto3().equals("Traslado")) {
-                    trasladadosIEPS += itemsLineas.get(i).getImporteImpuesto3();
-                }
-                if (itemsLineas.get(i).getImpuesto4().equals("003") && itemsLineas.get(i).getTipoImpuesto4().equals("Traslado")) {
-                    trasladadosIEPS += itemsLineas.get(i).getImporteImpuesto4();
-                }
-            }
-        }
-        return new DecimalFormat("0.00").format(trasladadosIEPS);
-    }
-
-    public String retenidosIva() {
-        Double retenidosIva = 0.0;
-        if (itemsLineas != null) {
-            for (int i = 0; i < itemsLineas.size(); i++) {
-                if (itemsLineas.get(i).getImpuesto().equals("002") && itemsLineas.get(i).getTipoImpuesto().equals("Retención")) {
-                    retenidosIva += itemsLineas.get(i).getImporteimpuesto();
-                }
-                if (itemsLineas.get(i).getImpuesto2() != null && itemsLineas.get(i).getImpuesto2().equals("002") && itemsLineas.get(i).getTipoImpuesto2().equals("Retención")) {
-                    retenidosIva += itemsLineas.get(i).getImporteImpuesto2();
-                }
-                if (itemsLineas.get(i).getImpuesto3().equals("002") && itemsLineas.get(i).getTipoImpuesto3().equals("Retención")) {
-                    retenidosIva += itemsLineas.get(i).getImporteImpuesto3();
-                }
-                if (itemsLineas.get(i).getImpuesto4().equals("002") && itemsLineas.get(i).getTipoImpuesto4().equals("Retención")) {
-                    retenidosIva += itemsLineas.get(i).getImporteImpuesto4();
-                }
-            }
-        }
-        return new DecimalFormat("0.00").format(retenidosIva);
-    }
-
-    public String retenidosISR() {
-        Double retenidosIsr = 0.0;
-        if (itemsLineas != null) {
-            for (int i = 0; i < itemsLineas.size(); i++) {
-                if (itemsLineas.get(i).getImpuesto().equals("001") && itemsLineas.get(i).getTipoImpuesto().equals("Retención")) {
-                    retenidosIsr += itemsLineas.get(i).getImporteimpuesto();
-                }
-                if (itemsLineas.get(i).getImpuesto2() != null && itemsLineas.get(i).getImpuesto2().equals("001") && itemsLineas.get(i).getTipoImpuesto2().equals("Retención")) {
-                    retenidosIsr += itemsLineas.get(i).getImporteImpuesto2();
-                }
-                if (itemsLineas.get(i).getImpuesto3().equals("001") && itemsLineas.get(i).getTipoImpuesto3().equals("Retención")) {
-                    retenidosIsr += itemsLineas.get(i).getImporteImpuesto3();
-                }
-                if (itemsLineas.get(i).getImpuesto4().equals("001") && itemsLineas.get(i).getTipoImpuesto4().equals("Retención")) {
-                    retenidosIsr += itemsLineas.get(i).getImporteImpuesto4();
-                }
-            }
-        }
-        return new DecimalFormat("0.00").format(retenidosIsr);
-    }
-
-    public String retenidosIEPS() {
-        Double retenidosIEPS = 0.0;
-        if (itemsLineas != null) {
-            for (int i = 0; i < itemsLineas.size(); i++) {
-                if (itemsLineas.get(i).getImpuesto().equals("003") && itemsLineas.get(i).getTipoImpuesto().equals("Retención")) {
-                    retenidosIEPS += itemsLineas.get(i).getImporteimpuesto();
-                }
-                if (itemsLineas.get(i).getImpuesto2() != null && itemsLineas.get(i).getImpuesto2().equals("003") && itemsLineas.get(i).getTipoImpuesto2().equals("Retención")) {
-                    retenidosIEPS += itemsLineas.get(i).getImporteImpuesto2();
-                }
-                if (itemsLineas.get(i).getImpuesto3().equals("003") && itemsLineas.get(i).getTipoImpuesto3().equals("Retención")) {
-                    retenidosIEPS += itemsLineas.get(i).getImporteImpuesto3();
-                }
-                if (itemsLineas.get(i).getImpuesto4().equals("003") && itemsLineas.get(i).getTipoImpuesto4().equals("Retención")) {
-                    retenidosIEPS += itemsLineas.get(i).getImporteImpuesto4();
-                }
-            }
-        }
-        return new DecimalFormat("0.00").format(retenidosIEPS);
-    }
-
     /**
      * Arma, sella y timbra el CFDI en versión 4.0 con los constructores de FacturarController (el 3.3
      * dejó de ser válido el 01/04/2023), por el PAC o por el simulado si está activo. En CFDI 4.0 el
@@ -1271,18 +950,6 @@ public class RnGcCfdisLineasTblController implements Serializable {
     /** Aviso cuando el RFC del receptor no está en Clientes: sin él no se tiene su régimen ni su CP. */
     static String receptorNoRegistrado(String rfc) {
         return "El receptor " + rfc + " no está registrado en Clientes; para CFDI 4.0 se necesitan su régimen fiscal y su código postal";
-    }
-
-    public String calcularDescuento() {
-        Double descuento = 0.0;
-        if (itemsLineas != null) {
-            for (int i = 0; i < itemsLineas.size(); i++) {
-                if (itemsLineas.get(i).getDescuento() != null) {
-                    descuento += itemsLineas.get(i).getDescuento();
-                }
-            }
-        }
-        return new DecimalFormat("0.00").format(descuento);
     }
 
     public void descargaXml(RnGcCfdisTbl cfdisId) {
@@ -1334,13 +1001,6 @@ public class RnGcCfdisLineasTblController implements Serializable {
         return imagenId == null ? null : imagenId.getFoto(); // sin logo, el impreso deja el espacio en blanco
     }
     
-    public String importeLetra() {
-        NumeroALetra numLetra = new NumeroALetra();
-        String importeLetra = String.valueOf(new DecimalFormat("0.00").format(calcularTotal()));
-        cfdiId.setImporteLetra(numLetra.Convertir(importeLetra, false));
-        return numLetra.Convertir(importeLetra, false);
-    }
-
     /**
      * Manda el PDF y el XML timbrados al receptor con el servicio único de correo
      * ({@code mail/RNGC}, respeta {@code rn.gc.correo.redirigir}). Antes usaba una cuenta fija en el
@@ -1424,55 +1084,11 @@ public class RnGcCfdisLineasTblController implements Serializable {
     }
 
 
-    public void buscarCfdi() {
-        if (cfdiUuid != null) {
-            cfdi2 = cfdiUuid;
-        }
-        cfdiUuid = null;
-    }
-
-    public Double calcularsaldoInsoluto(Double saldoPagado, Double saldoAnterior) {
-        monto = cfdiId.getMontoPago();
-        Double cantidadPagada = 0.0;
-        if (saldoPagado > 0.0) {
-            System.out.println(saldoAnterior + " | " + saldoPagado);
-            montoTotal += saldoPagado;
-            if (montoTotal <= monto) {
-                saldoIinsoluto = saldoAnterior - saldoPagado;
-                if (cfdi2.getSaldoPagar() != null) {
-                    cantidadPagada = cfdi2.getSaldoPagar() + saldoPagar;
-                }
-                cfdi2.setNumeroParcialidad(parcialidad);
-                cfdi2.setSaldoPagar(cantidadPagada);
-                cfdi2.setCantidadPagada(saldoPagar);
-            }
-        }
-        System.out.println("Insoluto: " + cfdi2.getSaldoInsoluto());
-        return saldoIinsoluto;
-    }
-
-    public void eliminarRelacionados() {
-        System.out.println("listaCfdisRelacionados: " + listaCfdisRelacionados.size() + " | " + cfdiRelacionado);
-        listaCfdisRelacionados.remove(cfdiRelacionado);
-        cfdiRelacionado = new RnGcCfdisTbl();
-        System.out.println("listaCfdisRelacionados2: " + listaCfdisRelacionados.size() + " | " + cfdiRelacionado);
-    }
-
     public void eliminarDocsRelacionados() {
         System.out.println("listaCfdis: " + listaCfdis.size() + " | " + cfdiUuid);
         listaCfdis.remove(cfdiUuid);
         cfdiUuid = new RnGcCfdisTbl();
         System.out.println("listaCfdis2: " + listaCfdis.size() + " | " + cfdiUuid);
-    }
-
-    public void agregarRelacionados() {
-        System.out.println("agregarRelacionados");
-        if (cfdiRelacionado != null) {
-            listaCfdisRelacionados.add(cfdiRelacionado);
-            cfdiRelacionado = new RnGcCfdisTbl();
-        } else {
-            JsfUtil.addErrorMessage("No se pudo agregar el CFDI");
-        }
     }
 
     public boolean crearFirmas() {
@@ -1516,54 +1132,6 @@ public class RnGcCfdisLineasTblController implements Serializable {
         return valor;
     }
 
-    public void buscarProdServ() {
-        if (producServicio2 != null) {
-            producServicio = producServicio2;
-            selected.setClaveProdServ(producServicio.getClaveProductServ());
-            selected.setNoIdentificacion(producServicio.getClaveProductServ());
-            selected.setClaveUnidad(producServicio.getClaveUnidad());
-            selected.setUnidad(producServicio.getUnidad());
-            selected.setDescripcion(producServicio.getDescripcion());
-            selected.setValorUnit(producServicio.getValorunitario());
-            selected.setTipoImpuesto(producServicio.getTipoImpuesto());
-            selected.setImpuesto(producServicio.getImpuesto());
-            selected.setTipoFactor(producServicio.getTipofactor());
-            selected.setTipoTasa(producServicio.getTipoTasa());
-            if (producServicio.getTipoImpuesto2() != null) {
-                selected.setTipoImpuesto2(producServicio.getTipoImpuesto2());
-                selected.setImpuesto2(producServicio.getImpuesto2());
-                selected.setTipoFactor2(producServicio.getTipoFactor2());
-                selected.setTipoTasa2(producServicio.getTipoTasa2());
-            }
-            if (producServicio.getTipoImpuesto3() != null) {
-                selected.setTipoImpuesto3(producServicio.getTipoImpuesto3());
-                selected.setImpuesto3(producServicio.getImpuesto3());
-                selected.setTipoFactor3(producServicio.getTipoFactor3());
-                selected.setTipoTasa3(producServicio.getTipoTasa3());
-            }
-            if (producServicio.getTipoImpuesto4() != null) {
-                selected.setTipoImpuesto4(producServicio.getTipoImpuesto4());
-                selected.setImpuesto4(producServicio.getImpuesto4());
-                selected.setTipoFactor4(producServicio.getTipoFactor4());
-                selected.setTipoTasa4(producServicio.getTipoTasa4());
-            }
-        }
-        producServicio2 = new RnGcProductserviciosTbl();
-    }
-
-    public List<RnGcCfdisLineasTbl> agregarLinea() {
-        System.out.println("CfdiId: " + cfdiId);
-        selected.setCreadoPor(usuarioFirmado.obtenerIdUsuario());
-        selected.setFechaCreacion(new Date());
-        selected.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
-        selected.setUltimaFechaActualizacion(new Date());
-        selected.setCfdisId(cfdiId);
-        itemsLineas.add(selected);
-        getFacade().edit(selected);
-        selected = new RnGcCfdisLineasTbl();
-        return itemsLineas;
-    }
-
     public List<RnGcCfdisTbl> obtenerDocumentosRelacionados(RnGcCfdisTbl cfdiId) {
         listaDocumentosRelacionados = documentosRelacionadosFacade.obtenerDocumentos(cfdiId);
         listaCfdisRelacionados = new ArrayList<>();
@@ -1588,30 +1156,6 @@ public class RnGcCfdisLineasTblController implements Serializable {
         return listaCfdis;
     }
 
-    public void agregarFactura() {
-        System.out.println("agregarFactura");
-        if (cfdi2 != null) {
-            System.out.println("calculo: " + montoTotal + " | " + monto);
-            if (montoTotal <= monto) {
-                System.out.println("calculo2: " + montoTotal + " | " + monto);
-                System.out.println(cfdi2.getSaldoPagar() + " | " + cfdi2.getSaldoPagado() + " | " + cfdi2.getSaldoInsoluto() + " | " + cfdi2.getCantidadPagada());
-                cfdi2.setSaldoInsoluto(cfdi2.getSaldoPagado() - cfdi2.getCantidadPagada());
-                listaCfdis.add(cfdi2);
-            } else {
-                montoTotal -= saldoPagar;
-                System.out.println("montoTotal: " + montoTotal);
-                JsfUtil.addErrorMessage("No se agrego la factura se ha excedido el monto de pago");
-            }
-        } else {
-            JsfUtil.addErrorMessage("No se agrego la factura");
-        }
-        saldoPagar = 0.0;
-        parcialidad = 0;
-        saldoIinsoluto = 0.0;
-        cfdi2 = new RnGcCfdisTbl();
-        System.out.println("Fin agregarFactura");
-    }
-    
     /**
      * Pregunta al SAT, por medio de {@code consultaCancelacion}, si ya terminó una cancelación en proceso.
      * El manual de SeFactura pide esperar 60 segundos después de cancelar y hacer como máximo una consulta
@@ -1633,7 +1177,7 @@ public class RnGcCfdisLineasTblController implements Serializable {
         }
         ResultadoCancelacion consulta;
         try {
-            Sefactura sf = mx.com.rocketnegocios.util.ConfigPac.cliente();
+            Sefactura sf = mx.com.rocketnegocios.util.ConfigPac.clienteCancelacion();
             consulta = sf.consultaCancelacion(cfdiId.getRfcEmisor(), cfdiId.getRfcReceptor(), uuid, cfdiId.getImporte(), "",
                     mx.com.rocketnegocios.util.ConfigPac.usuario(), mx.com.rocketnegocios.util.ConfigPac.clave());
         } catch (Exception ex) {
@@ -1759,7 +1303,9 @@ public class RnGcCfdisLineasTblController implements Serializable {
         } catch (Exception ex) {
             Logger.getLogger(RnGcCfdisLineasTblController.class.getName()).log(Level.WARNING,
                     "Error al cancelar el CFDI " + uuid, ex);
-            JsfUtil.addErrorMessage(estatus == null ? "Error durante la cancelacion del timbre"
+            JsfUtil.addErrorMessage(ex instanceof mx.com.rocketnegocios.util.ConfigPac.PacNoDisponibleException
+                    ? "No se envió la cancelación del CFDI " + uuid + ": " + ex.getMessage() + "."
+                    : estatus == null ? "Error durante la cancelacion del timbre"
                     : "El PAC recibió la cancelación del CFDI " + uuid + ", pero faltó guardar parte de sus datos. Avise a soporte.");
         } finally {
             motivo = "";
@@ -1776,7 +1322,7 @@ public class RnGcCfdisLineasTblController implements Serializable {
         if (mx.com.rocketnegocios.util.PacSimulado.activo()) {
             return mx.com.rocketnegocios.util.PacSimulado.cancelar(cfdiId.getUuid(), motivo, folio, cfdiId.getRfcEmisor());
         }
-        return mx.com.rocketnegocios.util.ConfigPac.cliente().cancelacion40(cfdiId.getUuid(), motivo, folio,
+        return mx.com.rocketnegocios.util.ConfigPac.clienteCancelacion().cancelacion40(cfdiId.getUuid(), motivo, folio,
                 certificados.getLlavePrivada(), certificados.getCertificadoSelloDigital(),
                 certificados.getContraseniaLlavePrivada(), cfdiId.getRfcEmisor(), cfdiId.getRfcReceptor(), cfdiId.getImporte());
     }

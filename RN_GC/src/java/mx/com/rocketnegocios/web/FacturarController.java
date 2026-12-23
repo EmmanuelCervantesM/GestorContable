@@ -367,6 +367,7 @@ public class FacturarController implements Serializable {
     private List<RnGcCfdisTbl> listaCfdisRelacionados;
     /** Resultado de «Buscar Factura Guardada» y «Plantilla»; aparte, para no mezclarlo con los relacionados. */
     private List<RnGcCfdisTbl> facturasEncontradas;
+    private List<RnGcCfdisTbl> facturasFiltradas; // lo que dejan los filtros de la tabla; se vacía con cada búsqueda
     private List<RnGcCfdisTbl> listaComplemntosPago;
     private RnGcCfdisTbl cfdiRelacionado;
     private RnGcCfdisTbl cfdi2;
@@ -1278,6 +1279,14 @@ public class FacturarController implements Serializable {
 
     public List<RnGcCfdisTbl> getFacturasEncontradas() {
         return facturasEncontradas;
+    }
+
+    public List<RnGcCfdisTbl> getFacturasFiltradas() {
+        return facturasFiltradas;
+    }
+
+    public void setFacturasFiltradas(List<RnGcCfdisTbl> facturasFiltradas) {
+        this.facturasFiltradas = facturasFiltradas;
     }
 
     public List<RnGcCfdisTbl> getListaCfdisRelacionados() {
@@ -3860,7 +3869,7 @@ public class FacturarController implements Serializable {
                 }
             }
             if (complementoSeleccionado != null && !complementoSeleccionado.isEmpty() && complementoSeleccionado.equals("educativo")) {
-                parametros.put("alumno", nombreAlumno + ", " + curp + ", " + nivelEducativo + ", " + autRVOE + ", " + rfcPago + ".");
+                parametros.put("alumno", nombreAlumno + ", " + curp + ", " + nivelEducativo + ", " + autRVOE + conRfcPago(rfcPago) + ".");
             } else if (complementoSeleccionado != null && !complementoSeleccionado.isEmpty() && complementoSeleccionado.equals("arrendamiento")) {
                 parametros.put("alumno", "Cuenta predial: " + cuentaPredial + ".");
             }
@@ -4023,7 +4032,7 @@ public class FacturarController implements Serializable {
         }
         if (complementoSeleccionado != null && !complementoSeleccionado.isEmpty() && complementoSeleccionado.equals("educativo")) {
             parametros.put("alumno", nombreAlumno + ", " + curp + ".");
-            parametros.put("nivelRFC", nivelEducativo + ", " + rfcPago + ".");
+            parametros.put("nivelRFC", nivelEducativo + conRfcPago(rfcPago) + ".");
             parametros.put("rvoe", autRVOE + ".");
         } else if (complementoSeleccionado != null && !complementoSeleccionado.isEmpty() && complementoSeleccionado.equals("arrendamiento")) {
             parametros.put("arrenda", "Cuenta predial: " + cuentaPredial + ".");
@@ -4455,6 +4464,32 @@ public class FacturarController implements Serializable {
     }
 
     /** Sin impuestos locales no va su complemento: con la lista vacía salía en ceros. */
+    /** {@code xsi:schemaLocation} del CFDI: solo los esquemas de los complementos que lleva. */
+    static String esquemasDelCfdi(boolean impuestosLocales, boolean cartaPorte, boolean educativo) {
+        StringBuilder esquemas = new StringBuilder("http://www.sat.gob.mx/cfd/4 http://www.sat.gob.mx/sitio_internet/cfd/4/cfdv40.xsd");
+        if (impuestosLocales) {
+            esquemas.append(" http://www.sat.gob.mx/implocal http://www.sat.gob.mx/sitio_internet/cfd/implocal/implocal.xsd");
+        }
+        if (cartaPorte) {
+            esquemas.append(" http://www.sat.gob.mx/CartaPorte31 http://www.sat.gob.mx/sitio_internet/cfd/CartaPorte/CartaPorte31.xsd");
+        } else if (educativo) {
+            esquemas.append(" http://www.sat.gob.mx/iedu http://www.sat.gob.mx/sitio_internet/cfd/iedu/iedu.xsd");
+        }
+        return esquemas.toString();
+    }
+
+    /** {@code rfcPago} es opcional en el complemento de escuela: sin dato, el atributo no se escribe. */
+    static void ponerRfcPago(Element instEducativas, String rfcPago) {
+        if (rfcPago != null && !rfcPago.trim().isEmpty()) {
+            instEducativas.setAttribute("rfcPago", rfcPago.trim());
+        }
+    }
+
+    /** RFC de pago para el impreso, con su coma; vacío si no se capturó. */
+    static String conRfcPago(String rfcPago) {
+        return rfcPago == null || rfcPago.trim().isEmpty() ? "" : ", " + rfcPago.trim();
+    }
+
     boolean llevaImpuestosLocales() {
         return listaImpuestosCfdis != null && !listaImpuestosCfdis.isEmpty();
     }
@@ -5739,25 +5774,22 @@ public class FacturarController implements Serializable {
             Attr cfdi = doc.createAttribute("xmlns:cfdi");
             cfdi.setValue("http://www.sat.gob.mx/cfd/4");
             rootElement.setAttributeNode(cfdi);
-            Attr impLocal = doc.createAttribute("xmlns:implocal");
-            impLocal.setValue("http://www.sat.gob.mx/implocal");
-            rootElement.setAttributeNode(impLocal);
+            boolean ingresoConCartaPorte = confirmacion && "Ingreso".equals(tipoCartaPorte);
+            if (llevaImpuestosLocales()) {
+                Attr impLocal = doc.createAttribute("xmlns:implocal");
+                impLocal.setValue("http://www.sat.gob.mx/implocal");
+                rootElement.setAttributeNode(impLocal);
+            }
             Attr xsi = doc.createAttribute("xmlns:xsi");
             xsi.setValue("http://www.w3.org/2001/XMLSchema-instance");
             rootElement.setAttributeNode(xsi);
-            Attr esquema = doc.createAttribute("xsi:schemaLocation");
-            if (confirmacion && tipoCartaPorte.equals("Ingreso")) {
-                esquema.setValue("http://www.sat.gob.mx/cfd/4 http://www.sat.gob.mx/sitio_internet/cfd/4/cfdv40.xsd http://www.sat.gob.mx/implocal http://www.sat.gob.mx/sitio_internet/cfd/implocal/implocal.xsd http://www.sat.gob.mx/CartaPorte31 http://www.sat.gob.mx/sitio_internet/cfd/CartaPorte/CartaPorte31.xsd");
+            if (ingresoConCartaPorte) {
                 Attr cartaPorte3 = doc.createAttribute("xmlns:cartaporte31");
                 cartaPorte3.setValue("http://www.sat.gob.mx/CartaPorte31");
                 rootElement.setAttributeNode(cartaPorte3);
-            } else {
-                if (complementoSeleccionado != null && !complementoSeleccionado.isEmpty() && complementoSeleccionado.equals("educativo")) {
-                    esquema.setValue("http://www.sat.gob.mx/cfd/4 http://www.sat.gob.mx/sitio_internet/cfd/4/cfdv40.xsd http://www.sat.gob.mx/implocal http://www.sat.gob.mx/sitio_internet/cfd/implocal/implocal.xsd http://www.sat.gob.mx/iedu http://www.sat.gob.mx/sitio_internet/cfd/iedu/iedu.xsd");
-                } else {
-                    esquema.setValue("http://www.sat.gob.mx/cfd/4 http://www.sat.gob.mx/sitio_internet/cfd/4/cfdv40.xsd http://www.sat.gob.mx/implocal http://www.sat.gob.mx/sitio_internet/cfd/implocal/implocal.xsd");
-                }
             }
+            Attr esquema = doc.createAttribute("xsi:schemaLocation");
+            esquema.setValue(esquemasDelCfdi(llevaImpuestosLocales(), ingresoConCartaPorte, "educativo".equals(complementoSeleccionado)));
             rootElement.setAttributeNode(esquema);
             ponerInformacionGlobal(rootElement);
             //Nodo CfdiRelacionados
@@ -6158,9 +6190,7 @@ public class FacturarController implements Serializable {
                     RVOE.setValue(autRVOE);
                     instEducativas.setAttributeNode(RVOE);
 
-                    Attr rfcPagos = doc.createAttribute("rfcPago");
-                    rfcPagos.setValue(rfcPago);
-                    instEducativas.setAttributeNode(rfcPagos);
+                    ponerRfcPago(instEducativas, rfcPago);
 
                     Attr versionesc = doc.createAttribute("version");
                     versionesc.setValue("1.0");
@@ -8025,12 +8055,23 @@ public class FacturarController implements Serializable {
         if (personas2 != null) {
             RnGcUsuariosTbl user = usuariosFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario());
             facturasEncontradas = cfdisFacade.obtenerXRFCReceptorGuardado(personas2.getRfc(), user.getId());
+            facturasFiltradas = null;
         }
         personas2 = null;
     }
 
+    /**
+     * El emisor es el de la cuenta al facturar, no el que tenía la plantilla o la guardada: el nombre debe ser
+     * el que el SAT tiene registrado para ese RFC (CFDI40139) y la cuenta pudo corregirlo después.
+     */
+    static void emisorDeLaCuenta(RnGcCfdisTbl cfdi, RnGcUsuariosTbl cuenta) {
+        cfdi.setRfcEmisor(cuenta.getRfc());
+        cfdi.setNombreEmisor(cuenta.getNombreCompleto());
+    }
+
     public void agregarCFDI() {
         cfdisId = cfdiRelacionado;
+        emisorDeLaCuenta(cfdisId, usuariosFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario()));
         RnGcFolioserieTbl registrado = TimbradoUtil.primerFolio(
                 obtenerFolioPorUsuarioSerieYCertificado(cfdisId.getSerie(), cfdisId.getCertificados_Id()));
         if (registrado != null) { // sin folio registrado conserva el que tenía guardado
@@ -8044,6 +8085,7 @@ public class FacturarController implements Serializable {
             complementoE = complemento; // al volver a guardar se actualiza el mismo registro
         }
         personas = cfdisId.getPersonaId();
+        rfcDelUso = personas == null ? null : personas.getRfc(); // «Editar» conserva el uso que ya traía
         cfdisLineas = lineasCfdisFacade.obtenerCfdisLineas(cfdisId);
         String formaPagoGuardada = cfdisId.getFormaPago();
         elegirFormaPago();
@@ -8052,6 +8094,7 @@ public class FacturarController implements Serializable {
         }
         cfdiRelacionado = null;
         facturasEncontradas = null;
+        facturasFiltradas = null;
         listaImpuestosCfdis = impCfdisFacade.deCfdi(cfdisId);
         listaImpuestosCfdisXLinea = new ArrayList<>();
         listaCfdisRelacionados = relacionadosDe(cfdisId);
@@ -8065,6 +8108,7 @@ public class FacturarController implements Serializable {
         if (personas2 != null) {
             RnGcUsuariosTbl user = usuariosFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario());
             facturasEncontradas = cfdisFacade.obtenerXRFCReceptorPlantilla(personas2.getRfc(), user.getId());
+            facturasFiltradas = null;
         }
         personas2 = null;
     }
@@ -8073,8 +8117,7 @@ public class FacturarController implements Serializable {
         System.out.println("Entro a agregar Plantilla: ");
         System.out.println("CFDI RELACIONADO: " + cfdiRelacionado.getId() + " || " + cfdiRelacionado.getImporteLetra());
         cfdisId = new RnGcCfdisTbl();
-        cfdisId.setNombreEmisor(cfdiRelacionado.getNombreEmisor());
-        cfdisId.setRfcEmisor(cfdiRelacionado.getRfcEmisor());
+        emisorDeLaCuenta(cfdisId, usuariosFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario()));
         cfdisId.setCertificados_Id(cfdiRelacionado.getCertificados_Id());
         cfdisId.setClaveRegimenFiscal(cfdiRelacionado.getClaveRegimenFiscal());
         cfdisId.setCondicionPago(cfdiRelacionado.getCondicionPago());
@@ -8103,6 +8146,7 @@ public class FacturarController implements Serializable {
         cfdisId.setUltimaActualizacionPor(cfdiRelacionado.getUltimaActualizacionPor());
         cfdisId.setUsoCfdi(cfdiRelacionado.getUsoCfdi());
         personas = cfdiRelacionado.getPersonaId();
+        rfcDelUso = personas == null ? null : personas.getRfc(); // «Editar» conserva el uso que ya traía
 
         System.out.println("Termino de agregar el cdfi relacionado a cfdi id: ");
         List<RnGcCfdisLineasTbl> listaLineas = lineasCfdisFacade.obtenerCfdisLineas(cfdiRelacionado);
@@ -8156,6 +8200,7 @@ public class FacturarController implements Serializable {
         listaImpuestosCfdisXLinea = new ArrayList<>();
         cfdiRelacionado = null;
         facturasEncontradas = null;
+        facturasFiltradas = null;
         listaCfdisRelacionados = new ArrayList<>(); // la relación es de aquella factura
     }
 
@@ -8163,6 +8208,7 @@ public class FacturarController implements Serializable {
         personas2 = null;
         cfdiRelacionado = null;
         facturasEncontradas = null;
+        facturasFiltradas = null;
     }
 
     private String complementoSeleccionado;

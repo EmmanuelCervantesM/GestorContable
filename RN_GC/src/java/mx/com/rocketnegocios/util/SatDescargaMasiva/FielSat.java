@@ -89,6 +89,23 @@ public class FielSat {
         return certificado.getIssuerX500Principal().getName(X500Principal.RFC2253, oids);
     }
 
+    /**
+     * @return true si la emitió la autoridad de pruebas del SAT («AC UAT»). Sirve
+     * para timbrar en pruebas, pero los portales reales del SAT no la aceptan.
+     */
+    public boolean isDePrueba() {
+        try {
+            for (Rdn rdn : new LdapName(getNombreEmisor()).getRdns()) {
+                if ("CN".equalsIgnoreCase(rdn.getType())) {
+                    return "AC UAT".equalsIgnoreCase(String.valueOf(rdn.getValue()).trim());
+                }
+            }
+        } catch (InvalidNameException ex) {
+            return false;
+        }
+        return false;
+    }
+
     public X509Certificate getCertificado() {
         return certificado;
     }

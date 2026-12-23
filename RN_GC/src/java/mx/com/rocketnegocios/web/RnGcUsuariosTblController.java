@@ -6,6 +6,7 @@ import java.io.InputStream;
 import mx.com.rocketnegocios.entities.RnGcUsuariosTbl;
 import mx.com.rocketnegocios.web.util.JsfUtil;
 import mx.com.rocketnegocios.web.util.JsfUtil.PersistAction;
+import mx.com.rocketnegocios.beans.RecuperarContraseniaController;
 import mx.com.rocketnegocios.beans.RnGcUsuariosTblFacade;
 import java.io.Serializable;
 import java.io.UnsupportedEncodingException;
@@ -312,6 +313,11 @@ public class RnGcUsuariosTblController implements Serializable {
     public void create() {
         usuarioId = usuarioFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario());
         if (selected != null) {
+            String error = RecuperarContraseniaController.errorMaximo(selected.getContrasenia());
+            if (error != null) {
+                JsfUtil.addErrorMessage(error);
+                return;
+            }
             try {
                 //Codificar la Contraseña. Modif 080923 IMUNOZ
                 selected.setContrasenia(encriptarPwd(selected.getContrasenia()));
@@ -353,6 +359,7 @@ public class RnGcUsuariosTblController implements Serializable {
                 return;
             }
             try {
+                conservarContrasenia(selected);
                 selected.setContrasenia(contraseniaAlEditar(selected.getContrasenia(), nueva));
                 if (usuarioId.getTipoUsuario().equals("CO")) {
                     if (selected.getRfc().equals(usuarioId.getRfc())) {
@@ -372,6 +379,18 @@ public class RnGcUsuariosTblController implements Serializable {
     }
 
     /**
+     * Pone en la cuenta la contraseña que está guardada ahora. La pantalla pudo leer la cuenta antes
+     * de un cambio de contraseña y, al guardarla completa, regresaría la anterior.
+     */
+    private void conservarContrasenia(RnGcUsuariosTbl cuenta) {
+        RnGcUsuariosTbl guardada = cuenta.getId() == null ? null : getFacade().find(cuenta.getId());
+        if (guardada != null) {
+            cuenta.setContrasenia(guardada.getContrasenia());
+            cuenta.setFechaContrasenia(guardada.getFechaContrasenia());
+        }
+    }
+
+    /**
      * Contraseña que se guarda al editar un usuario. La guardada ya está cifrada: si el campo de la
      * edición viene vacío se deja igual; si trae una nueva, se cifra una sola vez, como al crearlo.
      */
@@ -384,10 +403,7 @@ public class RnGcUsuariosTblController implements Serializable {
 
     /** Mensaje de error para la contraseña nueva de la edición, o null si está bien (vacía = no cambia). */
     static String errorContraseniaNueva(String nueva) {
-        if (nueva != null && !nueva.isEmpty() && nueva.length() < 8) {
-            return "La contraseña nueva debe tener al menos 8 caracteres.";
-        }
-        return null;
+        return nueva == null || nueva.isEmpty() ? null : RecuperarContraseniaController.errorLargo(nueva);
     }
 
     public String getNuevaContrasenia() {
@@ -484,6 +500,7 @@ public class RnGcUsuariosTblController implements Serializable {
         if (usuarioCert != null) {
             usuarioCert.setUltimaActualizacionPor(usuarioFirmado.obtenerIdUsuario());
             usuarioCert.setUltimaFechaActualizacion(new Date());
+            conservarContrasenia(usuarioCert);
             getFacade().edit(usuarioCert);
             System.out.print("Datos actualizados correctamente");
             // Vuelve a desactivar el modo edición
@@ -625,18 +642,40 @@ public class RnGcUsuariosTblController implements Serializable {
         return usuarioId.getTipoUsuario();
     }
 
-    /** Cambia la contraseña y se la avisa al usuario con el servicio único de correo. */
+    /**
+     * Cambia la contraseña del usuario firmado y se lo avisa por correo, sin escribirla en él.
+     * No pasa por {@link #persist}, que además vuelve a crear los perfiles de la cuenta.
+     */
     public void updatePass() {
-        if (selected.getUsuarioClave() == null || !selected.getUsuarioClave().contains("@")) {
-            FacesContext.getCurrentInstance().addMessage(null, new FacesMessage("El correo " + selected.getUsuarioClave() + " no es valido"));
+        String nueva = nuevaContrasenia;
+        nuevaContrasenia = null;
+        String error = nueva == null || nueva.isEmpty() ? "La contraseña nueva es obligatoria." : errorContraseniaNueva(nueva);
+        if (error != null) {
+            JsfUtil.addErrorMessage(error);
+            return;
+        }
+        RnGcUsuariosTbl usuario;
+        try {
+            usuario = getFacade().find(usuarioFirmado.obtenerIdUsuario());
+            usuario.setContrasenia(contraseniaAlEditar(usuario.getContrasenia(), nueva));
+            usuario.setFechaContrasenia(new Date());
+            getFacade().edit(usuario);
+        } catch (Exception ex) {
+            Logger.getLogger(RnGcUsuariosTblController.class.getName()).log(Level.SEVERE, "No se pudo cambiar la contraseña", ex);
+            JsfUtil.addErrorMessage("No se pudo cambiar la contraseña. Intenta nuevamente o contacta al administrador.");
+            return;
+        }
+        JsfUtil.addSuccessMessage("Tu contraseña se cambió correctamente.");
+        String destino = RecuperarContraseniaController.correoDestino(usuario);
+        if (destino == null) {
             return;
         }
         try {
-            servicioCorreo.enviar(selected.getUsuarioClave(), "Cambio de contraseña", "Su contraseña fue cambiada a " + selected.getContrasenia());
-            persist(PersistAction.UPDATE, ResourceBundle.getBundle("/Bundle").getString("RnGcUsuariosTblUpdatedPass") + selected.getUsuarioClave());
+            servicioCorreo.enviar(destino, "Cambio de contraseña", "La contraseña de tu cuenta se cambió.\n\n"
+                    + "Si no hiciste este cambio, contacta al administrador.");
         } catch (MessagingException | RuntimeException ex) {
-            Logger.getLogger(RnGcUsuariosTblController.class.getName()).log(Level.WARNING, "No se pudo enviar el correo de cambio de contraseña", ex);
-            FacesContext.getCurrentInstance().addMessage(null, new FacesMessage("Error al enviar Correo"));
+            Logger.getLogger(RnGcUsuariosTblController.class.getName()).log(Level.WARNING, "No se pudo enviar el aviso de cambio de contraseña", ex);
+            JsfUtil.addWarningMessage("La contraseña se cambió, pero no se pudo enviar el aviso por correo.");
         }
     }
 

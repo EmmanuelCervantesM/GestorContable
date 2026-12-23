@@ -11,7 +11,7 @@
             <h:outputText value="CFDI (Facturación)"></h:outputText>
         </ui:define>
         <ui:define name="body">
-            <h:outputScript library="js" name="calendar_es.js"/>
+            <h:outputScript library="js" name="textos_es.js"/>
             <script>
                 //<![CDATA[
                 function start() {
@@ -28,17 +28,18 @@
                 <!-- Errores del timbrado (rechazo del PAC con su código y motivo, XSD, listas negras): quedan
                      aquí hasta cerrarlos; el growl de la plantilla se quita solo a los 10 s. -->
                 <p:messages id="mensajesTimbrado" globalOnly="true" severity="error,warn" closable="true"/>
-                        <!-- El timbrado responde con el ZIP: al llegar, se piden los avisos y se refresca el pie. -->
+                        <!-- El timbrado responde con el ZIP: al llegar, se piden los avisos y se refrescan el pie y la
+                             captura; si no, la factura ya timbrada seguía en pantalla como si faltara timbrarla. -->
                         <p:remoteCommand name="mostrarAvisosTimbrado" process="@this" action="#{facturarContoller.mostrarAvisosTimbrado()}"
-                                         update=":growl tabEmisorReceptor:mensajesTimbrado :formTimbres:totalTimbres"/>
+                                         update=":growl tabEmisorReceptor :formTimbres:totalTimbres"/>
                 <p:confirmDialog global="true" appendTo="@(body)">
                     <p:commandButton value="Timbrar" type="button" styleClass="ui-confirmdialog-yes" icon="ui-icon-check"/>
                     <p:commandButton value="Revisar de nuevo" type="button" styleClass="ui-confirmdialog-no" icon="ui-icon-close"/>
                 </p:confirmDialog>
                 <p:panel header="CFDI (Facturación)" style="margin: auto">
                     <h:panelGrid  columns="9" cellpadding="10" style="align-items: center">
-                        <p:commandButton value="Buscar Factura Plantilla" icon="fa fa-search" onclick="PF('datosPlantillaCFDIDialog').show();"/>
-                        <p:commandButton value="Buscar Factura Guardada" icon="fa fa-search" onclick="PF('datosAgregarCFDIDialog').show();"/>
+                        <p:commandButton value="Buscar Factura Plantilla" icon="fa fa-search" process="@this" actionListener="#{facturarContoller.limpiarBusqueda()}" update=":datosPlantillaCFDIForm" oncomplete="PF('datosPlantillaCFDIDialog').show();"/>
+                        <p:commandButton value="Buscar Factura Guardada" icon="fa fa-search" process="@this" actionListener="#{facturarContoller.limpiarBusqueda()}" update=":datosAgregarCFDIForm" oncomplete="PF('datosAgregarCFDIDialog').show();"/>
                         <p:commandButton value="Guardar Factura Sin Timbrar" icon="fa fa-cloud-upload" actionListener="#{facturarContoller.guardarRegistros()}" update="tabEmisorReceptor,:growl"/>
                         <p:commandButton value="Agregar Firmas" onclick="PF('AgregarFirmasDialog').show();" icon="fa fa-pencil" />
                         <p:commandButton value="Vista Previa Factura" ajax="false" icon="ui-icon-arrowthickstop-1-s" actionListener="#{facturarContoller.vistaPreviaPDF()}" >
@@ -106,8 +107,6 @@
                                 <h:outputText value="#{facturarContoller.cfdisId.serie} "/>
                                 <h:outputText value="Folio:" style="font-weight: bold"/>
                                 <h:outputText value="#{facturarContoller.cfdisId.folio} "/>
-                                <!--<h:outputText value="Complemento Escolar: " />
-                                <p:selectBooleanButton value="#{facturarContoller.complementoEscuela}" onLabel="SI" offLabel="NO" />-->
                             </h:panelGrid>
                             <p:commandButton value="Editar" id="editar" onclick="PF('dlg_datosFactura').show()" actionListener="#{facturarContoller.iniciarFactura()}" update="datosFacturaForm" icon="fa fa-edit" style="margin-right: 16px"/>
                         </p:tab>
@@ -1029,8 +1028,6 @@
                                 </p:selectOneMenu>
                                 <p:outputLabel value="No. de Pedimento" for="noPedimento"/>
                                 <p:inputText id="noPedimento" value="#{facturarContoller.lineas.noPedimento}" maxlength="21" placeholder="10 47 3807 8003832" style="width: 160px"/>
-                                <!--<p:outputLabel value="No. de Cuenta Predial" for="cuentaPredial"/>
-                                <p:inputText id="cuentaPredial" value="#{facturarContoller.lineas.noCuentaPredial}"  style="width: 160px"/>-->
                             </p:panelGrid>
 
                             <h:outputText rendered="#{not facturarContoller.declaraImpuestos(facturarContoller.producServicio)}" style="color: #555; font-style: italic"
@@ -2049,24 +2046,6 @@
                             <p:outputLabel value="No. Interior" for="noInt1"/>
                             <p:inputText id="noInt1" style="width: 160px" value="#{facturarContoller.direccion1.numeroInterior}"/>                            
                         </h:panelGrid>
-                        <!--<h:panelGrid columns="16" cellpadding="8">
-                            <h:outputText value="Calle:  " style="font-weight: bold;"/>
-                            <h:outputText id="calle1" value="#{facturarContoller.direccion1.nombreCalle}" />
-                            <h:outputText value="Número exterior:  " style="font-weight: bold;"/>
-                            <h:outputText id="numExt1" value="#{facturarContoller.direccion1.numeroExterior}" />
-                            <h:outputText value="Número interior:  " style="font-weight: bold;"/>
-                            <h:outputText id="numInt1" value="#{facturarContoller.direccion1.numeroInterior}"/>
-                            <h:outputText value="Código postal:  " style="font-weight: bold;"/>
-                            <h:outputText id="cp1" value="#{facturarContoller.direccion1.codigoPostal}" />
-                            <h:outputText value="País:  " style="font-weight: bold;"/>
-                            <h:outputText id="pais1" value="#{facturarContoller.direccion1.clavePais} - #{facturarContoller.direccion1.pais}" />
-                            <h:outputText value="Estado:  " style="font-weight: bold;"/>
-                            <h:outputText id="estado1" value="#{facturarContoller.direccion1.claveEstado} - #{facturarContoller.direccion1.estado}" />
-                            <h:outputText value="Municipio:  " style="font-weight: bold;"/>
-                            <h:outputText id="municipio1" value="#{facturarContoller.direccion1.claveMunicipio} - #{facturarContoller.direccion1.municipio}" />
-                            <h:outputText value="Colonia:  " style="font-weight: bold;"/>
-                            <h:outputText id="colonia1" value="#{facturarContoller.direccion1.claveColonia} - #{facturarContoller.direccion1.colonia}" />
-                        </h:panelGrid>-->
                         <p:panel header="Datos Productos 1" style="margin: 0px">
                             <h:panelGrid columns="12" cellpadding="8">
                                 <p:dataTable id="material1" var="dtMaterial" value="#{facturarContoller.listaprod1}"
@@ -2120,15 +2099,6 @@
                             <p:calendar id="fechaL2" pattern="dd/MM/yyyy HH:mm:ss" value="#{facturarContoller.variableFecha2}" showOn="button" locale="es"/>
                             <h:outputText value="Distancia a recorrer (km): " style="font-weight: bold;"/>
                             <p:inputText value="#{facturarContoller.variable2}" style="width: 200px"/>
-                            <!--<h:outputText value="Selecciona una dirección:  " style="font-weight: bold;"/>
-                            <p:selectOneMenu id="direcc2" filter="true" filterMatchMode="contains" value = "#{facturarContoller.direccion2}" style="width: 155px">
-                                <f:selectItem itemLabel="Selecciona uno..."/>
-                                <f:selectItems value="#{rnGcDireccionesTblController.itemsAvailableSelectOne}" 
-                                               var="dire2"
-                                               itemLabel="#{dire2.nombreCalle} No. #{dire2.numeroExterior}, #{dire2.colonia}, #{dire2.estado}"
-                                               itemValue="#{dire2}"/>
-                                <p:ajax update="direcciones"/>
-                            </p:selectOneMenu>-->
                         </h:panelGrid>
                         <h:panelGrid columns="8" cellpadding="4">
                             <p:outputLabel value="País: " for="pais2"/>
@@ -2180,24 +2150,6 @@
                             <p:outputLabel value="No. Interior" for="noInt2"/>
                             <p:inputText id="noInt2" style="width: 160px" value="#{facturarContoller.direccion2.numeroInterior}"/>                            
                         </h:panelGrid>
-                        <!--<h:panelGrid columns="16" cellpadding="8">
-                            <h:outputText value="Calle:  " style="font-weight: bold;"/>
-                            <h:outputText value="#{facturarContoller.direccion2.nombreCalle}"/>
-                            <h:outputText value="Número exterior:  " style="font-weight: bold;"/>
-                            <h:outputText value="#{facturarContoller.direccion2.numeroExterior}"/>
-                            <h:outputText value="Número interior:  " style="font-weight: bold;"/>
-                            <h:outputText value="#{facturarContoller.direccion2.numeroInterior}"/>
-                            <h:outputText value="Código postal:  " style="font-weight: bold;"/>
-                            <h:outputText value="#{facturarContoller.direccion2.codigoPostal}"/>
-                            <h:outputText value="Colonia:  " style="font-weight: bold;"/>
-                            <h:outputText value="#{facturarContoller.direccion2.colonia}"/>
-                            <h:outputText value="Municipio:  " style="font-weight: bold;"/>
-                            <h:outputText value="#{facturarContoller.direccion2.municipio}"/>
-                            <h:outputText value="Estado:  " style="font-weight: bold;"/>
-                            <h:outputText value="#{facturarContoller.direccion2.estado}"/>
-                            <h:outputText value="País:  " style="font-weight: bold;"/>
-                            <h:outputText value="#{facturarContoller.direccion2.pais}"/>
-                        </h:panelGrid>-->
                         <p:panel header="Datos Productos 2" style="margin: 0px">
                             <h:panelGrid columns="12" cellpadding="8">
                                 <p:dataTable id="material2" var="dtMaterial" value="#{facturarContoller.listaprod2}"
@@ -2251,15 +2203,6 @@
                             <p:calendar id="fechaL3" pattern="dd/MM/yyyy HH:mm:ss" value="#{facturarContoller.variableFecha3}" showOn="button" locale="es"/>
                             <h:outputText value="Distancia a recorrer (km): " style="font-weight: bold;"/>
                             <p:inputText value="#{facturarContoller.variable3}" style="width: 200px"/>
-                            <!--<h:outputText value="Selecciona una dirección:  " style="font-weight: bold;"/>
-                            <p:selectOneMenu id="direcc3" filter="true" filterMatchMode="contains" value = "#{facturarContoller.direccion3}" style="width: 155px">
-                                <f:selectItem itemLabel="Selecciona uno..."/>
-                                <f:selectItems value="#{rnGcDireccionesTblController.itemsAvailableSelectOne}" 
-                                               var="dire3"
-                                               itemLabel="#{dire3.nombreCalle} No. #{dire3.numeroExterior}, #{dire3.colonia}, #{dire3.estado}"
-                                               itemValue="#{dire3}"/>
-                                <p:ajax update="direcciones"/>
-                            </p:selectOneMenu>-->
                             
                         </h:panelGrid>
                             <h:panelGrid columns="8" cellpadding="4">
@@ -2312,24 +2255,6 @@
                             <p:outputLabel value="No. Interior" for="noInt3"/>
                             <p:inputText id="noInt3" style="width: 160px" value="#{facturarContoller.direccion3.numeroInterior}"/>                            
                         </h:panelGrid>
-                        <!--<h:panelGrid columns="16" cellpadding="8">
-                            <h:outputText value="Calle:  " style="font-weight: bold;"/>
-                            <h:outputText value="#{facturarContoller.direccion3.nombreCalle}"/>
-                            <h:outputText value="Número exterior:  " style="font-weight: bold;"/>
-                            <h:outputText value="#{facturarContoller.direccion3.numeroExterior}"/>
-                            <h:outputText value="Número interior:  " style="font-weight: bold;"/>
-                            <h:outputText value="#{facturarContoller.direccion3.numeroInterior}"/>
-                            <h:outputText value="Código postal:  " style="font-weight: bold;"/>
-                            <h:outputText value="#{facturarContoller.direccion3.codigoPostal}"/>
-                            <h:outputText value="Colonia:  " style="font-weight: bold;"/>
-                            <h:outputText value="#{facturarContoller.direccion3.colonia}"/>
-                            <h:outputText value="Municipio:  " style="font-weight: bold;"/>
-                            <h:outputText value="#{facturarContoller.direccion3.municipio}"/>
-                            <h:outputText value="Estado:  " style="font-weight: bold;"/>
-                            <h:outputText value="#{facturarContoller.direccion3.estado}"/>
-                            <h:outputText value="País:  " style="font-weight: bold;"/>
-                            <h:outputText value="#{facturarContoller.direccion3.pais}"/>
-                        </h:panelGrid>-->
                         <p:panel header="Datos Productos 3" style="margin: 0px">
                             <h:panelGrid columns="12" cellpadding="8">
                                 <p:dataTable id="material3" var="dtMaterial" value="#{facturarContoller.listaprod3}"
@@ -2399,6 +2324,7 @@
                     </p:panel>
                     <p:panel header="Cfdis">
                         <p:dataTable id="relacionadosList" value="#{facturarContoller.facturasEncontradas}" var="item"
+                                     filteredValue="#{facturarContoller.facturasFiltradas}"
                                      selectionMode="single" selection="#{facturarContoller.cfdiRelacionado}"
                                      paginator="true" scrollable="true"
                                      rowKey="#{item.id}"
@@ -2454,6 +2380,7 @@
                     </p:panel>
                     <p:panel header="Cfdis">
                         <p:dataTable id="relacionadosList" value="#{facturarContoller.facturasEncontradas}" var="item"
+                                     filteredValue="#{facturarContoller.facturasFiltradas}"
                                      selectionMode="single" selection="#{facturarContoller.cfdiRelacionado}"
                                      paginator="true" scrollable="true"
                                      rowKey="#{item.id}"
@@ -2531,8 +2458,8 @@
                               <p:outputLabel for="autRVOE" value="Autorización RVOE:" style="width: 200px;"/>
                               <p:inputText id="autRVOE" value="#{facturarContoller.autRVOE}" required="true" disabled="#{facturarContoller.complementoSeleccionado ne 'educativo'}" style="width: 300px;" />
 
-                              <p:outputLabel for="rfcPago" value="RFC de Pago:" style="width: 200px;"/>
-                              <p:inputText id="rfcPago" value="#{facturarContoller.rfcPago}" required="true" disabled="#{facturarContoller.complementoSeleccionado ne 'educativo'}"  style="width: 300px;"/>
+                              <p:outputLabel for="rfcPago" value="RFC de Pago (opcional):" style="width: 200px;"/>
+                              <p:inputText id="rfcPago" value="#{facturarContoller.rfcPago}" disabled="#{facturarContoller.complementoSeleccionado ne 'educativo'}"  style="width: 300px;"/>
                           </h:panelGrid>
                       </p:tab>
                       <p:tab id="tabArrendamiento" title="Arrendamiento" disabled="#{facturarContoller.complementoSeleccionado ne 'arrendamiento'}">

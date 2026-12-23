@@ -29,6 +29,13 @@ PrimeFaces.locales['es'] = {
     month: 'Mes',
     week: 'Semana',
     day: 'Día',
-    allDayText : 'Todo el día'
+    allDayText : 'Todo el día',
+    aria: {
+        'paginator.PAGE': 'Página {0}',
+        'calendar.BUTTON': 'Mostrar calendario',
+        'datatable.sort.ASC': 'activar para ordenar la columna de forma ascendente',
+        'datatable.sort.DESC': 'activar para ordenar la columna de forma descendente',
+        'columntoggler.CLOSE': 'Cerrar'
+    }
 };
 

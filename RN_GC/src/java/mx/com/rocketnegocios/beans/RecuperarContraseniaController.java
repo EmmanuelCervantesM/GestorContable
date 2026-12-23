@@ -1,6 +1,7 @@
 package mx.com.rocketnegocios.beans;
 
 import java.io.Serializable;
+import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.Date;
 import java.util.logging.Level;
@@ -32,6 +33,12 @@ public class RecuperarContraseniaController implements Serializable {
     /** Vigencia del código: 10 minutos. */
     static final long VIGENCIA_CODIGO_MS = 10L * 60L * 1000L;
 
+    /** Códigos incorrectos que se aceptan antes de anular el enviado, para que no se pueda adivinar. */
+    static final int MAX_INTENTOS = 5;
+
+    /** Con 16 bytes la contraseña cifrada mide 32 caracteres y la columna admite 30. */
+    static final int MAX_BYTES_CONTRASENIA = 15;
+
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final Logger LOG = Logger.getLogger(RecuperarContraseniaController.class.getName());
 
@@ -45,6 +52,7 @@ public class RecuperarContraseniaController implements Serializable {
     private String codigoIngresado;
     private String codigoEnviado;
     private Date codigoExpiracion;
+    private int intentosFallidos;
     private Integer usuarioId;
 
     private String nuevaContrasenia;
@@ -79,8 +87,9 @@ public class RecuperarContraseniaController implements Serializable {
         if (nueva == null || nueva.isEmpty()) {
             return "La contraseña nueva es obligatoria.";
         }
-        if (nueva.length() < 8) {
-            return "La contraseña nueva debe tener al menos 8 caracteres.";
+        String errorLargo = errorLargo(nueva);
+        if (errorLargo != null) {
+            return errorLargo;
         }
         if (!nueva.equals(confirmar)) {
             return "La contraseña y su confirmación no coinciden.";
@@ -88,11 +97,28 @@ public class RecuperarContraseniaController implements Serializable {
         return null;
     }
 
+    /** Mensaje de error si la contraseña es muy corta o si, ya cifrada, no cabe donde se guarda; o null. */
+    public static String errorLargo(String nueva) {
+        if (nueva.length() < 8) {
+            return "La contraseña nueva debe tener al menos 8 caracteres.";
+        }
+        return errorMaximo(nueva);
+    }
+
+    /** Mensaje de error si la contraseña, ya cifrada, no cabe donde se guarda; o null. */
+    public static String errorMaximo(String contrasenia) {
+        if (contrasenia != null && contrasenia.getBytes(StandardCharsets.UTF_8).length > MAX_BYTES_CONTRASENIA) {
+            return "La contraseña es demasiado larga: máximo " + MAX_BYTES_CONTRASENIA
+                    + " caracteres; la ñ y las letras con acento cuentan como dos.";
+        }
+        return null;
+    }
+
     /**
-     * Correo al que se envía el código: primero el correo registrado y, si no
+     * Correo de la cuenta para el código y los avisos: primero el correo registrado y, si no
      * hay, la clave de usuario cuando esta es un correo válido.
      */
-    static String correoDestino(RnGcUsuariosTbl usuario) {
+    public static String correoDestino(RnGcUsuariosTbl usuario) {
         if (usuario == null) {
             return null;
         }
@@ -106,11 +132,12 @@ public class RecuperarContraseniaController implements Serializable {
     }
 
     /** Solicita el código de recuperación. No revela si el usuario existe. */
-    public void solicitarCodigo() {
+    public synchronized void solicitarCodigo() {
         cambioExitoso = false;
         codigoEnviado = null;
         codigoExpiracion = null;
         codigoIngresado = null;
+        intentosFallidos = 0;
         usuarioId = null;
 
         String clave = usuarioClave == null ? null : usuarioClave.trim();
@@ -143,7 +170,9 @@ public class RecuperarContraseniaController implements Serializable {
         Date expiracion = new Date(System.currentTimeMillis() + VIGENCIA_CODIGO_MS);
         try {
             servicioCorreo.enviar(destino, "Recuperación de contraseña",
-                    "Tu código para restablecer la contraseña es: " + codigo + "\n\n"
+                    // Varias cuentas pueden compartir correo: se dice de cuál es el código.
+                    "Tu código para restablecer la contraseña de la cuenta " + usuario.getUsuarioClave()
+                    + " es: " + codigo + "\n\n"
                     + "Expira en 10 minutos.\n\n"
                     + "Si no solicitaste este cambio, ignora este mensaje.");
         } catch (Exception ex) {
@@ -162,12 +191,19 @@ public class RecuperarContraseniaController implements Serializable {
     }
 
     /** Valida el código y guarda la contraseña nueva cifrada. */
-    public void cambiarContrasenia() {
-        if (usuarioId == null || codigoEnviado == null || codigoExpiracion == null) {
+    public synchronized void cambiarContrasenia() {
+        // Si no se envió ningún código se sigue de largo: responde igual que con un código incorrecto,
+        // para no revelar que la cuenta no existe.
+        if (!codigoSolicitado) {
             addWarn("Solicita primero un código de recuperación.", "");
             return;
         }
         if (!codigoVigente(codigoIngresado, codigoEnviado, codigoExpiracion, new Date())) {
+            if (++intentosFallidos >= MAX_INTENTOS) {
+                reiniciar();
+                addWarn("Demasiados códigos incorrectos.", "Solicita un código nuevo.");
+                return;
+            }
             addWarn("El código es incorrecto o ya expiró.", "Solicita un código nuevo.");
             return;
         }
@@ -204,13 +240,24 @@ public class RecuperarContraseniaController implements Serializable {
         confirmarContrasenia = null;
     }
 
+    /**
+     * Al abrir la página: si ya se había cambiado una contraseña en esta sesión, empieza de nuevo.
+     * Si se está esperando el código no se toca nada, para no perderlo al recargar.
+     */
+    public void alAbrir() {
+        if (cambioExitoso) {
+            reiniciar();
+        }
+    }
+
     /** Vuelve al paso 1 y limpia el código y las contraseñas. */
-    public void reiniciar() {
+    public synchronized void reiniciar() {
         codigoSolicitado = false;
         cambioExitoso = false;
         codigoIngresado = null;
         codigoEnviado = null;
         codigoExpiracion = null;
+        intentosFallidos = 0;
         usuarioId = null;
         nuevaContrasenia = null;
         confirmarContrasenia = null;

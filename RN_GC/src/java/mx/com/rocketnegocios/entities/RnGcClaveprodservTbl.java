@@ -78,7 +78,7 @@ public class RnGcClaveprodservTbl implements Serializable {
     @Size(min = 1, max = 8)
     @Column(name = "c_ClaveProdServ")
     private String cClaveProdServ;
-    @Size(max = 45)
+    @Size(max = 150)
     @Column(name = "Descripcion")
     private String descripcion;
     @Basic(optional = false)
@@ -112,7 +112,7 @@ public class RnGcClaveprodservTbl implements Serializable {
     @NotNull
     @Column(name = "estimuloFranjaFronteriza")
     private boolean estimuloFranjaFronteriza;
-    @Size(max = 250)
+    @Size(max = 530)
     @Column(name = "palabrasSimilares")
     private String palabrasSimilares;
 

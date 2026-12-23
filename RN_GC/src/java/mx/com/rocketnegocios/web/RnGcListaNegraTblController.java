@@ -55,6 +55,8 @@ public class RnGcListaNegraTblController implements Serializable {
     @EJB
     private ActualizadorListasNegras actualizadorListasNegras;
     @EJB
+    private mx.com.rocketnegocios.beans.ActualizadorCatalogosSat actualizadorCatalogosSat;
+    @EJB
     private CorreoAvisosListaNegra correoAvisos;
     private List<RnGcListaNegraRevisionTbl> revisiones = null;
 
@@ -371,12 +373,13 @@ public class RnGcListaNegraTblController implements Serializable {
         revisiones = null;
     }
 
-    /** Corre en segundo plano la revisión de los CSV, del DOF y el cruce con CFDI. */
+    /** Corre en segundo plano la revisión de los CSV, del DOF, el cruce con CFDI y los catálogos del SAT. */
     public void revisarAhora() {
         if (!soloAdministrador()) {
             return;
         }
         actualizadorListasNegras.revisarTodo();
+        actualizadorCatalogosSat.revisarAhora();
         revisiones = null;
         JsfUtil.addSuccessMessage("Se inició la revisión en segundo plano. Pulse \"Actualizar tabla\" en unos minutos para ver el resultado.");
     }

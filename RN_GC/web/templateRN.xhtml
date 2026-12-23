@@ -15,9 +15,9 @@
         <meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/>
         <h:outputStylesheet library="css" name="jsfcrudRN.css"/>
         <h:outputScript library="js" name="jsfcrud.js"/>
-        <!-- CTR-12 (E3): textos del calendario en español; calendar_es.js los registra como "es"
+        <!-- CTR-12 (E3): textos del calendario en español; textos_es.js los registra como "es"
              y el calendario de PrimeFaces 6.2 busca la clave exacta del locale de la vista. -->
-        <h:outputScript library="js" name="calendar_es.js"/>
+        <h:outputScript library="js" name="textos_es.js"/>
         <h:outputScript>
             //<![CDATA[
             if (window.PrimeFaces && PrimeFaces.locales && PrimeFaces.locales['es']) {
@@ -40,6 +40,32 @@
                         aviso.detail = '';
                     }
                     mostrar.call(this, aviso);
+                };
+            })();
+
+            // Los filtros de las tablas esperan a que se deje de escribir y no abren la ventana de espera:
+            // al abrirse le quitaba el foco al campo y se perdían letras.
+            (function () {
+                var tabla = PrimeFaces.widget.DataTable;
+                if (!tabla) {
+                    return;
+                }
+                var filtrar = tabla.prototype.filter;
+                tabla.prototype.filter = function () {
+                    var actual = this;
+                    clearTimeout(actual.esperaFiltro);
+                    actual.esperaFiltro = setTimeout(function () {
+                        var enviar = PrimeFaces.ajax.AjaxRequest;
+                        PrimeFaces.ajax.AjaxRequest = function (cfg) {
+                            cfg.global = false;
+                            return enviar.apply(this, arguments);
+                        };
+                        try {
+                            filtrar.call(actual);
+                        } finally {
+                            PrimeFaces.ajax.AjaxRequest = enviar;
+                        }
+                    }, 300);
                 };
             })();
             //]]>
@@ -88,7 +114,7 @@
             //]]>
         </h:outputScript>
 
-        <p:layout fullPage="true">
+        <p:layout fullPage="true" collapseTitle="Ocultar" expandTitle="Mostrar" closeTitle="Cerrar" resizeTitle="Cambiar tamaño">
             <p:layoutUnit position="north" size="100" header="#{bundle.AppName}" >
                 <ui:insert name="header">
                     <table style="width: 100%; border-collapse: collapse;">
@@ -118,7 +144,7 @@
                                 <td style="width: 16.6667%; text-align: right;">
                                     <h2>
                                         <h:form>
-                                            <p:commandLink value="Cambiar Contraseña" action="/serv/rnGcUsuariosTbl/cambioPwd" />
+                                            <p:commandLink value="Cambiar Contraseña" action="/serv/rnGcUsuariosTbl/cambioPwd?faces-redirect=true" />
                                         </h:form>
                                     </h2>
                                 </td>    

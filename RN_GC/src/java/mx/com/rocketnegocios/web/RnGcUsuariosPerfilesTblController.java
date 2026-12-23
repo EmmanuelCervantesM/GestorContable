@@ -140,6 +140,27 @@ public class RnGcUsuariosPerfilesTblController implements Serializable {
         return items;
     }
 
+    /** Si el usuario ya tiene ese perfil en otra asignación cuyas fechas se cruzan con las de esta. */
+    static boolean perfilRepetido(RnGcUsuariosPerfilesTbl nueva, List<RnGcUsuariosPerfilesTbl> asignadas) {
+        if (nueva.getPerfilesId() == null || asignadas == null) {
+            return false;
+        }
+        for (RnGcUsuariosPerfilesTbl otra : asignadas) {
+            boolean esLaMisma = nueva.getId() != null && nueva.getId().equals(otra.getId());
+            if (!esLaMisma && nueva.getPerfilesId().equals(otra.getPerfilesId())
+                    && empiezaAntesDeQueTermine(nueva, otra) && empiezaAntesDeQueTermine(otra, nueva)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Sin fecha final la asignación no vence. */
+    private static boolean empiezaAntesDeQueTermine(RnGcUsuariosPerfilesTbl una, RnGcUsuariosPerfilesTbl otra) {
+        return una.getFechaInicial() == null || otra.getFechaFinal() == null
+                || !una.getFechaInicial().after(otra.getFechaFinal());
+    }
+
     // Mejora para reconcoer los usuarios 
     private void persist(PersistAction persistAction, String successMessage) {
         if (selected != null) {
@@ -153,6 +174,11 @@ public class RnGcUsuariosPerfilesTblController implements Serializable {
                             JsfUtil.addErrorMessage("El perfil ADMINISTRADOR no se puede asignar a cuentas de Despacho o Contribuyente");
                             return;
                         }
+                    }
+                    if (selected.getUsuariosId() != null
+                            && perfilRepetido(selected, getFacade().obtenerPerfilesPorUsuario(selected.getUsuariosId()))) {
+                        JsfUtil.addErrorMessage("El usuario ya tiene asignado ese perfil en esas fechas");
+                        return;
                     }
                     getFacade().edit(selected);
                 } else {

@@ -9,6 +9,7 @@ import mx.com.rocketnegocios.beans.RnGcNomBancosTblFacade;
 
 import java.io.Serializable;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.Iterator;
 import java.util.List;
@@ -94,6 +95,25 @@ public class RnGcNomBancosTblController implements Serializable {
             items = getFacade().findAll();
         //}
         return items;
+    }
+
+    /**
+     * Bancos que se pueden elegir para un trabajador: los vigentes en el catálogo del SAT y, al editar,
+     * también el que ya tiene guardado aunque haya vencido.
+     */
+    public List<RnGcNomBancosTbl> vigentes(String guardado) {
+        return vigentes(getFacade().findAll(), guardado, new Date());
+    }
+
+    static List<RnGcNomBancosTbl> vigentes(List<RnGcNomBancosTbl> bancos, String guardado, Date hoy) {
+        List<RnGcNomBancosTbl> elegibles = new ArrayList<>();
+        for (RnGcNomBancosTbl banco : bancos) {
+            if (banco.getFechaFinVigencia() == null || !banco.getFechaFinVigencia().before(hoy)
+                    || String.valueOf(banco.getCveBanco()).equals(guardado)) {
+                elegibles.add(banco);
+            }
+        }
+        return elegibles;
     }
 
     private void persist(PersistAction persistAction, String successMessage) {
