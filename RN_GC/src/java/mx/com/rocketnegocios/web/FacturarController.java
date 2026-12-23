@@ -367,6 +367,7 @@ public class FacturarController implements Serializable {
     private List<RnGcCfdisTbl> listaCfdisRelacionados;
     /** Resultado de «Buscar Factura Guardada» y «Plantilla»; aparte, para no mezclarlo con los relacionados. */
     private List<RnGcCfdisTbl> facturasEncontradas;
+    private List<RnGcCfdisTbl> facturasFiltradas; // lo que dejan los filtros de la tabla; se vacía con cada búsqueda
     private List<RnGcCfdisTbl> listaComplemntosPago;
     private RnGcCfdisTbl cfdiRelacionado;
     private RnGcCfdisTbl cfdi2;
@@ -1278,6 +1279,14 @@ public class FacturarController implements Serializable {
 
     public List<RnGcCfdisTbl> getFacturasEncontradas() {
         return facturasEncontradas;
+    }
+
+    public List<RnGcCfdisTbl> getFacturasFiltradas() {
+        return facturasFiltradas;
+    }
+
+    public void setFacturasFiltradas(List<RnGcCfdisTbl> facturasFiltradas) {
+        this.facturasFiltradas = facturasFiltradas;
     }
 
     public List<RnGcCfdisTbl> getListaCfdisRelacionados() {
@@ -8046,12 +8055,23 @@ public class FacturarController implements Serializable {
         if (personas2 != null) {
             RnGcUsuariosTbl user = usuariosFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario());
             facturasEncontradas = cfdisFacade.obtenerXRFCReceptorGuardado(personas2.getRfc(), user.getId());
+            facturasFiltradas = null;
         }
         personas2 = null;
     }
 
+    /**
+     * El emisor es el de la cuenta al facturar, no el que tenía la plantilla o la guardada: el nombre debe ser
+     * el que el SAT tiene registrado para ese RFC (CFDI40139) y la cuenta pudo corregirlo después.
+     */
+    static void emisorDeLaCuenta(RnGcCfdisTbl cfdi, RnGcUsuariosTbl cuenta) {
+        cfdi.setRfcEmisor(cuenta.getRfc());
+        cfdi.setNombreEmisor(cuenta.getNombreCompleto());
+    }
+
     public void agregarCFDI() {
         cfdisId = cfdiRelacionado;
+        emisorDeLaCuenta(cfdisId, usuariosFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario()));
         RnGcFolioserieTbl registrado = TimbradoUtil.primerFolio(
                 obtenerFolioPorUsuarioSerieYCertificado(cfdisId.getSerie(), cfdisId.getCertificados_Id()));
         if (registrado != null) { // sin folio registrado conserva el que tenía guardado
@@ -8074,6 +8094,7 @@ public class FacturarController implements Serializable {
         }
         cfdiRelacionado = null;
         facturasEncontradas = null;
+        facturasFiltradas = null;
         listaImpuestosCfdis = impCfdisFacade.deCfdi(cfdisId);
         listaImpuestosCfdisXLinea = new ArrayList<>();
         listaCfdisRelacionados = relacionadosDe(cfdisId);
@@ -8087,6 +8108,7 @@ public class FacturarController implements Serializable {
         if (personas2 != null) {
             RnGcUsuariosTbl user = usuariosFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario());
             facturasEncontradas = cfdisFacade.obtenerXRFCReceptorPlantilla(personas2.getRfc(), user.getId());
+            facturasFiltradas = null;
         }
         personas2 = null;
     }
@@ -8095,8 +8117,7 @@ public class FacturarController implements Serializable {
         System.out.println("Entro a agregar Plantilla: ");
         System.out.println("CFDI RELACIONADO: " + cfdiRelacionado.getId() + " || " + cfdiRelacionado.getImporteLetra());
         cfdisId = new RnGcCfdisTbl();
-        cfdisId.setNombreEmisor(cfdiRelacionado.getNombreEmisor());
-        cfdisId.setRfcEmisor(cfdiRelacionado.getRfcEmisor());
+        emisorDeLaCuenta(cfdisId, usuariosFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario()));
         cfdisId.setCertificados_Id(cfdiRelacionado.getCertificados_Id());
         cfdisId.setClaveRegimenFiscal(cfdiRelacionado.getClaveRegimenFiscal());
         cfdisId.setCondicionPago(cfdiRelacionado.getCondicionPago());
@@ -8179,6 +8200,7 @@ public class FacturarController implements Serializable {
         listaImpuestosCfdisXLinea = new ArrayList<>();
         cfdiRelacionado = null;
         facturasEncontradas = null;
+        facturasFiltradas = null;
         listaCfdisRelacionados = new ArrayList<>(); // la relación es de aquella factura
     }
 
@@ -8186,6 +8208,7 @@ public class FacturarController implements Serializable {
         personas2 = null;
         cfdiRelacionado = null;
         facturasEncontradas = null;
+        facturasFiltradas = null;
     }
 
     private String complementoSeleccionado;

@@ -38,8 +38,8 @@
                 </p:confirmDialog>
                 <p:panel header="CFDI (Facturación)" style="margin: auto">
                     <h:panelGrid  columns="9" cellpadding="10" style="align-items: center">
-                        <p:commandButton value="Buscar Factura Plantilla" icon="fa fa-search" onclick="PF('datosPlantillaCFDIDialog').show();"/>
-                        <p:commandButton value="Buscar Factura Guardada" icon="fa fa-search" onclick="PF('datosAgregarCFDIDialog').show();"/>
+                        <p:commandButton value="Buscar Factura Plantilla" icon="fa fa-search" process="@this" actionListener="#{facturarContoller.limpiarBusqueda()}" update=":datosPlantillaCFDIForm" oncomplete="PF('datosPlantillaCFDIDialog').show();"/>
+                        <p:commandButton value="Buscar Factura Guardada" icon="fa fa-search" process="@this" actionListener="#{facturarContoller.limpiarBusqueda()}" update=":datosAgregarCFDIForm" oncomplete="PF('datosAgregarCFDIDialog').show();"/>
                         <p:commandButton value="Guardar Factura Sin Timbrar" icon="fa fa-cloud-upload" actionListener="#{facturarContoller.guardarRegistros()}" update="tabEmisorReceptor,:growl"/>
                         <p:commandButton value="Agregar Firmas" onclick="PF('AgregarFirmasDialog').show();" icon="fa fa-pencil" />
                         <p:commandButton value="Vista Previa Factura" ajax="false" icon="ui-icon-arrowthickstop-1-s" actionListener="#{facturarContoller.vistaPreviaPDF()}" >
@@ -2324,6 +2324,7 @@
                     </p:panel>
                     <p:panel header="Cfdis">
                         <p:dataTable id="relacionadosList" value="#{facturarContoller.facturasEncontradas}" var="item"
+                                     filteredValue="#{facturarContoller.facturasFiltradas}"
                                      selectionMode="single" selection="#{facturarContoller.cfdiRelacionado}"
                                      paginator="true" scrollable="true"
                                      rowKey="#{item.id}"
@@ -2379,6 +2380,7 @@
                     </p:panel>
                     <p:panel header="Cfdis">
                         <p:dataTable id="relacionadosList" value="#{facturarContoller.facturasEncontradas}" var="item"
+                                     filteredValue="#{facturarContoller.facturasFiltradas}"
                                      selectionMode="single" selection="#{facturarContoller.cfdiRelacionado}"
                                      paginator="true" scrollable="true"
                                      rowKey="#{item.id}"

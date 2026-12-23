@@ -1,10 +1,13 @@
 package mx.com.rocketnegocios.util.listanegra;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.Date;
 
 /**
@@ -63,6 +66,23 @@ public final class DescargaSat {
                     out.write(buf, 0, n);
                 }
                 return out.toByteArray();
+            }
+        } finally {
+            con.disconnect();
+        }
+    }
+
+    /** Baja un archivo grande directo a disco. */
+    public static void bajarA(String url, File destino) throws IOException {
+        HttpURLConnection con = abrir(url, "GET");
+        try {
+            revisarCodigo(con, url);
+            long esperado = con.getContentLengthLong();
+            try (InputStream in = con.getInputStream()) {
+                long bajado = Files.copy(in, destino.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                if (esperado >= 0 && bajado != esperado) {
+                    throw new IOException("La descarga de " + url + " quedó incompleta: " + bajado + " de " + esperado + " bytes");
+                }
             }
         } finally {
             con.disconnect();
