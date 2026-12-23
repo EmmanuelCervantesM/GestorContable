@@ -621,6 +621,86 @@ public class RnGcCatalogoCuentasTblFacade extends AbstractFacade<RnGcCatalogoCue
         return out;
     }
 
+    //balanza de comprobación del mes para el XML del SAT cada fila numero de cuenta como está guardado, saldo incial, debe, haber, saldo final
+    // Los saldos vean según la naturaleza de la cuenta y cadapadre suma sus subucnetas
+    @PermitAll
+    public List<Object[]> balanzaComprobacion(int anio, int mes, Integer idUsuario) {
+        Calendar cal = Calendar.getInstance();
+        cal.clear();
+        cal.set(anio, mes - 1, 1);
+        Date inicioMes = cal.getTime();
+        cal.add(Calendar.MONTH, 1);
+        Date inicioSiguiente = cal.getTime();
+
+        Query q = em.createNativeQuery(
+            "SELECT ct.id, ct.numeroCuenta, ct.naturaleza, " +
+            "       SUM(CASE WHEN ph.fecha < ? THEN COALESCE(pl.cargo, 0) - COALESCE(pl.abono, 0) ELSE 0 END), " +
+            "       SUM(CASE WHEN ph.fecha >= ? THEN COALESCE(pl.cargo, 0) ELSE 0 END), " +
+            "       SUM(CASE WHEN ph.fecha >= ? THEN COALESCE(pl.abono, 0) ELSE 0 END) " +
+            "FROM rn_gc_db_test.rn_gc_catalogo_cuentas_tbl ct " +
+            "LEFT JOIN rn_gc_db_test.rn_gc_poliza_lineas_tbl pl ON pl.catalogoCuentasId = ct.id " +
+            "LEFT JOIN rn_gc_db_test.rn_gc_poliza_header_tbl ph ON ph.id = pl.polizaHeaderId " +
+            "      AND ph.fecha < ? AND ph.creadoPor = ? AND COALESCE(ph.estatus, 'V') <> 'C' " +
+            "WHERE ct.creadoPor = ? " +
+            "GROUP BY ct.id, ct.numeroCuenta, ct.naturaleza");
+        q.setParameter(1, inicioMes, TemporalType.TIMESTAMP);
+        q.setParameter(2, inicioMes, TemporalType.TIMESTAMP);
+        q.setParameter(3, inicioMes, TemporalType.TIMESTAMP);
+        q.setParameter(4, inicioSiguiente, TemporalType.TIMESTAMP);
+        q.setParameter(5, idUsuario);
+        q.setParameter(6, idUsuario);
+
+        @SuppressWarnings("unchecked")
+        List<Object[]> cuentas = q.getResultList();
+        cuentas.sort(Comparator.comparing(r -> claveOrden(r[1])));
+        Map<Integer, BigDecimal> iniciales = saldosIniciales(idUsuario);
+
+        // Cuántas cuentas se ven igual sin ceros (102-1 y 102-001): esas muestran solo lo suyo
+        Map<String, Integer> repetidas = new HashMap<>();
+        for (Object[] r : cuentas) {
+            repetidas.merge(cuentaVisible(r[1]), 1, Integer::sum);
+        }
+        Set<String> existentes = repetidas.keySet();
+        List<BigDecimal[]> propios = new ArrayList<>();
+        // Por cuenta: {saldo inicial como cargo - abono, debe, haber}, sumando lo de sus subcuentas
+        Map<String, BigDecimal[]> acumulados = new HashMap<>();
+        for (Object[] r : cuentas) {
+            BigDecimal[] propio = {
+                toBigDecimal(r[3]).add(iniciales.getOrDefault(((Number) r[0]).intValue(), BigDecimal.ZERO)),
+                toBigDecimal(r[4]),
+                toBigDecimal(r[5])};
+            propios.add(propio);
+            for (String c = cuentaVisible(r[1]); c != null; c = cuentaPadre(c)) {
+                if (existentes.contains(c)) {
+                    BigDecimal[] a = acumulados.computeIfAbsent(c, k -> new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO});
+                    for (int k = 0; k < 3; k++) {
+                        a[k] = a[k].add(propio[k]);
+                    }
+                }
+            }
+        }
+
+        List<Object[]> out = new ArrayList<>();
+        for (int i = 0; i < cuentas.size(); i++) {
+            Object[] r = cuentas.get(i);
+            String cuenta = cuentaVisible(r[1]);
+            BigDecimal[] a = repetidas.get(cuenta) > 1 ? propios.get(i) : acumulados.get(cuenta);
+            BigDecimal debe = aCentavos(a[1]);
+            BigDecimal haber = aCentavos(a[2]);
+            BigDecimal neto = aCentavos(a[0]);
+            // Sin saldo ni movimientos no se reporta
+            if (neto.signum() == 0 && debe.signum() == 0 && haber.signum() == 0) {
+                continue;
+            }
+            String naturaleza = r[2] == null ? "" : r[2].toString().trim();
+            boolean deudora = naturaleza.isEmpty() ? esCuentaDeudoraLibroMayor(cuenta) : "D".equalsIgnoreCase(naturaleza);
+            BigDecimal inicial = deudora ? neto : neto.negate();
+            BigDecimal fin = deudora ? inicial.add(debe).subtract(haber) : inicial.add(haber).subtract(debe);
+            out.add(new Object[]{r[1].toString().trim(), inicial, debe, haber, fin});
+        }
+        return out;
+    }
+
     private static String cuentaVisible(Object numero) {
         return numero == null ? "" : RnGcCatalogoCuentasTbl.sinCeros(numero.toString());
     }

@@ -1173,6 +1173,94 @@ public class RnGcCatalogoCuentasTblController implements Serializable {
             JsfUtil.addErrorMessage("No se pudo generar el XML del catálogo.");
         }
     }
+
+    // balanza de comprabación en XML del periodo activo 
+    // N = normal; C = complementaria, que pide la fecha en que se modifico la contabilidad 
+    private String tipoEnvioBalanza = "N";
+    private Date fechaModBalanza;
+
+    public String getTipoEnvioBalanza(){
+        return tipoEnvioBalanza;
+    }
+
+    public void setTipoEnvioBalanza(String tipoEnvioBalanza){
+        this.tipoEnvioBalanza = tipoEnvioBalanza;
+    }
+    public Date getFechaModBalanza(){
+        return fechaModBalanza; 
+    }
+    public void setFechaModBalanza(Date fechaModBalanza){
+        this.fechaModBalanza = fechaModBalanza;
+    }
+    public StreamedContent getDownLoadFile2(){
+        return downLoadFile2;
+    }
+
+    public void balanzaComprobacionXML(){
+        downLoadFile2 = null;
+        usuarioId = usuarioFacade.obtenerUsuarioPorId(usuarioFirmado.obtenerIdUsuario());
+        RnGcPeriodosTbl p = (usuarioId != null) ? periodosFacade.findActivo(usuarioId) : null;
+        if (p == null){
+            JsfUtil.addErrorMessage("Se debe activar un periodo para generar la balanza");
+            return;
+        }
+        String rfcEmisor = usuarioId.getRfc() == null ? "" : usuarioId.getRfc().trim().toUpperCase();
+        if (!esRfcValido(rfcEmisor)){
+            JsfUtil.addErrorMessage("El RFC del usuario (" + rfcEmisor + ") no es válido." + "Corrige el RFC del contribuyente antes de generar el XML para el SAT.");
+            return;
+        }
+        boolean complementaria = "C".equals(tipoEnvioBalanza);
+        if (complementaria && fechaModBalanza == null){
+            JsfUtil.addErrorMessage("La balanza complementaria necesita la fecha de la última modificación");
+            return;
+        }
+        int mesNumero = Integer.parseInt(p.getMes().trim());
+        String anio = String.valueOf(p.getAnio());
+        String mes = String.format("%02d", mesNumero);
+
+        List<Object[]> filas = ejbFacade.balanzaComprobacion(p.getAnio(), mesNumero, usuarioId.getId());
+        if (filas.isEmpty()){
+            JsfUtil.addErrorMessage("No hay saldos ni movimientos para generar la balanza de " + mes + "/" + anio + ".");
+            return; 
+        }
+        try {
+            String ns = "http://www.sat.gob.mx/esquemas/ContabilidadE/1_3/BalanzaComprobacion";
+            Document doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().newDocument();
+            Element raiz = doc.createElementNS(ns, "BCE:Balanza");
+            raiz.setAttributeNS("http://www.w3.org/2000/xmlns/", "xmlns:xsi", "http://www.w3.org/2001/XMLSchema-instance");
+            raiz.setAttributeNS("http://www.w3.org/2001/XMLSchema-instance", "xsi:schemaLocation", ns + " " + ns + "/BalanzaComprobacion_1_3.xsd");
+            raiz.setAttribute("Version", "1.3");
+            raiz.setAttribute("RFC", rfcEmisor); 
+            raiz.setAttribute("Mes", mes);
+            raiz.setAttribute("Anio", anio);
+            raiz.setAttribute("TipoEnvio", complementaria ? "C" : "N");
+            if (complementaria){
+                raiz.setAttribute("FechaModBal", new SimpleDateFormat("yyyy-MM-dd").format(fechaModBalanza));
+            }
+            doc.appendChild(raiz);
+
+            for (Object[] f : filas){
+                Element cta= doc.createElementNS(ns, "BCE:Ctas");
+                cta.setAttribute("NumCta", (String) f[0]);
+                cta.setAttribute("SaldoIni", ((BigDecimal) f[1]).toPlainString());
+                cta.setAttribute("Debe", ((BigDecimal) f[2]).toPlainString());
+                cta.setAttribute("Haber", ((BigDecimal) f[3]).toPlainString());
+                cta.setAttribute("SaldoFin", ((BigDecimal) f[4]).toPlainString());
+                raiz.appendChild(cta);
+            }
+
+            Transformer transformer = TransformerFactory.newInstance().newTransformer();
+            transformer.setOutputProperty(OutputKeys.ENCODING, "UTF-8");
+            transformer.setOutputProperty(OutputKeys.INDENT, "yes");
+            ByteArrayOutputStream salida = new ByteArrayOutputStream();
+            transformer.transform(new DOMSource(doc), new StreamResult(salida));
+            downLoadFile2 = new DefaultStreamedContent(new ByteArrayInputStream(salida.toByteArray()), "application/xml",
+                    rfcEmisor + anio + mes + (complementaria ? "BC" : "BN") + ".xml");
+        } catch (ParserConfigurationException | TransformerException ex) {
+            Logger.getLogger(getClass().getName()).log(Level.SEVERE, "Error al generar XML de la balanza", ex);
+            JsfUtil.addErrorMessage("No se pudo generar el XML de la balanza.");
+        }
+    }
     
     //public void balanzaComprobacionXML() throws IOException
     /*{
