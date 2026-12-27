@@ -106,6 +106,9 @@
 	<parameter name="totalDeducciones" class="java.lang.String"/>
 	<parameter name="importeNeto" class="java.lang.String"/>
 	<parameter name="otrosPagos" class="java.lang.String"/>
+	<parameter name="CodigoPostalReceptor" class="java.lang.String"/>
+	<parameter name="RegimenFiscalReceptor" class="java.lang.String"/>
+	<parameter name="detalleNomina" class="java.lang.String"/>
 	<field name="totalPercepciones" class="java.lang.Double"/>
 	<field name="totalDeducciones" class="java.lang.Double"/>
 	<background>
@@ -153,12 +156,12 @@
 				</textElement>
 				<textFieldExpression><![CDATA[$P{Nombre_Emisor}]]></textFieldExpression>
 			</textField>
-			<textField isBlankWhenNull="true">
-				<reportElement x="135" y="58" width="420" height="11" isRemoveLineWhenBlank="true" uuid="34a2d607-fbe5-42d4-b3a2-07773daf9da4"/>
+			<textField textAdjust="ScaleFont" isBlankWhenNull="true">
+				<reportElement x="140" y="58" width="410" height="11" isRemoveLineWhenBlank="true" uuid="34a2d607-fbe5-42d4-b3a2-07773daf9da4"/>
 				<textElement textAlignment="Center" verticalAlignment="Middle">
 					<font size="8"/>
 				</textElement>
-				<textFieldExpression><![CDATA[$P{RFC_Receptor}]]></textFieldExpression>
+				<textFieldExpression><![CDATA[($P{RFC_Receptor} == null ? "" : $P{RFC_Receptor}) + ($P{CodigoPostalReceptor} == null ? "" : "   Código Postal: " + $P{CodigoPostalReceptor}) + ($P{RegimenFiscalReceptor} == null ? "" : "   Régimen Fiscal: " + $P{RegimenFiscalReceptor})]]></textFieldExpression>
 			</textField>
 			<textField isBlankWhenNull="true">
 				<reportElement x="135" y="48" width="420" height="11" isRemoveLineWhenBlank="true" uuid="5e8fa723-5765-45e5-b538-5861c53cfb54"/>
@@ -247,7 +250,9 @@
 				<textFieldExpression><![CDATA[$P{NoSerie_CSD}]]></textFieldExpression>
 			</textField>
 			<staticText>
-				<reportElement x="462" y="85" width="28" height="11" uuid="f4274d1f-873b-4556-bfc8-866cd03ef8d2"/>
+				<reportElement x="462" y="85" width="28" height="11" uuid="f4274d1f-873b-4556-bfc8-866cd03ef8d2">
+					<printWhenExpression><![CDATA[$P{Folio_Fiscal} != null && !$P{Folio_Fiscal}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<textElement verticalAlignment="Middle">
 					<font size="8" isBold="true"/>
 				</textElement>
@@ -1187,6 +1192,16 @@ y/o servicio]]></text>
 				</textElement>
 				<text><![CDATA[Deducción]]></text>
 			</staticText>
+		</band>
+		<band height="14" splitType="Prevent">
+			<printWhenExpression><![CDATA[$P{detalleNomina} != null]]></printWhenExpression>
+			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+				<reportElement x="2" y="2" width="550" height="11" uuid="5b0a7a4c-9a1f-4c36-8a55-2f1f0d3f7c92"/>
+				<textElement>
+					<font size="7"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$P{detalleNomina}]]></textFieldExpression>
+			</textField>
 		</band>
 	</detail>
 	<summary>

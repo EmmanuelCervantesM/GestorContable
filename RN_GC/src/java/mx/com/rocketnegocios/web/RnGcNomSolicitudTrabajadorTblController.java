@@ -118,6 +118,7 @@ import mx.com.rocketnegocios.util.SustitucionNomina;
 import mx.com.rocketnegocios.util.TimbradoUtil;
 import mx.com.rocketnegocios.util.SerieComprobante;
 import mx.com.rocketnegocios.util.FichaTrabajador;
+import mx.com.rocketnegocios.util.NominaPdf;
 import mx.com.rocketnegocios.util.ReceptorReciboPdf;
 import mx.com.rocketnegocios.util.HorarioRecibo;
 import mx.com.rocketnegocios.util.BusquedaTrabajador;
@@ -2989,7 +2990,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                     parametros.put("RegimenFiscal", "608 - Demás Ingresos");
                     break;
                 case "609":
-                    parametros.put("RegimenFiscal", "609 - onsolidación");
+                    parametros.put("RegimenFiscal", "609 - Consolidación");
                     break;
                 case "610":
                     parametros.put("RegimenFiscal", "610 - Residentes en el Extranjero sin Establecimiento Permanente en México");
@@ -3091,6 +3092,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
         parametros.put("sello_SAT", selloSAT);
         // El PDF lleva solo los datos del trabajador que trae el XML timbrado (Antigüedad incluida)
         ReceptorReciboPdf.soloLoDelXml(parametros, ReceptorReciboPdf.datosDelXml(cfdisId.getXmlTrama()));
+        NominaPdf.ponerEnReporte(parametros, cfdisId.getXmlTrama());
 
         //Guardar PDF físicamente en la ruta de timbrados con el nombre del UUID
         try {
@@ -3165,6 +3167,8 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                     parametros.put("RFC_Emisor", cfdisId.getRfcEmisor());
                     parametros.put("Nombre_Receptor", soliTrabajador.getTrabajadorId().getNombreCompleto());
                     parametros.put("RFC_Receptor", soliTrabajador.getTrabajadorId().getRfc());
+                    parametros.put("CodigoPostalReceptor", soliTrabajador.getTrabajadorId().getCodigoPostal());
+                    parametros.put("RegimenFiscalReceptor", NominaPdf.REGIMEN_RECEPTOR);
                     parametros.put("RegimenFiscal", cfdisId.getClaveRegimenFiscal());
                     System.out.println("Parte Media 0");
                     parametros.put("NoSerie_CSD", SerieComprobante.efectiva(cfdisId.getSerie())); // sin serie no sale en el PDF
@@ -3192,7 +3196,7 @@ public class RnGcNomSolicitudTrabajadorTblController implements Serializable {
                                 parametros.put("RegimenFiscal", "608 - Demás Ingresos");
                                 break;
                             case "609":
-                                parametros.put("RegimenFiscal", "609 - onsolidación");
+                                parametros.put("RegimenFiscal", "609 - Consolidación");
                                 break;
                             case "610":
                                 parametros.put("RegimenFiscal", "610 - Residentes en el Extranjero sin Establecimiento Permanente en México");
