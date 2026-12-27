@@ -97,6 +97,7 @@
 	<parameter name="nivelRFC" class="java.lang.String"/>
 	<parameter name="rvoe" class="java.lang.String"/>
 	<parameter name="arrenda" class="java.lang.String"/>
+	<parameter name="detalleCfdi" class="java.lang.String"/>
 	<background>
 		<band splitType="Stretch"/>
 	</background>
@@ -210,7 +211,9 @@
 				<textFieldExpression><![CDATA[$P{FechaHora_Emision}]]></textFieldExpression>
 			</textField>
 			<staticText>
-				<reportElement x="277" y="114" width="75" height="11" uuid="ec74d040-d34c-48dc-8d8c-0e36eb7c2d1d"/>
+				<reportElement x="277" y="114" width="75" height="11" uuid="ec74d040-d34c-48dc-8d8c-0e36eb7c2d1d">
+					<printWhenExpression><![CDATA[$P{FormaPago} != null && !$P{FormaPago}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<textElement textAlignment="Left" verticalAlignment="Middle">
 					<font size="8" isBold="true"/>
 				</textElement>
@@ -224,7 +227,9 @@
 				<textFieldExpression><![CDATA[$P{FormaPago}]]></textFieldExpression>
 			</textField>
 			<staticText>
-				<reportElement x="277" y="125" width="75" height="11" uuid="09a720b8-8bb6-4355-af85-7e03e90d95a7"/>
+				<reportElement x="277" y="125" width="75" height="11" uuid="09a720b8-8bb6-4355-af85-7e03e90d95a7">
+					<printWhenExpression><![CDATA[$P{MetodoPago} != null && !$P{MetodoPago}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<textElement textAlignment="Left" verticalAlignment="Middle">
 					<font size="8" isBold="true"/>
 				</textElement>
@@ -252,7 +257,9 @@
 				<textFieldExpression><![CDATA[$P{EfectoComprobante}]]></textFieldExpression>
 			</textField>
 			<staticText>
-				<reportElement x="277" y="103" width="32" height="11" uuid="2bed29e4-a335-4936-809b-d90be9ee84a3"/>
+				<reportElement x="277" y="103" width="32" height="11" uuid="2bed29e4-a335-4936-809b-d90be9ee84a3">
+					<printWhenExpression><![CDATA[$P{NoSerie_CSD} != null && !$P{NoSerie_CSD}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<textElement verticalAlignment="Middle">
 					<font size="8" isBold="true"/>
 				</textElement>
@@ -266,7 +273,9 @@
 				<textFieldExpression><![CDATA[$P{NoSerie_CSD}]]></textFieldExpression>
 			</textField>
 			<staticText>
-				<reportElement x="353" y="103" width="31" height="11" uuid="f4274d1f-873b-4556-bfc8-866cd03ef8d2"/>
+				<reportElement x="353" y="103" width="31" height="11" uuid="f4274d1f-873b-4556-bfc8-866cd03ef8d2">
+					<printWhenExpression><![CDATA[$P{Folio_Fiscal} != null && !$P{Folio_Fiscal}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<textElement verticalAlignment="Middle">
 					<font size="8" isBold="true"/>
 				</textElement>
@@ -457,14 +466,18 @@ unidad]]></text>
 				<textFieldExpression><![CDATA[$P{CodigoPostalReceptor}]]></textFieldExpression>
 			</textField>
 			<staticText>
-				<reportElement x="0" y="156" width="85" height="11" uuid="aa96138a-9c7a-4d09-96a8-559e33adc6df"/>
+				<reportElement x="0" y="156" width="85" height="11" uuid="aa96138a-9c7a-4d09-96a8-559e33adc6df">
+					<printWhenExpression><![CDATA[$P{uuidRel} != null && !$P{uuidRel}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<textElement verticalAlignment="Middle">
 					<font size="8" isBold="true"/>
 				</textElement>
 				<text><![CDATA[CFDI Relacionado: ]]></text>
 			</staticText>
 			<staticText>
-				<reportElement x="277" y="157" width="75" height="11" uuid="9636304f-682a-4308-b003-abef7a280c6e"/>
+				<reportElement x="277" y="157" width="75" height="11" uuid="9636304f-682a-4308-b003-abef7a280c6e">
+					<printWhenExpression><![CDATA[$P{motivo} != null && !$P{motivo}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<textElement verticalAlignment="Middle">
 					<font size="8" isBold="true"/>
 				</textElement>
@@ -614,7 +627,7 @@ unidad]]></text>
 							</textElement>
 							<text><![CDATA[Base]]></text>
 						</staticText>
-						<textField isBlankWhenNull="true">
+						<textField textAdjust="ScaleFont" isBlankWhenNull="true">
 							<reportElement x="68" y="0" width="54" height="11" uuid="210d62db-f44a-4c30-8056-1ecb0d73fc3d"/>
 							<box>
 								<pen lineWidth="0.5"/>
@@ -624,7 +637,7 @@ unidad]]></text>
 								<rightPen lineWidth="0.5"/>
 							</box>
 							<textElement textAlignment="Center" verticalAlignment="Middle">
-								<font size="6"/>
+								<font fontName="DejaVu Sans" size="6"/>
 							</textElement>
 							<textFieldExpression><![CDATA[$F{noIdentificacion}]]></textFieldExpression>
 						</textField>
@@ -885,6 +898,16 @@ unidad]]></text>
 					</jr:listContents>
 				</jr:list>
 			</componentElement>
+		</band>
+		<band height="12" splitType="Prevent">
+			<printWhenExpression><![CDATA[$P{detalleCfdi} != null]]></printWhenExpression>
+			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+				<reportElement x="2" y="1" width="550" height="11" uuid="0f5c6d0e-3a57-4b0e-9d5e-6a1c1e8f2b31"/>
+				<textElement>
+					<font size="7"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$P{detalleCfdi}]]></textFieldExpression>
+			</textField>
 		</band>
 	</detail>
 	<summary>
@@ -1220,7 +1243,7 @@ unidad]]></text>
 				<textFieldExpression><![CDATA[( $P{totalDescuento} == null ? 0.00 : $P{totalDescuento} )]]></textFieldExpression>
 			</textField>
 			<textField isBlankWhenNull="true">
-				<reportElement x="0" y="84" width="347" height="11" uuid="0d7db97e-a76f-4a01-a06d-1945024dc319">
+				<reportElement x="0" y="40" width="347" height="12" uuid="0d7db97e-a76f-4a01-a06d-1945024dc319">
 					<printWhenExpression><![CDATA[$P{monedaTexto} != null]]></printWhenExpression>
 				</reportElement>
 				<textElement>

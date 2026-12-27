@@ -89,9 +89,10 @@ import mx.com.rocketnegocios.beans.ServicioCorreo;
 import mx.com.rocketnegocios.util.ImagenesImpreso;
 import mx.com.rocketnegocios.util.PacSimulado;
 import mx.com.rocketnegocios.util.DatosBancariosPago;
+import mx.com.rocketnegocios.util.FacturaPdf;
 import mx.com.rocketnegocios.util.PagoPdf;
-import mx.com.rocketnegocios.util.RespuestaPac;
 import mx.com.rocketnegocios.util.SerieComprobante;
+import mx.com.rocketnegocios.util.RespuestaPac;
 import mx.com.rocketnegocios.util.TimbradoUtil;
 import mx.com.rocketnegocios.util.CartaPortePdf;
 import mx.com.rocketnegocios.util.CartaPorteXml;
@@ -2712,12 +2713,13 @@ public class FacturarController implements Serializable {
         return total;
     }
 
-    /** Moneda y tipo de cambio para el PDF; {@code null} en pesos o sin moneda (XXX), donde no hacen falta. */
+    /** Moneda para el PDF; el tipo de cambio no hace falta en pesos ni sin moneda (XXX). */
     static String monedaTexto(String moneda, Double tipoCambio) {
-        if (moneda == null || "MXN".equals(moneda) || "XXX".equals(moneda)) {
+        if (moneda == null) {
             return null;
         }
-        return "Moneda: " + moneda + (tipoCambio == null ? "" : "     Tipo de cambio: " + tipoCambio);
+        boolean sinCambio = tipoCambio == null || "MXN".equals(moneda) || "XXX".equals(moneda);
+        return "Moneda: " + moneda + (sinCambio ? "" : "     Tipo de cambio: " + tipoCambio);
     }
 
     public String importeLetra() {
@@ -3304,9 +3306,9 @@ public class FacturarController implements Serializable {
                 errores.add("Para sustituir un pago elija el tipo de relación 04 y agregue el pago que se sustituye");
             }
             agregarErroresReceptorGenerico(errores);
+            errores.addAll(DatosBancariosPago.errores(cfdisId));
         }
         if (!"I".equals(cfdisId.getTipoComprobante()) && !"E".equals(cfdisId.getTipoComprobante())) {
-            errores.addAll(DatosBancariosPago.errores(cfdisId));
             return errores;
         }
         if ("E".equals(cfdisId.getTipoComprobante()) && !relacionDeEgresoCompleta()) {
@@ -3825,7 +3827,7 @@ public class FacturarController implements Serializable {
             parametros.put("Nombre_Receptor", nombreReceptorSat());
             parametros.put("Uso_CFDI", cfdisId.getUsoCfdi());
             parametros.put("Folio_Fiscal", cfdisId.getFolio());
-            parametros.put("NoSerie_CSD", cfdisId.getSerie());
+            parametros.put("NoSerie_CSD", SerieComprobante.efectiva(cfdisId.getSerie()));
             parametros.put("CodigoPostal", cfdisId.getLugarExpedicion());
             parametros.put("FechaHora_Emision", new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss").format(cfdisId.getFechaExpedicion()));
             parametros.put("Logo", imagenes.getLogo());
@@ -3964,7 +3966,7 @@ public class FacturarController implements Serializable {
         parametros.put("Nombre_Receptor", nombreReceptorSat());
         parametros.put("Uso_CFDI", cfdisId.getUsoCfdi());
         parametros.put("Folio_Fiscal", cfdisId.getFolio());
-        parametros.put("NoSerie_CSD", cfdisId.getSerie());
+        parametros.put("NoSerie_CSD", SerieComprobante.efectiva(cfdisId.getSerie()));
         parametros.put("CodigoPostal", cfdisId.getLugarExpedicion());
         parametros.put("FechaHora_Emision", new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss").format(cfdisId.getFechaExpedicion()));
         // En el traslado el receptor es el mismo emisor y los importes van en cero, igual que en el XML.
@@ -4053,6 +4055,7 @@ public class FacturarController implements Serializable {
             parametros.put("CodigoPostalReceptor", codigoPostalFiscalEmisor());
             parametros.put("Uso_CFDI", "S01 - Sin efectos fiscales");
             parametros.put("Moneda", "XXX");
+            parametros.put("monedaTexto", monedaTexto("XXX", null));
             parametros.put("Subtotal", 0.0);
             parametros.put("Total", 0.0);
             parametros.put("ImpuestosRetenidos", 0.0);
@@ -4099,6 +4102,7 @@ public class FacturarController implements Serializable {
         parametros.put("noCertificadoSAT", noCertSAT);
         parametros.put("fechaCertificacion", fechaTimbrado);
         parametros.put("Uuid", Uuid);
+        parametros.put("detalleCfdi", FacturaPdf.detalle(cfdisId.getXmlTrama()));
 
         File jasper = new File(FacesContext.getCurrentInstance().getExternalContext().getRealPath("/resources/Reports/previo1.3.jasper"));
         JasperPrint jasperPrint = JasperFillManager.fillReport(jasper.getPath(), parametros, new JREmptyDataSource());
@@ -5459,11 +5463,11 @@ public class FacturarController implements Serializable {
                 tipoCambioP.setValue(cfdisId.getTipoCambioP().trim());
             }
             pago1.setAttributeNode(tipoCambioP);
+            DatosBancariosPago.escribir(pago1, cfdisId);
             System.out.println("Probando6.0");
             ImpuestosPago20.Pago impuestosPago = new ImpuestosPago20.Pago();
             for (int a = 0; a < listaCfdis.size(); a++) {
                 listaCfd = lineasCfdisFacade.obtenerCfdisLineas(listaCfdis.get(a));
-            DatosBancariosPago.escribir(pago1, cfdisId);
                 //Nodo DocRelacionado
                 Element docRelacionado = doc.createElement("pago20:DoctoRelacionado");
                 pago1.appendChild(docRelacionado);
@@ -5697,11 +5701,7 @@ public class FacturarController implements Serializable {
             rootElement.setAttributeNode(exportacion);
 
             //System.out.println(cfdisId.getSerie());
-            if (cfdisId.getSerie() != null) {
-                Attr serie = doc.createAttribute("Serie");
-                serie.setValue(cfdisId.getSerie());
-                rootElement.setAttributeNode(serie);
-            }
+            SerieComprobante.aplicar(rootElement, cfdisId.getSerie());
             if (cfdisId.getFolio() != null) {
                 Attr folio1 = doc.createAttribute("Folio");
                 folio1.setValue(String.valueOf(cfdisId.getFolio()));
@@ -6722,11 +6722,7 @@ public class FacturarController implements Serializable {
             Attr version = doc.createAttribute("Version");
             version.setValue("4.0");
             rootElement.setAttributeNode(version);
-            if (cfdisId.getSerie() != null && !cfdisId.getSerie().isEmpty()) {
-                Attr serie = doc.createAttribute("Serie");
-                serie.setValue(cfdisId.getSerie());
-                rootElement.setAttributeNode(serie);
-            }
+            SerieComprobante.aplicar(rootElement, cfdisId.getSerie());
             if (cfdisId.getFolio() != null) {
                 Attr folio = doc.createAttribute("Folio");
                 folio.setValue(cfdisId.getFolio().toString());
