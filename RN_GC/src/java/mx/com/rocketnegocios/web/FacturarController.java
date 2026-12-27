@@ -88,8 +88,10 @@ import mx.com.rocketnegocios.beans.RnGcArchivosTblFacade;
 import mx.com.rocketnegocios.beans.ServicioCorreo;
 import mx.com.rocketnegocios.util.ImagenesImpreso;
 import mx.com.rocketnegocios.util.PacSimulado;
+import mx.com.rocketnegocios.util.DatosBancariosPago;
 import mx.com.rocketnegocios.util.PagoPdf;
 import mx.com.rocketnegocios.util.RespuestaPac;
+import mx.com.rocketnegocios.util.SerieComprobante;
 import mx.com.rocketnegocios.util.TimbradoUtil;
 import mx.com.rocketnegocios.util.CartaPortePdf;
 import mx.com.rocketnegocios.util.CartaPorteXml;
@@ -3304,6 +3306,7 @@ public class FacturarController implements Serializable {
             agregarErroresReceptorGenerico(errores);
         }
         if (!"I".equals(cfdisId.getTipoComprobante()) && !"E".equals(cfdisId.getTipoComprobante())) {
+            errores.addAll(DatosBancariosPago.errores(cfdisId));
             return errores;
         }
         if ("E".equals(cfdisId.getTipoComprobante()) && !relacionDeEgresoCompleta()) {
@@ -3721,7 +3724,7 @@ public class FacturarController implements Serializable {
             parametros.put("Nombre_Receptor", nombreReceptorSat());
             parametros.put("Uso_CFDI", cfdisId.getUsoCfdi());
             parametros.put("Folio_Fiscal", cfdisId.getFolio());
-            parametros.put("NoSerie_CSD", cfdisId.getSerie());
+            parametros.put("NoSerie_CSD", SerieComprobante.efectiva(cfdisId.getSerie()));
             parametros.put("CodigoPostal", cfdisId.getLugarExpedicion());
             parametros.put("FechaHora_Emision", new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss").format(cfdisId.getFechaExpedicion()));
             parametros.put("EfectoComprobante", "P - Pago");
@@ -4164,7 +4167,7 @@ public class FacturarController implements Serializable {
         parametros.put("Nombre_Receptor", nombreReceptorSat());
         parametros.put("Uso_CFDI", cfdisId.getUsoCfdi());
         parametros.put("Folio_Fiscal", cfdisId.getFolio());
-        parametros.put("NoSerie_CSD", cfdisId.getSerie());
+        parametros.put("NoSerie_CSD", SerieComprobante.efectiva(cfdisId.getSerie()));
         parametros.put("CodigoPostal", cfdisId.getLugarExpedicion());
         parametros.put("FechaHora_Emision", new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss").format(cfdisId.getFechaExpedicion()));
         parametros.put("EfectoComprobante", "P - Pago");
@@ -4215,11 +4218,7 @@ public class FacturarController implements Serializable {
         parametros.put("listaCfdis", lista1);
         parametros.put("FormaPago", formaPagoConDescripcion(cfdisId.getFormaPagoP()));
         parametros.put("detalleComplemento", PagoPdf.detalle(cfdisId.getXmlTrama()));
-        parametros.put("RFCEmisorCuentaOrdenante", cfdisId.getRfcEmisorCuentaOrigen());
-        parametros.put("NombreBancoCuentaOrdenante", cfdisId.getNombreBanco());
-        parametros.put("NumeroCuentaOrdenante", cfdisId.getCuentaOrdenante());
-        parametros.put("RFCEmisorCuentaBeneficiario", cfdisId.getRfcEmisorCuentaBeneficiaria());
-        parametros.put("NumeroCuentaBeneficiario", cfdisId.getCuentaBeneficiaria());
+        PagoPdf.ponerCuentas(parametros, cfdisId.getXmlTrama());
 
         if (cfdisId.getMonedaP().equals("MXN") || cfdisId.getMonedaP().equals("XXX")) {
             parametros.put("tipoCambio", "1.0");
@@ -5204,11 +5203,7 @@ public class FacturarController implements Serializable {
             exportacion.setValue("01");
             rootElement.setAttributeNode(exportacion);
             //System.out.println(cfdisId.getSerie());
-            if (cfdisId.getSerie() != null) {
-                Attr serie = doc.createAttribute("Serie");
-                serie.setValue(cfdisId.getSerie());
-                rootElement.setAttributeNode(serie);
-            }
+            SerieComprobante.aplicar(rootElement, cfdisId.getSerie());
             if (cfdisId.getFolio() != null) {
                 Attr folio1 = doc.createAttribute("Folio");
                 folio1.setValue(String.valueOf(cfdisId.getFolio()));
@@ -5227,11 +5222,7 @@ public class FacturarController implements Serializable {
             Attr certificado1 = doc.createAttribute("Certificado");
             certificado1.setValue("");
             rootElement.setAttributeNode(certificado1);
-            if (cfdisId.getCondicionPago() != null && !cfdisId.getCondicionPago().isEmpty()) {
-                Attr condicionPago = doc.createAttribute("CondicionesDePago");
-                condicionPago.setValue(cfdisId.getCondicionPago());
-                rootElement.setAttributeNode(condicionPago);
-            }
+            // CondicionesDePago no debe existir en el CFDI de pago (CRP20107)
             Attr subTotal = doc.createAttribute("SubTotal");
             subTotal.setValue("0");
             rootElement.setAttributeNode(subTotal);
@@ -5472,6 +5463,7 @@ public class FacturarController implements Serializable {
             ImpuestosPago20.Pago impuestosPago = new ImpuestosPago20.Pago();
             for (int a = 0; a < listaCfdis.size(); a++) {
                 listaCfd = lineasCfdisFacade.obtenerCfdisLineas(listaCfdis.get(a));
+            DatosBancariosPago.escribir(pago1, cfdisId);
                 //Nodo DocRelacionado
                 Element docRelacionado = doc.createElement("pago20:DoctoRelacionado");
                 pago1.appendChild(docRelacionado);
@@ -5512,11 +5504,7 @@ public class FacturarController implements Serializable {
                 Attr numeroParcialidad = doc.createAttribute("NumParcialidad"); //-------------
                 numeroParcialidad.setValue(String.valueOf(listaCfdis.get(a).getNumeroParcialidad()));
                 docRelacionado.setAttributeNode(numeroParcialidad);
-                if (listaCfdis.get(a).getSerie() != null) {
-                    Attr serieP = doc.createAttribute("Serie"); //-------------
-                    serieP.setValue(listaCfdis.get(a).getSerie());
-                    docRelacionado.setAttributeNode(serieP);
-                }
+                SerieComprobante.aplicar(docRelacionado, listaCfdis.get(a).getSerie());
                 boolean objImpues = false, impTras = false, impRet = false;
                 String objImp = "";
                 Double base = 0.0, impues = 0.0, baset = 0.0;

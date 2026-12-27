@@ -148,7 +148,9 @@
 				<textFieldExpression><![CDATA[$P{EfectoComprobante}]]></textFieldExpression>
 			</textField>
 			<staticText>
-				<reportElement x="304" y="103" width="26" height="14" uuid="2bed29e4-a335-4936-809b-d90be9ee84a3"/>
+				<reportElement x="304" y="103" width="26" height="14" uuid="2bed29e4-a335-4936-809b-d90be9ee84a3">
+					<printWhenExpression><![CDATA[$P{NoSerie_CSD} != null && !$P{NoSerie_CSD}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<textElement verticalAlignment="Top">
 					<font size="8" isBold="true"/>
 				</textElement>
@@ -162,7 +164,9 @@
 				<textFieldExpression><![CDATA[$P{NoSerie_CSD}]]></textFieldExpression>
 			</textField>
 			<staticText>
-				<reportElement x="419" y="103" width="30" height="14" uuid="f4274d1f-873b-4556-bfc8-866cd03ef8d2"/>
+				<reportElement x="419" y="103" width="30" height="14" uuid="f4274d1f-873b-4556-bfc8-866cd03ef8d2">
+					<printWhenExpression><![CDATA[$P{Folio_Fiscal} != null && !$P{Folio_Fiscal}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<textElement verticalAlignment="Top">
 					<font size="8" isBold="true"/>
 				</textElement>
@@ -450,21 +454,27 @@ unidad]]></text>
 				<text><![CDATA[COMPLEMENTO DE RECEPCIÓN DE PAGOS]]></text>
 			</staticText>
 			<staticText>
-				<reportElement x="-1" y="266" width="71" height="57" forecolor="#C1BFAD" uuid="78971b48-412c-4fa6-a5a8-41f26072281f"/>
+				<reportElement x="-1" y="266" width="71" height="57" forecolor="#C1BFAD" uuid="78971b48-412c-4fa6-a5a8-41f26072281f">
+					<printWhenExpression><![CDATA[$P{RFCEmisorCuentaOrdenante} || $P{NombreBancoCuentaOrdenante} || $P{NumeroCuentaOrdenante}]]></printWhenExpression>
+				</reportElement>
 				<textElement verticalAlignment="Middle">
 					<font size="10" isBold="true"/>
 				</textElement>
 				<text><![CDATA[Ordenante]]></text>
 			</staticText>
 			<staticText>
-				<reportElement x="0" y="323" width="70" height="58" forecolor="#C1BFAD" uuid="01fbe1c2-e4f2-4add-8b88-82a6e3c5b1d9"/>
+				<reportElement x="0" y="323" width="70" height="58" forecolor="#C1BFAD" uuid="01fbe1c2-e4f2-4add-8b88-82a6e3c5b1d9">
+					<printWhenExpression><![CDATA[$P{RFCEmisorCuentaBeneficiario} || $P{NumeroCuentaBeneficiario}]]></printWhenExpression>
+				</reportElement>
 				<textElement verticalAlignment="Middle">
 					<font size="10" isBold="true"/>
 				</textElement>
 				<text><![CDATA[Beneficiario]]></text>
 			</staticText>
 			<line>
-				<reportElement x="-1" y="323" width="430" height="2" forecolor="#C1BFAD" uuid="8196e9bc-1aad-429d-b1f5-5ec8c907acb2"/>
+				<reportElement x="-1" y="323" width="430" height="2" forecolor="#C1BFAD" uuid="8196e9bc-1aad-429d-b1f5-5ec8c907acb2">
+					<printWhenExpression><![CDATA[($P{RFCEmisorCuentaOrdenante} || $P{NombreBancoCuentaOrdenante} || $P{NumeroCuentaOrdenante}) && ($P{RFCEmisorCuentaBeneficiario} || $P{NumeroCuentaBeneficiario})]]></printWhenExpression>
+				</reportElement>
 				<graphicElement>
 					<pen lineWidth="1.5"/>
 				</graphicElement>
@@ -623,35 +633,45 @@ unidad]]></text>
 				<textFieldExpression><![CDATA[$P{FormaPago}]]></textFieldExpression>
 			</textField>
 			<staticText>
-				<reportElement x="70" y="270" width="115" height="15" uuid="c587d220-31a2-42dd-bbda-d19d0d85bea1"/>
+				<reportElement x="70" y="270" width="115" height="15" uuid="c587d220-31a2-42dd-bbda-d19d0d85bea1">
+					<printWhenExpression><![CDATA[$P{RFCEmisorCuentaOrdenante} != null && !$P{RFCEmisorCuentaOrdenante}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<textElement verticalAlignment="Middle">
 					<font size="7"/>
 				</textElement>
 				<text><![CDATA[RFC Emisor Cuenta Ordenante:]]></text>
 			</staticText>
 			<staticText>
-				<reportElement x="70" y="285" width="115" height="15" uuid="e5bfa35e-5318-46ea-b8c4-2e1c940fa650"/>
+				<reportElement x="70" y="300" width="115" height="15" uuid="e5bfa35e-5318-46ea-b8c4-2e1c940fa650">
+					<printWhenExpression><![CDATA[$P{NombreBancoCuentaOrdenante} != null && !$P{NombreBancoCuentaOrdenante}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<textElement verticalAlignment="Middle">
 					<font size="7"/>
 				</textElement>
 				<text><![CDATA[Nombre Banco Cuenta Ordenante:]]></text>
 			</staticText>
 			<staticText>
-				<reportElement x="70" y="300" width="115" height="15" uuid="f6355276-38b5-4b6f-b03f-dad90d41e9fb"/>
+				<reportElement x="70" y="285" width="115" height="15" uuid="f6355276-38b5-4b6f-b03f-dad90d41e9fb">
+					<printWhenExpression><![CDATA[$P{NumeroCuentaOrdenante} != null && !$P{NumeroCuentaOrdenante}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<textElement verticalAlignment="Middle">
 					<font size="7"/>
 				</textElement>
 				<text><![CDATA[Número De Cuenta Ordenante:]]></text>
 			</staticText>
 			<staticText>
-				<reportElement x="70" y="337" width="115" height="15" uuid="66f49473-2eb7-4c2e-9a04-87f264f3725e"/>
+				<reportElement x="70" y="337" width="115" height="15" uuid="66f49473-2eb7-4c2e-9a04-87f264f3725e">
+					<printWhenExpression><![CDATA[$P{RFCEmisorCuentaBeneficiario} != null && !$P{RFCEmisorCuentaBeneficiario}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<textElement verticalAlignment="Middle">
 					<font size="7"/>
 				</textElement>
 				<text><![CDATA[RFC Emisor Cuenta Beneficiario:]]></text>
 			</staticText>
 			<staticText>
-				<reportElement x="70" y="352" width="115" height="15" uuid="ce42787c-7900-4eae-a95f-1ab1cd9ae701"/>
+				<reportElement x="70" y="352" width="115" height="15" uuid="ce42787c-7900-4eae-a95f-1ab1cd9ae701">
+					<printWhenExpression><![CDATA[$P{NumeroCuentaBeneficiario} != null && !$P{NumeroCuentaBeneficiario}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<textElement verticalAlignment="Middle">
 					<font size="7"/>
 				</textElement>
@@ -811,15 +831,15 @@ unidad]]></text>
 				</textElement>
 				<textFieldExpression><![CDATA[$P{RFCEmisorCuentaOrdenante}]]></textFieldExpression>
 			</textField>
-			<textField isBlankWhenNull="true">
-				<reportElement x="185" y="285" width="247" height="15" uuid="ba1b3549-68ff-49c9-b81d-506aed752a28"/>
+			<textField textAdjust="ScaleFont" isBlankWhenNull="true">
+				<reportElement x="185" y="300" width="247" height="15" uuid="ba1b3549-68ff-49c9-b81d-506aed752a28"/>
 				<textElement verticalAlignment="Middle">
-					<font size="7"/>
+					<font fontName="DejaVu Sans" size="7"/>
 				</textElement>
 				<textFieldExpression><![CDATA[$P{NombreBancoCuentaOrdenante}]]></textFieldExpression>
 			</textField>
 			<textField isBlankWhenNull="true">
-				<reportElement x="185" y="300" width="247" height="15" uuid="f5bd8bdb-a987-4284-9d7e-2d73f3ba4c3a"/>
+				<reportElement x="185" y="285" width="247" height="15" uuid="f5bd8bdb-a987-4284-9d7e-2d73f3ba4c3a"/>
 				<textElement verticalAlignment="Middle">
 					<font size="7"/>
 				</textElement>
@@ -944,14 +964,18 @@ unidad]]></text>
 				<text><![CDATA[No objeto de impuesto]]></text>
 			</staticText>
 			<staticText>
-				<reportElement x="0" y="383" width="159" height="15" uuid="f6991f95-1702-4507-bc97-d51a47f0b81b"/>
+				<reportElement x="0" y="383" width="159" height="15" uuid="f6991f95-1702-4507-bc97-d51a47f0b81b">
+					<printWhenExpression><![CDATA[$P{baseImp} != null && !$P{baseImp}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<textElement verticalAlignment="Middle">
 					<font size="10" isBold="true"/>
 				</textElement>
 				<text><![CDATA[Impuestos del Pago]]></text>
 			</staticText>
 			<staticText>
-				<reportElement x="0" y="410" width="106" height="11" uuid="03df634b-3059-4d4e-bce3-e74b539f71eb"/>
+				<reportElement x="0" y="410" width="106" height="11" uuid="03df634b-3059-4d4e-bce3-e74b539f71eb">
+					<printWhenExpression><![CDATA[$P{baseImp} != null && !$P{baseImp}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<box>
 					<pen lineWidth="0.0"/>
 					<topPen lineWidth="0.0"/>
@@ -966,14 +990,18 @@ unidad]]></text>
 				<text><![CDATA[Base]]></text>
 			</staticText>
 			<staticText>
-				<reportElement x="0" y="398" width="159" height="12" uuid="f1bd25a1-13c1-40ec-9f8d-a46a9cdcb6eb"/>
+				<reportElement x="0" y="398" width="159" height="12" uuid="f1bd25a1-13c1-40ec-9f8d-a46a9cdcb6eb">
+					<printWhenExpression><![CDATA[$P{baseImp} != null && !$P{baseImp}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<textElement verticalAlignment="Middle">
 					<font size="8" isBold="true"/>
 				</textElement>
 				<text><![CDATA[Traslados]]></text>
 			</staticText>
 			<staticText>
-				<reportElement x="106" y="410" width="106" height="11" uuid="9e29286c-cd60-4c12-83ac-829becfe7eb0"/>
+				<reportElement x="106" y="410" width="106" height="11" uuid="9e29286c-cd60-4c12-83ac-829becfe7eb0">
+					<printWhenExpression><![CDATA[$P{baseImp} != null && !$P{baseImp}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<box>
 					<pen lineWidth="0.0"/>
 					<topPen lineWidth="0.0"/>
@@ -988,7 +1016,9 @@ unidad]]></text>
 				<text><![CDATA[Impuesto]]></text>
 			</staticText>
 			<staticText>
-				<reportElement x="212" y="410" width="106" height="11" uuid="8c3c026a-a23c-4227-bcca-89255f7b961e"/>
+				<reportElement x="212" y="410" width="106" height="11" uuid="8c3c026a-a23c-4227-bcca-89255f7b961e">
+					<printWhenExpression><![CDATA[$P{baseImp} != null && !$P{baseImp}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<box>
 					<pen lineWidth="0.0"/>
 					<topPen lineWidth="0.0"/>
@@ -1003,7 +1033,9 @@ unidad]]></text>
 				<text><![CDATA[Tipo Factor]]></text>
 			</staticText>
 			<staticText>
-				<reportElement x="318" y="410" width="106" height="11" uuid="ab16cb91-0947-49c6-9045-f643c6121f17"/>
+				<reportElement x="318" y="410" width="106" height="11" uuid="ab16cb91-0947-49c6-9045-f643c6121f17">
+					<printWhenExpression><![CDATA[$P{baseImp} != null && !$P{baseImp}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<box>
 					<pen lineWidth="0.0"/>
 					<topPen lineWidth="0.0"/>
@@ -1018,7 +1050,9 @@ unidad]]></text>
 				<text><![CDATA[Tasa o Cuota]]></text>
 			</staticText>
 			<staticText>
-				<reportElement x="424" y="410" width="106" height="11" uuid="21680912-3d93-4beb-97d6-b622d7e35d5c"/>
+				<reportElement x="424" y="410" width="106" height="11" uuid="21680912-3d93-4beb-97d6-b622d7e35d5c">
+					<printWhenExpression><![CDATA[$P{baseImp} != null && !$P{baseImp}.trim().isEmpty()]]></printWhenExpression>
+				</reportElement>
 				<box>
 					<pen lineWidth="0.0"/>
 					<topPen lineWidth="0.0"/>
@@ -1118,7 +1152,7 @@ unidad]]></text>
 							<textElement textAlignment="Center" verticalAlignment="Middle">
 								<font size="7"/>
 							</textElement>
-							<textFieldExpression><![CDATA[$F{serie}]]></textFieldExpression>
+							<textFieldExpression><![CDATA["-".equals($F{serie}) ? "" : $F{serie}]]></textFieldExpression>
 						</textField>
 						<textField isBlankWhenNull="true">
 							<reportElement x="177" y="0" width="32" height="13" uuid="0f8fc264-019a-498d-9d6f-63001ec1ec37"/>

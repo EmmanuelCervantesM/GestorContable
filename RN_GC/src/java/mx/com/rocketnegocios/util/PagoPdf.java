@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.util.Locale;
+import java.util.Map;
 import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilderFactory;
 import org.w3c.dom.Document;
@@ -56,9 +57,9 @@ public final class PagoPdf {
         NodeList relacionados = doc.getElementsByTagNameNS(RespuestaPac.NS_CFDI, "CfdiRelacionado");
         for (int i = 0; i < relacionados.getLength(); i++) {
             Element relacionado = (Element) relacionados.item(i);
-            renglon(texto, "CFDI relacionado (" + ((Element) relacionado.getParentNode()).getAttribute("TipoRelacion") + "): "
-                    + relacionado.getAttribute("UUID"));
+            renglon(texto, relacionado(relacionado));
         }
+        siHay(texto, "Moneda del comprobante: ", doc.getDocumentElement().getAttribute("Moneda"));
         NamedNodeMap atributos = totales.item(0).getAttributes();
         for (int i = 0; i < atributos.getLength(); i++) {
             String nombre = atributos.item(i).getNodeName();
@@ -68,10 +69,12 @@ public final class PagoPdf {
         }
         NodeList pagos = doc.getElementsByTagNameNS(NS_PAGO, "Pago");
         for (int i = 0; i < pagos.getLength(); i++) {
-            String operacion = ((Element) pagos.item(i)).getAttribute("NumOperacion");
-            if (!operacion.isEmpty()) {
-                renglon(texto, "Número de operación: " + operacion);
-            }
+            Element pago = (Element) pagos.item(i);
+            siHay(texto, "Número de operación: ", pago.getAttribute("NumOperacion"));
+            siHay(texto, "Tipo de cadena de pago: ", pago.getAttribute("TipoCadPago"));
+            siHay(texto, "Certificado de pago: ", pago.getAttribute("CertPago"));
+            siHay(texto, "Cadena de pago: ", pago.getAttribute("CadPago"));
+            siHay(texto, "Sello de pago: ", pago.getAttribute("SelloPago"));
         }
         NodeList documentos = doc.getElementsByTagNameNS(NS_PAGO, "DoctoRelacionado");
         for (int i = 0; i < documentos.getLength(); i++) {
@@ -81,6 +84,20 @@ public final class PagoPdf {
             impuestos(texto, documento, "RetencionDR", "Retención");
         }
         return texto.toString();
+    }
+
+    /** Cuentas del pago tal como van en el XML timbrado; lo que se capturó y no se timbró no se imprime. */
+    public static void ponerCuentas(Map<String, Object> parametros, String xml) {
+        Document doc = ReglasNomina.leer(xml);
+        Element pago = doc == null ? null : (Element) doc.getElementsByTagNameNS(NS_PAGO, "Pago").item(0);
+        if (pago == null) {
+            return;
+        }
+        parametros.put("RFCEmisorCuentaOrdenante", pago.getAttribute("RfcEmisorCtaOrd"));
+        parametros.put("NombreBancoCuentaOrdenante", pago.getAttribute("NomBancoOrdExt"));
+        parametros.put("NumeroCuentaOrdenante", pago.getAttribute("CtaOrdenante"));
+        parametros.put("RFCEmisorCuentaBeneficiario", pago.getAttribute("RfcEmisorCtaBen"));
+        parametros.put("NumeroCuentaBeneficiario", pago.getAttribute("CtaBeneficiario"));
     }
 
     private static void impuestos(StringBuilder texto, Element documento, String nodo, String etiqueta) {
@@ -102,11 +119,22 @@ public final class PagoPdf {
         return atributo.replaceAll("(?<=[a-z])(?=[A-Z])", " ").replaceAll("(?<=IVA)(?=[0-9E])", " ");
     }
 
-    private static String importe(String valor) {
+    static String relacionado(Element relacionado) {
+        return "CFDI relacionado (" + ((Element) relacionado.getParentNode()).getAttribute("TipoRelacion") + "): "
+                + relacionado.getAttribute("UUID");
+    }
+
+    private static void siHay(StringBuilder texto, String etiqueta, String valor) {
+        if (!valor.isEmpty()) {
+            renglon(texto, etiqueta + valor);
+        }
+    }
+
+    static String importe(String valor) {
         return "$ " + new DecimalFormat("#,##0.00####", DecimalFormatSymbols.getInstance(Locale.US)).format(new BigDecimal(valor));
     }
 
-    private static void renglon(StringBuilder texto, String renglon) {
+    static void renglon(StringBuilder texto, String renglon) {
         texto.append(texto.length() == 0 ? "" : "\n").append(renglon);
     }
 }
